@@ -220,6 +220,104 @@ export const LIST_ENTITIES = {
         ),
       ),
   },
+  configuration: {
+    scope: 'project',
+    paginated: false,
+    filters: {},
+    defaultFields: ['group_id', 'group_title', 'id', 'title'],
+    // Groups of options, flattened: an agent picks a configuration, not a group.
+    fetch: async (c, code) => {
+      const groups = (await page(c.configurations.getConfigurations(code!))).items as Array<{
+        id: number;
+        title: string;
+        configurations?: Array<{ id: number; title: string }>;
+      }>;
+      const items = groups.flatMap((g) =>
+        (g.configurations ?? []).map((o) => ({
+          group_id: g.id,
+          group_title: g.title,
+          id: o.id,
+          title: o.title,
+        })),
+      );
+      return { total: items.length, items };
+    },
+  },
+  project: {
+    scope: 'global',
+    paginated: true,
+    filters: {},
+    defaultFields: ['code', 'title', 'counts'],
+    fetch: (c, _code, _f, limit, offset) => page(c.projects.getProjects(limit, offset)),
+  },
+  user: {
+    scope: 'global',
+    paginated: true,
+    filters: {},
+    defaultFields: ['id', 'name', 'email', 'status'],
+    fetch: (c, _code, _f, limit, offset) => page(c.users.getUsers(limit, offset)),
+  },
+  author: {
+    scope: 'global',
+    paginated: true,
+    filters: { search: str, type: z.enum(['app', 'user']) },
+    defaultFields: ['id', 'uuid', 'name', 'email', 'entity_type', 'is_active'],
+    fetch: (c, _code, f, limit, offset) =>
+      page(c.authors.getAuthors(f.search, f.type, limit, offset)),
+  },
+  attachment: {
+    scope: 'global',
+    paginated: true,
+    filters: {},
+    defaultFields: ['hash', 'file', 'mime', 'size'],
+    fetch: (c, _code, _f, limit, offset) => page(c.attachments.getAttachments(limit, offset)),
+  },
+  custom_field: {
+    scope: 'global',
+    paginated: true,
+    filters: {
+      entity: z.enum(['case', 'run', 'defect']),
+      type: z.enum([
+        'string',
+        'text',
+        'number',
+        'checkbox',
+        'selectbox',
+        'radio',
+        'multiselect',
+        'url',
+        'user',
+        'datetime',
+      ]),
+    },
+    defaultFields: ['id', 'title', 'entity', 'type', 'is_required', 'projects_codes'],
+    fetch: (c, _code, f, limit, offset) =>
+      page(c.customFields.getCustomFields(f.entity, f.type, limit, offset)),
+  },
+  shared_parameter: {
+    scope: 'global',
+    paginated: true,
+    filters: { search: str, type: z.enum(['single', 'group']) },
+    defaultFields: ['id', 'title', 'type', 'project_codes'],
+    // Workspace-wide, but a code narrows it to the parameters that project can use.
+    fetch: (c, code, f, limit, offset) =>
+      page(
+        c.sharedParameters.getSharedParameters(
+          limit,
+          offset,
+          f.search,
+          f.type,
+          code ? [code] : undefined,
+        ),
+      ),
+  },
+  system_field: {
+    scope: 'global',
+    paginated: false,
+    filters: {},
+    defaultFields: ['title', 'slug', 'options'],
+    fetch: (c) => page(c.systemFields.getSystemFields()),
+  },
 } satisfies Record<string, ListEntity>;
 
 export type ListEntityName = keyof typeof LIST_ENTITIES;

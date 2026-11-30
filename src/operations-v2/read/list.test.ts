@@ -254,3 +254,86 @@ describe('qase_list filters reach the API', () => {
     );
   });
 });
+
+describe('qase_list workspace records and unpaged lists', () => {
+  const flat = (result: unknown) => jest.fn().mockResolvedValue({ data: { status: true, result } });
+
+  it('lists projects, users and attachments without a code', async () => {
+    api.projects = { getProjects: endpoint(rows(3)) };
+    api.users = { getUsers: endpoint(rows(2)) };
+    api.attachments = { getAttachments: endpoint(rows(1)) };
+
+    expect((await list({ entity: 'project' })).structuredContent.total).toBe(3);
+    expect((await list({ entity: 'user' })).structuredContent.total).toBe(2);
+    expect((await list({ entity: 'attachment' })).structuredContent.total).toBe(1);
+  });
+
+  it('maps author and custom_field filters', async () => {
+    api.authors = { getAuthors: endpoint(rows(1)) };
+    await list({ entity: 'author', order: 'oldest', filters: { search: 'ann', type: 'user' } });
+    expect(api.authors.getAuthors).toHaveBeenCalledWith('ann', 'user', 25, 0);
+
+    api.customFields = { getCustomFields: endpoint(rows(1)) };
+    await list({
+      entity: 'custom_field',
+      order: 'oldest',
+      filters: { entity: 'case', type: 'string' },
+    });
+    expect(api.customFields.getCustomFields).toHaveBeenCalledWith('case', 'string', 25, 0);
+  });
+
+  it('shared_parameter passes code as a project filter', async () => {
+    api.sharedParameters = { getSharedParameters: endpoint(rows(1), 1, 0) };
+    await list({
+      entity: 'shared_parameter',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { search: 'browser' },
+    });
+    expect(api.sharedParameters.getSharedParameters).toHaveBeenCalledWith(
+      25,
+      0,
+      'browser',
+      undefined,
+      ['DEMO'],
+    );
+  });
+
+  it('non-paginated entity pages locally without extra calls', async () => {
+    api.configurations = {
+      getConfigurations: flat({
+        total: 2,
+        entities: [
+          {
+            id: 1,
+            title: 'Browser',
+            configurations: [
+              { id: 11, title: 'Chrome' },
+              { id: 12, title: 'Firefox' },
+            ],
+          },
+          { id: 2, title: 'OS', configurations: [{ id: 21, title: 'Linux' }] },
+        ],
+      }),
+    };
+    const r = (
+      await list({ entity: 'configuration', code: 'DEMO', order: 'oldest', limit: 2, offset: 1 })
+    ).structuredContent;
+
+    expect(api.configurations.getConfigurations).toHaveBeenCalledTimes(1);
+    expect(r.total).toBe(3);
+    expect(r.items).toEqual([
+      { group_id: 1, group_title: 'Browser', id: 12, title: 'Firefox' },
+      { group_id: 2, group_title: 'OS', id: 21, title: 'Linux' },
+    ]);
+    expect(r.next_offset).toBeNull();
+  });
+
+  it('lists system fields from a bare array', async () => {
+    api.systemFields = {
+      getSystemFields: flat([{ title: 'Priority', slug: 'priority', options: [] }]),
+    };
+    const r = (await list({ entity: 'system_field' })).structuredContent;
+    expect(r.items).toEqual([{ title: 'Priority', slug: 'priority', options: [] }]);
+  });
+});

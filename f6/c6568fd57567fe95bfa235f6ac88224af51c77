@@ -1,0 +1,20 @@
+CHANGELOG.md
+  s_4e036c75b3a542::t_a83671d8fc5932 20-23
+  s_4e036c75b3a542::t_68c6bf8dcf52df 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f6c6568fd57567fe95bfa235f6ac88224af51c77",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

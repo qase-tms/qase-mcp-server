@@ -47,6 +47,10 @@ const Schema = z.object({
     .array(z.string())
     .optional()
     .describe('Top-level fields to keep; omitted = a compact set, ["*"] = everything'),
+  include: z
+    .string()
+    .optional()
+    .describe('Related records to embed: "cases" for run, "external_issues" for case'),
 });
 
 type Args = z.infer<typeof Schema>;
@@ -84,19 +88,44 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
   return filters as Record<string, unknown>;
 }
 
+/** Checked here, not by the schema, like the filters. */
+function checkInclude(name: string, entity: ListEntity, include: unknown): string | undefined {
+  if (include === undefined) return undefined;
+  const allowed = entity.include ?? [];
+  if (typeof include !== 'string' || !allowed.includes(include)) {
+    throw new ToolExecutionError(
+      `Cannot include ${JSON.stringify(include)} when listing ${name}. ` +
+        (allowed.length ? `Allowed: ${allowed.join(', ')}` : `The ${name} list embeds nothing.`),
+    );
+  }
+  return include;
+}
+
+/** The fields to keep: what was asked for, or the compact set — plus anything included. */
+function fieldsFor(entity: ListEntity, fields: string[] | undefined, include?: string): string[] {
+  const chosen = fields?.length ? fields : entity.defaultFields;
+  if (!include || chosen.includes('*') || chosen.includes(include)) return chosen;
+  return [...chosen, include];
+}
+
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-async function fetchPage(
-  entity: ListEntity,
-  code: string | undefined,
-  filters: Record<string, unknown>,
-  limit: number,
-  offset: number,
-): Promise<Page> {
-  const result = await toResultAsync(entity.fetch(getApiClient(), code, filters, limit, offset));
+/** What a listing asks the API for, whatever page it is on. */
+interface ListQuery {
+  name: string;
+  entity: ListEntity;
+  code: string | undefined;
+  filters: Record<string, unknown>;
+  include: string | undefined;
+}
+
+async function fetchPage(q: ListQuery, limit: number, offset: number): Promise<Page> {
+  const result = await toResultAsync(
+    q.entity.fetch(getApiClient(), q.code, q.filters, limit, offset, q.include),
+  );
   return result.match(
     (p) => p,
     (e) => {
@@ -111,22 +140,20 @@ async function fetchPage(
  * the slice that ends `offset` records before the last one, reversed.
  */
 async function readPage(
-  name: string,
-  entity: ListEntity,
-  code: string | undefined,
-  filters: Record<string, unknown>,
+  q: ListQuery,
   order: 'newest' | 'oldest',
   limit: number,
   offset: number,
 ): Promise<Page> {
+  const { name, entity } = q;
   if (!entity.paginated) {
-    const all = await fetchPage(entity, code, filters, limit, offset);
+    const all = await fetchPage(q, limit, offset);
     const ordered = order === 'newest' ? [...all.items].reverse() : all.items;
     return { total: all.items.length, items: ordered.slice(offset, offset + limit) };
   }
-  if (order === 'oldest') return fetchPage(entity, code, filters, limit, offset);
+  if (order === 'oldest') return fetchPage(q, limit, offset);
 
-  const { total } = await fetchPage(entity, code, filters, 1, 0);
+  const { total } = await fetchPage(q, 1, 0);
   // Past the bound the API neither pages nor counts exactly (results are
   // "counted up to the pagination bound"), so the end of the list is unknown.
   if (total >= API_MAX_OFFSET) {
@@ -138,7 +165,7 @@ async function readPage(
   const end = Math.max(0, total - offset);
   if (end === 0) return { total, items: [] };
   const start = Math.max(0, end - limit);
-  const slice = await fetchPage(entity, code, filters, end - start, start);
+  const slice = await fetchPage(q, end - start, start);
   return { total, items: [...slice.items].reverse() };
 }
 
@@ -185,13 +212,15 @@ async function handler(args: Args) {
     throw new ToolExecutionError(`Project code is required to list ${name} records`);
   }
   const filters = checkFilters(name, entity, args.filters);
+  const include = checkInclude(name, entity, args.include);
   const order = args.order === 'oldest' ? 'oldest' : 'newest';
   const limit = clamp(args.limit, 1, MAX_LIMIT, DEFAULT_LIMIT);
   const offset = clamp(args.offset, 0, Number.MAX_SAFE_INTEGER, 0);
   noteDetail(name);
 
-  const { total, items } = await readPage(name, entity, args.code, filters, order, limit, offset);
-  const projected = projectFields(items, args.fields?.length ? args.fields : entity.defaultFields);
+  const query = { name, entity, code: args.code, filters, include };
+  const { total, items } = await readPage(query, order, limit, offset);
+  const projected = projectFields(items, fieldsFor(entity, args.fields, include));
   const { kept, truncated } = capItems(projected);
   const count = kept.length;
 
@@ -233,7 +262,9 @@ toolRegistry.register({
     'of fields; name the ones you need in `fields`, or pass ["*"] for everything. A page is capped ' +
     'at about 50 KB: when it is cut short, `truncated` is true and `next_offset` points at the ' +
     'first record left out. `filters` takes only what the list endpoint supports, named as the API ' +
-    'names them; an unknown filter is refused with the list of allowed ones. For anything else — ' +
+    'names them; an unknown filter is refused with the list of allowed ones. `include` embeds ' +
+    'related records where the list endpoint can: "cases" on run lists (one entry per result), ' +
+    '"external_issues" on case lists. For anything else — ' +
     'several conditions, ranges, other projects, aggregation — use qql_search; for one record by ' +
     `ID, qase_get. Entities: ${ENTITY_HELP}. Cost: one API call for oldest-first, two for ` +
     'newest-first, about 0.3-1s.',

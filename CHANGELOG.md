@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0]
+
+### Added
+
+- **`qase_list`** — one page of any record type, newest first by default: cases, runs, results, defects, suites, milestones, plans, environments, shared steps, reviews and configurations in a project; projects, users, authors, attachments, custom fields, shared parameters and system fields in the workspace. Takes the filters each list endpoint supports (an unknown one is refused with the allowed list), returns a compact field set unless `fields` asks for more, pages with `next_offset`, and caps a page at about 50 KB. The API lists oldest first, so newest first costs one extra call to count.
+- **Separate create and update tools for every upsert** — `qase_{case,suite,run,defect,plan,milestone,environment,shared_step,custom_field}_create` and `_update`. A create is annotated as non-destructive, so clients that ask before destructive calls no longer ask before adding a record. An update sends only the fields passed and refuses a call with nothing to change. `qase_defect_update` changes fields and status in one call; `qase_custom_field_update` refuses `entity` and `type`, which cannot change.
+- **Tools for what only `qase_api` could do:** `qase_result_update`, `qase_run_publicity`, `qase_project_access_grant` / `_revoke`, `qase_shared_parameter_create` / `_update` / `_delete` (the delete asks for confirmation) and `qase_configuration_group_create` / `qase_configuration_create`.
+
+### Deprecated
+
+- **`qase_api`, `qase_review_list` and the nine `*_upsert` tools.** They work as before, but the tool list marks them (`(deprecated)` in the title, `DEPRECATED — use …` in the description, `io.qase/deprecated` in `_meta`), search lists them last, `qase_tool_help` says so, and every answer ends with the call to make instead — for `qase_api`, the dedicated tool for the route it was called with. Timeline: in 4.0.0, 14 days after this release, they stop calling the API and answer only with that pointer; 14 days later they are removed. Descriptions, help, prompts and server instructions no longer point at them.
+
 ## [3.3.0]
 
 ### Changed

@@ -1,0 +1,31 @@
+src/operations-v2/read/list.ts
+  s_4e036c75b3a542::t_7890874cb5cb0a 217-219
+src/utils/registry.ts
+  s_4e036c75b3a542::t_7890874cb5cb0a 403-406
+src/operations-v2/write/upsert-deprecation.ts
+  s_4e036c75b3a542::t_7890874cb5cb0a 24-25
+src/operations-v2/write/defects.ts
+  s_4e036c75b3a542::t_947d2b867dab1f 2,71-74
+src/operations-v2/escape/api-replacements.ts
+  s_4e036c75b3a542::t_7890874cb5cb0a 37,46,58-59,66-73,93-96,113-114
+  s_4e036c75b3a542::t_931db96eb0df1c 5-7,10-21,32-35,47-49,51,53-56,60-63,65,75-82,85-92,97-112,116,120-131
+  s_4e036c75b3a542::t_fe4b1a155fd2c1 115
+src/operations-v2/write/shared-parameters.ts
+  s_4e036c75b3a542::t_7890874cb5cb0a 64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5fe95f0989348c3f09a55961d09317587a5866fa",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

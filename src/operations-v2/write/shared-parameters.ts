@@ -61,10 +61,7 @@ async function update(args: z.infer<typeof UpdateSchema>) {
   const client = getApiClient().sharedParameters;
   if (data.parameters === undefined) {
     const current = await toResultAsync(client.getSharedParameter(id));
-    data.parameters = current.match(
-      (r) => r.data.result?.parameters as typeof data.parameters,
-      fail,
-    );
+    data.parameters = current.match((r) => r.data.result?.parameters, fail);
   }
   const result = await toResultAsync(client.updateSharedParameter(id, data as any));
   return result.match((r) => r.data.result ?? { success: true, id }, fail);

@@ -21,7 +21,8 @@ export function upsertDeprecation(entity: string, key: 'id' | 'hash' = 'id'): De
       const fields = Object.keys(args).filter(
         (k) => k !== 'code' && k !== key && args[k] !== undefined,
       );
-      return `${update} ${JSON.stringify(identity)} with the fields to change${fields.length ? ` (${fields.join(', ')})` : ''}`;
+      const named = fields.length ? ` (${fields.join(', ')})` : '';
+      return `${update} ${JSON.stringify(identity)} with the fields to change${named}`;
     },
   };
 }

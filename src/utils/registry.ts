@@ -400,7 +400,10 @@ export class ToolRegistry {
     const current = (s: { tool: Tool }) => (this.deprecations.has(s.tool.name) ? 1 : 0);
 
     const complete = scored.filter((s) => s.hits === words.length);
-    if (complete.length) return complete.sort((a, b) => current(a) - current(b)).map((s) => s.tool);
+    if (complete.length) {
+      complete.sort((a, b) => current(a) - current(b));
+      return complete.map((s) => s.tool);
+    }
 
     // An agent that cannot see a tool describes the job in a sentence, and a
     // sentence rarely shares every word with one tool. Requiring all of them

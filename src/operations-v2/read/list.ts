@@ -214,7 +214,9 @@ async function handler(args: Args) {
 const ENTITY_HELP = Object.entries(LIST_ENTITIES as Record<string, ListEntity>)
   .map(([name, e]) => {
     const filters = Object.keys(e.filters);
-    return `${name} (${e.scope === 'global' ? 'workspace' : 'needs code'}${filters.length ? `; filters: ${filters.join(', ')}` : ''})`;
+    const where = e.scope === 'global' ? 'workspace' : 'needs code';
+    const filtered = filters.length ? `; filters: ${filters.join(', ')}` : '';
+    return `${name} (${where}${filtered})`;
   })
   .join('; ');
 

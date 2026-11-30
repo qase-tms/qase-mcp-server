@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DefectCreate } from 'qase-api-client';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
@@ -67,10 +68,10 @@ const fail = (e: string): never => {
 
 export async function createDefect(args: z.infer<typeof CreateSchema>) {
   const { code, status, ...rest } = args;
-  const data = await normalizeEnumFields(rest, DEFECT_ENUM_FIELDS);
-  const res = await toResultAsync(
-    getApiClient().defects.createDefect(code, { ...data, ...(status && { status }) } as any),
-  );
+  // Severity leaves normalisation as the workspace's numeric ID, which DefectCreate expects.
+  const data: Record<string, unknown> = await normalizeEnumFields(rest, DEFECT_ENUM_FIELDS);
+  const body = { ...data, ...(status && { status }) } as unknown as DefectCreate;
+  const res = await toResultAsync(getApiClient().defects.createDefect(code, body));
   return res.match((r) => r.data.result, fail);
 }
 

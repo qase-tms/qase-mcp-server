@@ -191,7 +191,7 @@ toolRegistry.register({
     'with qase_list (entity "result", filter `run`). Only the fields you pass are sent, but `steps` ' +
     'replaces the step results as a whole. Status is one of in_progress, passed, failed, blocked, ' +
     'skipped. A call with nothing to change is refused before it reaches the API. To record a new ' +
-    'execution use qase_result_record instead. Cost: one API call, about 0.4s.',
+    'execution use qase_result_record instead. A null value counts as not passed, so it never wipes a field; to empty a text field, pass an empty string. Cost: one API call, about 0.4s.',
   schema: UpdateSchema,
   handler: update,
   effect: 'update',

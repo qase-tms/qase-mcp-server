@@ -119,7 +119,7 @@ toolRegistry.register({
     'A case that has become obsolete is better marked deprecated here than deleted: deleting ' +
     'takes its execution history with it. If the project has "Test case review" enabled, direct ' +
     'edits may need to go through a review — see qase_review_create. A call with nothing to ' +
-    'change is refused before it reaches the API. Cost: one API call, about 0.4s.',
+    'change is refused before it reaches the API. A null value counts as not passed, so it never wipes a field; to empty a text field, pass an empty string. Cost: one API call, about 0.4s.',
   schema: UpdateSchema,
   handler: updateCase,
   effect: 'update',

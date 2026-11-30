@@ -319,7 +319,7 @@ toolRegistry.register({
     'creation and are refused here; delete and recreate the field to change them. Options are a ' +
     'plain list of titles in `value`; existing option IDs are kept so values already chosen on ' +
     'cases are not orphaned. A call with nothing to change is refused before it reaches the API. ' +
-    'Cost: two API calls, about 0.5-0.9s.',
+    'A null value counts as not passed. Cost: two API calls, about 0.5-0.9s.',
   schema: UpdateSchema,
   handler: update,
   effect: 'update',

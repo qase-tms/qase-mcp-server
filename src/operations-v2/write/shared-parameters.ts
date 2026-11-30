@@ -105,7 +105,7 @@ toolRegistry.register({
     'shared parameter sees the change on its next run. Its type cannot change. A call with ' +
     'nothing to change is refused before it reaches the API. The API will not accept an update ' +
     'without `parameters`, so when you leave them out the current ones are read and sent back ' +
-    'unchanged. Cost: one API call, two when `parameters` is left out, about 0.5s each.',
+    'unchanged. A null value counts as not passed. Cost: one API call, two when `parameters` is left out, about 0.5s each.',
   schema: UpdateSchema,
   handler: update,
   effect: 'update',

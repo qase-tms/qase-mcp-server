@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`qase_get` reads a shared parameter without a project code.** Shared parameters belong to the workspace and the endpoint takes only the ID, but the tool demanded `code` for them.
+- **Changing only the title or only the steps of a shared step works.** The endpoint takes both together and refused either alone, which broke `qase_shared_step_upsert` without `steps`. The half left out is now read from the current shared step and sent back.
 
 ## [3.3.0]
 

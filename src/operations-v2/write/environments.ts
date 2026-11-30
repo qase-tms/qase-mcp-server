@@ -92,7 +92,7 @@ toolRegistry.register({
   title: 'Update environment',
   description:
     'Change an existing environment by ID: title, description, slug or host. Only the fields you pass change; runs already attributed to it keep pointing at it. Cost: one API call, about 0.4s.',
-  help: 'Change an existing environment by project code and environment ID. Only the fields you pass are sent; runs already attributed to it keep pointing at it. A call with nothing to change is refused before it reaches the API. Cost: one API call, about 0.4s.',
+  help: 'Change an existing environment by project code and environment ID. Only the fields you pass are sent; runs already attributed to it keep pointing at it. A call with nothing to change is refused before it reaches the API. A null value counts as not passed. The API cannot empty a text field here — it refuses both null and an empty string. Cost: one API call, about 0.4s.',
   schema: UpdateSchema,
   handler: updateEnvironment,
   effect: 'update',

@@ -106,7 +106,7 @@ toolRegistry.register({
     'Change an existing test suite by project code and suite ID. Only the fields you pass are ' +
     'sent; everything else stays as it is. Moving a suite is a `parent_id` change, and its cases ' +
     'and child suites move with it. A call with nothing to change is refused before it reaches ' +
-    'the API. Cost: one API call, about 0.4s.',
+    'the API. A null value counts as not passed, so it never wipes a field; to empty a text field, pass an empty string. Cost: one API call, about 0.4s.',
   schema: UpdateSchema,
   handler: updateSuite,
   effect: 'update',

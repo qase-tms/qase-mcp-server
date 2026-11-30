@@ -82,7 +82,7 @@ toolRegistry.register({
   title: 'Update plan',
   description:
     'Change an existing test plan by ID: its title, description or case list. Only the fields you pass change; `cases` replaces the whole list. Cost: one API call, about 0.5s, growing with the number of cases.',
-  help: "Change an existing test plan by project code and plan ID. Only the fields you pass are sent. Passing `cases` replaces the plan's whole case list with the one given, so read the plan with qase_get first when adding to it. A call with nothing to change is refused before it reaches the API. Cost: one API call, about 0.5s, growing with the number of cases in the plan.",
+  help: "Change an existing test plan by project code and plan ID. Only the fields you pass are sent. Passing `cases` replaces the plan's whole case list with the one given, so read the plan with qase_get first when adding to it. A call with nothing to change is refused before it reaches the API. A null value counts as not passed, so it never wipes a field; to empty a text field, pass an empty string. Cost: one API call, about 0.5s, growing with the number of cases in the plan.",
   schema: UpdateSchema,
   handler: updatePlan,
   effect: 'update',

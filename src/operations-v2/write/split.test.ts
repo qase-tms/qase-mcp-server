@@ -28,7 +28,25 @@ const api = {
   plans: { createPlan: ok(), updatePlan: ok() },
   milestones: { createMilestone: ok(), updateMilestone: ok() },
   environment: { createEnvironment: ok(), updateEnvironment: ok() },
-  sharedSteps: { createSharedStep: ok({ hash: 'abc' }), updateSharedStep: ok({ hash: 'abc' }) },
+  sharedSteps: {
+    createSharedStep: ok({ hash: 'abc' }),
+    updateSharedStep: ok({ hash: 'abc' }),
+    getSharedStep: ok({
+      hash: 'abc',
+      title: 'Current',
+      steps: [
+        {
+          hash: 's1',
+          action: 'a1',
+          expected_result: 'e1',
+          data: 'd1',
+          attachments: [{ hash: 'f1' }],
+          steps: [],
+        },
+        { hash: 's2', action: 'a2', expected_result: '', data: '', attachments: [], steps: [] },
+      ],
+    }),
+  },
   customFields: {
     createCustomField: ok(),
     updateCustomField: ok(),
@@ -255,6 +273,38 @@ describe('special cases', () => {
       /cannot be changed/,
     );
     expect(api.customFields.updateCustomField).not.toHaveBeenCalled();
+  });
+
+  // The endpoint wants title and steps together, verified live: "The steps field is
+  // required" for a title-only change, "The title field is required" for steps only.
+  it('shared step update sends the current steps back when only the title changes', async () => {
+    await call('qase_shared_step_update', { code: 'DEMO', hash: 'abc', title: 'New' });
+    expect(api.sharedSteps.updateSharedStep).toHaveBeenCalledWith('DEMO', 'abc', {
+      title: 'New',
+      steps: [
+        { action: 'a1', expected_result: 'e1', data: 'd1', attachments: ['f1'] },
+        { action: 'a2', expected_result: '', data: '', attachments: [] },
+      ],
+    });
+  });
+
+  it('shared step update sends the current title back when only the steps change', async () => {
+    const steps = [{ action: 'x' }];
+    await call('qase_shared_step_update', { code: 'DEMO', hash: 'abc', steps });
+    expect(api.sharedSteps.updateSharedStep).toHaveBeenCalledWith('DEMO', 'abc', {
+      title: 'Current',
+      steps,
+    });
+  });
+
+  it('shared step update reads nothing when both are passed', async () => {
+    await call('qase_shared_step_update', {
+      code: 'DEMO',
+      hash: 'abc',
+      title: 'T',
+      steps: [{ action: 'x' }],
+    });
+    expect(api.sharedSteps.getSharedStep).not.toHaveBeenCalled();
   });
 
   it('defect create requires actual_result and severity', () => {

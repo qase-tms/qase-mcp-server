@@ -136,7 +136,7 @@ toolRegistry.register({
     'The Qase API supports only part of a run being changed after it opens; fields it does not ' +
     'accept come back as an API error. Closing a run is qase_run_complete, and sharing it ' +
     'publicly is qase_run_publicity. A call with nothing to change is refused before it reaches ' +
-    'the API. Cost: one API call, about 0.5s.',
+    'the API. A null value counts as not passed, so it never wipes a field; to empty a text field, pass an empty string. Cost: one API call, about 0.5s.',
   schema: UpdateSchema,
   handler: updateRun,
   effect: 'update',

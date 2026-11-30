@@ -90,7 +90,7 @@ toolRegistry.register({
   title: 'Update milestone',
   description:
     'Change an existing milestone by ID: title, description, due date, or mark it completed with `status`. Only the fields you pass change. Cost: one API call, about 0.4s.',
-  help: 'Change an existing milestone by project code and milestone ID. Only the fields you pass are sent. Closing a release is `status: "completed"`. A call with nothing to change is refused before it reaches the API. Cost: one API call, about 0.4s.',
+  help: 'Change an existing milestone by project code and milestone ID. Only the fields you pass are sent. Closing a release is `status: "completed"`. A call with nothing to change is refused before it reaches the API. A null value counts as not passed. The API cannot empty a text field here — it refuses both null and an empty string. Cost: one API call, about 0.4s.',
   schema: UpdateSchema,
   handler: updateMilestone,
   effect: 'update',

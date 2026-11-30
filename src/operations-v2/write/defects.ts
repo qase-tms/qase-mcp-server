@@ -147,7 +147,7 @@ toolRegistry.register({
     'Fields and status go through different endpoints: the fields are updated first, then the ' +
     'status — and "resolved" goes through the dedicated resolve endpoint — so a call carrying ' +
     "both makes two requests. Severity is a label mapped to the workspace's numeric ID. A call " +
-    'with nothing to change is refused before it reaches the API. Cost: one or two API calls, ' +
+    'with nothing to change is refused before it reaches the API. A null value counts as not passed. The API cannot empty a text field here — it refuses both null and an empty string. Cost: one or two API calls, ' +
     'about 0.5s each.',
   schema: UpdateSchema,
   handler: updateDefect,

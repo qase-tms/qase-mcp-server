@@ -52,6 +52,28 @@ export async function createSharedStep(args: z.infer<typeof CreateSchema>) {
   );
 }
 
+interface CurrentStep {
+  action?: string;
+  expected_result?: string;
+  data?: string;
+  attachments?: Array<{ hash?: string } | string>;
+}
+
+/** A step as read back, in the shape the write endpoint takes. */
+function writable(step: CurrentStep) {
+  return {
+    action: step.action,
+    expected_result: step.expected_result,
+    data: step.data,
+    attachments: (step.attachments ?? []).map((a) => (typeof a === 'string' ? a : a.hash)),
+  };
+}
+
+/**
+ * The endpoint rejects a change to the title alone ("The steps field is
+ * required") and to the steps alone ("The title field is required"), so the
+ * half left out is read from the current shared step and sent back unchanged.
+ */
 export async function updateSharedStep(args: z.infer<typeof UpdateSchema>) {
   const { code, hash, ...data } = changesOf(
     args,
@@ -59,9 +81,19 @@ export async function updateSharedStep(args: z.infer<typeof UpdateSchema>) {
     ['code', 'hash'],
     'qase_shared_step_update',
   );
-  const result = await toResultAsync(
-    getApiClient().sharedSteps.updateSharedStep(code, hash, data as any),
-  );
+  const client = getApiClient().sharedSteps;
+  if (data.title === undefined || data.steps === undefined) {
+    const current = await toResultAsync(client.getSharedStep(code, hash));
+    const step = current.match(
+      (r) => r.data.result as { title?: string; steps?: CurrentStep[] } | undefined,
+      (e) => {
+        throw createToolError(e, 'shared step operation');
+      },
+    );
+    data.title ??= step?.title;
+    data.steps ??= (step?.steps ?? []).map(writable) as z.infer<typeof UpdateSchema>['steps'];
+  }
+  const result = await toResultAsync(client.updateSharedStep(code, hash, data as any));
   return result.match(
     () => ({ success: true, hash }),
     (e) => {
@@ -98,8 +130,8 @@ toolRegistry.register({
   name: 'qase_shared_step_update',
   title: 'Update shared step',
   description:
-    'Change an existing shared step by hash: its title or its steps. Every case that references it changes with it. Only the fields you pass change. Cost: one API call, about 0.5s.',
-  help: 'Change an existing shared step by project code and hash. Only the fields you pass are sent; `steps` replaces the whole list. Every case that references the shared step changes with it, which is the point, and also the risk. A call with nothing to change is refused before it reaches the API. Cost: one API call, about 0.5s.',
+    'Change an existing shared step by hash: its title or its steps. Every case that references it changes with it. Only the fields you pass change; `steps` replaces the whole list. Cost: one API call, two when only one of title and steps is passed, about 0.5s each.',
+  help: 'Change an existing shared step by project code and hash. `steps` replaces the whole list. The API takes the title and the steps together, so when you pass only one the other is read from the current shared step and sent back unchanged. Every case that references the shared step changes with it, which is the point, and also the risk. A call with nothing to change is refused before it reaches the API. A null value counts as not passed. Cost: one API call, two when only one of title and steps is passed, about 0.5s each.',
   schema: UpdateSchema,
   handler: updateSharedStep,
   effect: 'update',

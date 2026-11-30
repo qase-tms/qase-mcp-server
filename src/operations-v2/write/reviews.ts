@@ -36,7 +36,7 @@ import {
 const NO_WORKFLOW_ACTIONS =
   'The API has no endpoints for approving, requesting changes, merging, or declining — ' +
   'those actions are only available in the Qase UI, so this tool cannot perform them. ' +
-  'Use qase_review_list or qase_get to read the current status.';
+  'Use qase_list (entity "review") or qase_get to read the current status.';
 
 const REVIEW_MUST_BE_ENABLED =
   'Requires "Test case review" to be enabled in the project settings. A review is authored by ' +
@@ -44,7 +44,7 @@ const REVIEW_MUST_BE_ENABLED =
   'cannot appear in `reviewers`.';
 
 /**
- * Case fields a review may propose. The names match qase_case_upsert, so a
+ * Case fields a review may propose. The names match qase_case_create, so a
  * proposal is written the same way as an ordinary case — including enum labels
  * ("high") and shared step references.
  */
@@ -131,7 +131,7 @@ async function resolveReviewers(reviewers: string[] | undefined): Promise<string
       throw new ToolExecutionError(
         `No author found for "${email}".`,
         'Check the address, or pass the author UUID directly — list them with ' +
-          'qase_get { entity: "author", id: ... } or the /author endpoint via qase_api.',
+          'qase_get { entity: "author", id: ... } or qase_list { entity: "author" }.',
       );
     }
     resolved.set(email, uuid);
@@ -435,12 +435,12 @@ toolRegistry.register({
   name: 'qase_review_create',
   title: 'Create case review',
   description:
-    'Open a test case review — the pull-request flow for cases. Pass `case_id` to propose changes to an existing case (send only the fields that change), or omit it to propose a new one. Several at once? Use qase_review_bulk_create. The API has no endpoints for approving, merging or declining — those are UI-only; read status with qase_review_list. Cost: one API call, about 0.5s.',
+    'Open a test case review — the pull-request flow for cases. Pass `case_id` to propose changes to an existing case (send only the fields that change), or omit it to propose a new one. Several at once? Use qase_review_bulk_create. The API has no endpoints for approving, merging or declining — those are UI-only; read status with qase_list. Cost: one API call, about 0.5s.',
   help:
     'Open a test case review — the pull-request flow for test cases. Pass `case_id` to propose ' +
     'changes to an existing case (an "edit" review; send only the fields that change), or omit ' +
     'it to propose a brand-new case (a "create" review, where `title` is required). Case fields ' +
-    'are named and normalised exactly as in qase_case_upsert, enum labels included. ' +
+    'are named and normalised exactly as in qase_case_create, enum labels included. ' +
     `${PARAMETERS_HELP} ${REVIEW_MUST_BE_ENABLED} Opening several reviews at once? Use qase_review_bulk_create — ` +
     'one request instead of one per review. ' +
     `${NO_WORKFLOW_ACTIONS} Cost: one API call, about 0.5s.`,
@@ -454,11 +454,11 @@ toolRegistry.register({
   name: 'qase_review_update',
   title: 'Update case review',
   description:
-    'Update an open review: the proposed case fields, the reviewers, or both, by review ID. IMPORTANT: changing the proposal RESETS every approval already given; updating only `reviewers` keeps them. The API has no endpoints for approving, merging or declining — those are UI-only; read status with qase_review_list. Cost: one API call, about 0.5s.',
+    'Update an open review: the proposed case fields, the reviewers, or both, by review ID. IMPORTANT: changing the proposal RESETS every approval already given; updating only `reviewers` keeps them. The API has no endpoints for approving, merging or declining — those are UI-only; read status with qase_list. Cost: one API call, about 0.5s.',
   help:
     'Update an open review: change the proposed case fields, reassign reviewers, or both. ' +
     'Addressed by review ID; case fields follow the same naming and enum handling as ' +
-    `qase_case_upsert. ${PARAMETERS_HELP} ` +
+    `qase_case_create. ${PARAMETERS_HELP} ` +
     'IMPORTANT: changing the proposal RESETS every approval already given, ' +
     'so a review that was ready to merge goes back to square one; updating only `reviewers` ' +
     `keeps the approvals. ${NO_WORKFLOW_ACTIONS} Cost: one API call, about 0.5s.`,
@@ -483,6 +483,20 @@ toolRegistry.register({
   schema: ListSchema,
   handler: list,
   effect: 'read',
+  deprecated: {
+    replacedBy: ['qase_list'],
+    hint: (args) => {
+      const { code, limit, offset, ...filters } = args;
+      const set = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined));
+      return `qase_list ${JSON.stringify({
+        entity: 'review',
+        code,
+        ...(Object.keys(set).length && { filters: set }),
+        ...(limit !== undefined && { limit }),
+        ...(offset !== undefined && { offset }),
+      })}`;
+    },
+  },
   outputSchema: ReviewListOutput,
 });
 
@@ -507,7 +521,7 @@ toolRegistry.register({
   name: 'qase_review_bulk_create',
   title: 'Bulk create case reviews',
   description:
-    'Open several test case reviews in one request — the batch form of qase_review_create, for proposing more than one change. Same fields as qase_review_create; `case_id` for an edit review, omitted for a create review. The API has no endpoints for approving, merging or declining — those are UI-only; read status with qase_review_list. Cost: one API call regardless of batch size.',
+    'Open several test case reviews in one request — the batch form of qase_review_create, for proposing more than one change. Same fields as qase_review_create; `case_id` for an edit review, omitted for a create review. The API has no endpoints for approving, merging or declining — those are UI-only; read status with qase_list. Cost: one API call regardless of batch size.',
   help:
     'Open several test case reviews in one request — the batch form of qase_review_create, and ' +
     'the right tool when proposing more than one change. The batch is validated as a whole, so ' +

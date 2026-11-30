@@ -8,6 +8,7 @@ import {
 } from '../../utils/server-context.js';
 import { noteApiCall } from '../../utils/tool-telemetry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
+import { qaseApiReplacement, UNMAPPED_ROUTE_HINT } from './api-replacements.js';
 
 /**
  * The /v1/ prefix used to live only in the description, where it was advice to
@@ -57,7 +58,10 @@ const Schema = z.object({
 
 async function handler(args: z.infer<typeof Schema>) {
   const client = getApiClient();
-  const { method, body, query } = args;
+  const { body, query } = args;
+  // The schema's default never reaches the handler; without this the call is a GET anyway
+  // (axios's default) but its telemetry and confirmation see no method at all.
+  const method = args.method ?? 'GET';
 
   // Checked here and not left to the schema: see PathSchema. This runs before
   // the confirmation gate, so a malformed path is refused without prompting.
@@ -127,4 +131,15 @@ toolRegistry.register({
   schema: Schema,
   handler,
   effect: 'any',
+  deprecated: {
+    replacedBy: ['qase_list', 'qase_get'],
+    hint: (args) =>
+      (typeof args.path === 'string' &&
+        qaseApiReplacement(
+          String(args.method ?? 'GET'),
+          args.path,
+          args.body as Record<string, unknown> | undefined,
+        )) ||
+      UNMAPPED_ROUTE_HINT,
+  },
 });

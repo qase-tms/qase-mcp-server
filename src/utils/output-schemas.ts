@@ -152,3 +152,21 @@ export const DiscoverToolsOutput: OutputSchema = {
   },
   required: ['found', 'activated', 'tools'],
 };
+
+export const ListOutput: OutputSchema = {
+  type: 'object',
+  properties: {
+    entity: { type: 'string' },
+    total: { type: 'integer', description: 'Records matching the filters' },
+    count: { type: 'integer', description: 'Records in this page' },
+    offset: { type: 'integer' },
+    order: { type: 'string', enum: ['newest', 'oldest'] },
+    next_offset: {
+      type: ['integer', 'null'],
+      description: 'Offset of the next page; null on the last one',
+    },
+    truncated: { type: 'boolean', description: 'The page was cut short by the size cap' },
+    items: { type: 'array', items: { type: 'object' } },
+  },
+  required: ['entity', 'total', 'count', 'offset', 'order', 'next_offset', 'items'],
+};

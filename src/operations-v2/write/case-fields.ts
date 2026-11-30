@@ -1,7 +1,7 @@
 /**
  * Shared test case field definitions.
  *
- * `qase_case_upsert` and `qase_case_bulk_create` accept the same case body, so
+ * `qase_case_create`, `qase_case_update` and `qase_case_bulk_create` accept the same case body, so
  * the schema and the automation mapping live here instead of being duplicated
  * — a new case field only has to be added once.
  */
@@ -21,7 +21,7 @@ const stepFields = {
   shared: z
     .string()
     .optional()
-    .describe('Hash from `qase_shared_step_upsert` to reuse here; then `action` is not needed.'),
+    .describe('Hash from `qase_shared_step_create` to reuse here; then `action` is not needed.'),
   shared_step_hash: z
     .string()
     .optional()
@@ -89,7 +89,7 @@ const CaseParameterSchema = z.union([
     shared_id: z
       .string()
       .min(1)
-      .describe('ID of a shared parameter (qase_api GET /v1/shared_parameter)'),
+      .describe('ID of a shared parameter (qase_list entity "shared_parameter")'),
   }),
 ]);
 
@@ -156,7 +156,7 @@ export const CaseFieldsSchema = z.object({
 export const PARAMETERS_HELP =
   '`parameters` takes three kinds of item: {title, values} for one parameter; {items: ' +
   '[{title, values}, ...]} for a group of at least two whose values go together; {shared_id} ' +
-  'for a shared parameter (list them with qase_api GET /v1/shared_parameter). Sending ' +
+  'for a shared parameter (list them with qase_list, entity "shared_parameter"). Sending ' +
   "`parameters` REPLACES the case's whole list, so to add one, send the existing ones too; " +
   '[] removes them all, and leaving the field out keeps them.';
 

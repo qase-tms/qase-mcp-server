@@ -63,7 +63,7 @@ toolRegistry.register({
   name: 'qase_project_create',
   title: 'Create project',
   description:
-    'Create a project. The code must be unique in the workspace, and there is no update endpoint afterwards — title, code and access cannot be changed through the API, so choose them deliberately. Read an existing project with qase_project_context. Cost: one API call, about 1.5s.',
+    'Create a project. The code must be unique in the workspace, and there is no update endpoint afterwards — title and code cannot be changed through the API, so choose them deliberately. Read an existing project with qase_project_context. Cost: one API call, about 1.5s.',
   help:
     'Create a new project. The code is what every other tool takes as `code`: 2 to 10 characters ' +
     'of uppercase letters, digits or underscores, unique in the workspace. A date or counter ' +
@@ -96,4 +96,56 @@ toolRegistry.register({
   handler: del,
   effect: 'delete',
   confirmation: 'strict',
+});
+
+const AccessSchema = z.object({
+  code: ProjectCodeSchema,
+  member_id: z.number().int().positive().describe('User ID, from qase_list {entity: "user"}'),
+});
+
+function access(grant: boolean) {
+  return async (args: z.infer<typeof AccessSchema>) => {
+    const projects = getApiClient().projects;
+    const body = { member_id: args.member_id };
+    const result = await toResultAsync(
+      grant
+        ? projects.grantAccessToProject(args.code, body)
+        : projects.revokeAccessToProject(args.code, body),
+    );
+    return result.match(
+      () => ({ success: true, code: args.code, member_id: args.member_id, access: grant }),
+      (e) => {
+        throw createToolError(e, 'project access');
+      },
+    );
+  };
+}
+
+toolRegistry.register({
+  name: 'qase_project_access_grant',
+  title: 'Grant project access',
+  description:
+    'Give a workspace user access to a project, by project code and user ID. Find the user with qase_list {entity: "user"}. Undo with qase_project_access_revoke. Cost: one API call, about 0.4s.',
+  help:
+    'Give a workspace user access to a project. The user is addressed by user ID — not author ' +
+    'UUID — which qase_list with entity "user" returns. Granting access a user already has is ' +
+    'harmless. Undo with qase_project_access_revoke. Cost: one API call, about 0.4s.',
+  schema: AccessSchema,
+  handler: access(true),
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_project_access_revoke',
+  title: 'Revoke project access',
+  description:
+    "Take a user's access to a project away, by project code and user ID. Their records in the project stay. It can be given back with qase_project_access_grant. Cost: one API call, about 0.4s.",
+  help:
+    "Take a workspace user's access to a project away. The user is addressed by user ID, which " +
+    'qase_list with entity "user" returns. Cases, results and defects they created stay in the ' +
+    'project; they just cannot open it. Access can be given back with qase_project_access_grant. ' +
+    'Cost: one API call, about 0.4s.',
+  schema: AccessSchema,
+  handler: access(false),
+  effect: 'update',
 });

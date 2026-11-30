@@ -43,7 +43,7 @@ const Schema = z.object({
     .max(
       MAX_RESULTS,
       `One CI report covers at most ${MAX_RESULTS} results — report a larger suite as several ` +
-        'runs, or create the run with qase_run_upsert and record the results in batches.',
+        'runs, or create the run with qase_run_create and record the results in batches.',
     )
     .describe(`Test results to record, 1 to ${MAX_RESULTS} per call`),
   complete: z
@@ -183,11 +183,11 @@ toolRegistry.register({
     'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs a numeric `case_id` and a status; batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
   help:
     'Report a whole CI run in one call: creates the run, records every result, and completes it. ' +
-    'This is the tool for a pipeline that has just finished — it replaces qase_run_upsert, then ' +
+    'This is the tool for a pipeline that has just finished — it replaces qase_run_create, then ' +
     'qase_result_record, then qase_run_complete, and leaves no half-open run behind if the agent ' +
     'stops early. Each result needs a numeric `case_id` plus a status, and may carry duration, ' +
     'comment, stacktrace and attachment hashes. Use qase_result_record instead when the run ' +
-    'already exists and results arrive in stages; use qase_run_upsert when you need the run left ' +
+    'already exists and results arrive in stages; use qase_run_create when you need the run left ' +
     `open. A batch larger than ${RESULTS_PER_CALL} is split across requests for you, up to ` +
     `${MAX_RESULTS} results in one report. Cost: one tool call covering three API operations, ` +
     `plus one extra request per ${RESULTS_PER_CALL} results. A run with two results measured ` +

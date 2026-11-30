@@ -28,7 +28,7 @@ const Schema = z.object({
 async function handler(args: z.infer<typeof Schema>) {
   const client = getApiClient();
   const { code, ...rest } = args;
-  // Same as qase_defect_upsert: the API wants severity as a numeric ID and
+  // Same as qase_defect_create: the API wants severity as a numeric ID and
   // rejects the label with a bare "Data is invalid".
   const defectData = await normalizeEnumFields(rest, ['severity']);
 
@@ -74,7 +74,7 @@ toolRegistry.register({
   name: 'qase_triage_defect',
   title: 'Triage failure into defect',
   description:
-    'Create a defect from a test failure with the context written into it; `title`, `actual_result` and `severity` are required. The API has no way to attach runs or results to a defect — reference them in actual_result. For a defect unrelated to a failure use qase_defect_upsert. Cost: one API call, about 0.5s; file one defect per distinct cause.',
+    'Create a defect from a test failure with the context written into it; `title`, `actual_result` and `severity` are required. The API has no way to attach runs or results to a defect — reference them in actual_result. For a defect unrelated to a failure use qase_defect_create. Cost: one API call, about 0.5s; file one defect per distinct cause.',
   help:
     'Create a defect from a test failure, with the failure context written into it. Requires ' +
     'title, actual_result and severity — the API rejects a defect missing any of the three. ' +
@@ -82,7 +82,7 @@ toolRegistry.register({
     'results seen on a defect in the UI are populated by the test runner when it reports a ' +
     'result as a defect, so there is nothing to pass here for that — reference the failing ' +
     'results inside actual_result instead, and do not expect a link to appear. For a defect ' +
-    'unrelated to a test failure use qase_defect_upsert. Cost: one API call, about 0.5s. ' +
+    'unrelated to a test failure use qase_defect_create. Cost: one API call, about 0.5s. ' +
     'Triaging a whole run means ' +
     'one call per defect, so cluster identical failures and file one defect per distinct cause ' +
     'rather than one per failed test.',

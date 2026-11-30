@@ -255,7 +255,7 @@ toolRegistry.register({
   name: 'qase_attachment_upload',
   title: 'Upload attachment',
   description:
-    'Upload files and get back the hashes other tools reference them by. Pass `file_base64` plus `filename` for one file, or `files` for several in one request; `file_path` only works when the server runs on the same machine as the file — never on the hosted connector. The hash must then be passed in an `attachments` field; uploading alone attaches nothing. This is the only tool that sends multipart/form-data, which is why qase_api cannot send files. Cost: one API call per request, dominated by size.',
+    'Upload files and get back the hashes other tools reference them by. Pass `file_base64` plus `filename` for one file, or `files` for several in one request; `file_path` only works when the server runs on the same machine as the file — never on the hosted connector. The hash must then be passed in an `attachments` field; uploading alone attaches nothing. This is the only tool that sends multipart/form-data, so files go through it and nothing else. Cost: one API call per request, dominated by size.',
   help:
     'Upload files and get back the hashes that other tools reference them by — screenshots, ' +
     'logs, HAR files, videos. For one file pass `file_base64` with the base64-encoded bytes, ' +
@@ -269,10 +269,10 @@ toolRegistry.register({
     'request body itself caps out at 10 MB by default, and base64 grows a file by a third, so ' +
     '`file_base64` carries roughly 7 MB of file — anything larger needs a local stdio server ' +
     'and `file_path`. The returned hash is what ' +
-    'goes in the `attachments` field of qase_case_upsert, qase_result_record, ' +
-    'qase_defect_upsert or qase_triage_defect — uploading alone attaches nothing, the hash has ' +
-    'to be passed on. This is the only tool that sends multipart/form-data, which is why ' +
-    'qase_api cannot send them. Upload once and reuse the hash rather than re-uploading the ' +
+    'goes in the `attachments` field of qase_case_create, qase_case_update, ' +
+    'qase_result_record, qase_defect_create or qase_triage_defect — uploading alone attaches nothing, the hash has ' +
+    'to be passed on. This is the only tool that sends multipart/form-data, so files go ' +
+    'through it and nothing else. Upload once and reuse the hash rather than re-uploading the ' +
     'same evidence per case. Cost: one API call per request whatever the number of files, ' +
     'dominated by total size rather than round trip — well under a second for a screenshot, ' +
     'seconds for a video. Base64 inflates the payload by about a third.',

@@ -6,6 +6,7 @@
  * transport on import.
  */
 
+import { withDeprecation } from './utils/deprecation.js';
 import { Server, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { ServerContext } from '@modelcontextprotocol/server';
 import { performance } from 'node:perf_hooks';
@@ -46,6 +47,39 @@ import './operations-v2/index.js';
 function rejectUnknownCursor(cursor: unknown): void {
   if (cursor === undefined) return;
   throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Unknown pagination cursor');
+}
+
+/** A handler's return value as a tools/call result. */
+function toCallResult(result: unknown) {
+  // Rich results: pass through pre-formatted content blocks directly
+  if (isRichResult(result)) {
+    return {
+      content: result.content,
+      ...(result.structuredContent && {
+        structuredContent: result.structuredContent,
+      }),
+    };
+  }
+
+  // Default: wrap in compact JSON text block
+  const compacted = compactResponse(result);
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(compacted),
+      },
+    ],
+    // Attached for every object result, not only where an
+    // outputSchema used to say so: the wire no longer carries
+    // outputSchema at all (see registry.ts toWire), and a client
+    // that reads structured data gains nothing from its absence.
+    ...(compacted !== null &&
+      typeof compacted === 'object' &&
+      !Array.isArray(compacted) && {
+        structuredContent: compacted as Record<string, unknown>,
+      }),
+  };
 }
 
 /**
@@ -237,38 +271,10 @@ export function createServer(): Server {
             if (held) return held;
 
             try {
-              // Execute the tool handler with provided arguments
               const result = await handler(args);
-
-              // Rich results: pass through pre-formatted content blocks directly
-              if (isRichResult(result)) {
-                return {
-                  content: result.content,
-                  ...(result.structuredContent && {
-                    structuredContent: result.structuredContent,
-                  }),
-                };
-              }
-
-              // Default: wrap in compact JSON text block
-              const compacted = compactResponse(result);
-              return {
-                content: [
-                  {
-                    type: 'text' as const,
-                    text: JSON.stringify(compacted),
-                  },
-                ],
-                // Attached for every object result, not only where an
-                // outputSchema used to say so: the wire no longer carries
-                // outputSchema at all (see registry.ts toWire), and a client
-                // that reads structured data gains nothing from its absence.
-                ...(compacted !== null &&
-                  typeof compacted === 'object' &&
-                  !Array.isArray(compacted) && {
-                    structuredContent: compacted as Record<string, unknown>,
-                  }),
-              };
+              const deprecated = toolRegistry.getDeprecation(name);
+              const answer = toCallResult(result);
+              return deprecated ? withDeprecation(answer, name, deprecated, args) : answer;
             } catch (error) {
               // Not a failure: the gate inside a tool handler (qase_api's
               // DELETE branch) is asking for confirmation. Let it past the

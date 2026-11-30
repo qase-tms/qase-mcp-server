@@ -14,12 +14,14 @@ setTestEnv();
 const mockGetCase = jest.fn();
 const mockGetRun = jest.fn();
 const mockGetSuite = jest.fn();
+const mockGetSharedParameter = jest.fn();
 
 jest.mock('../../client/index.js', () => ({
   getApiClient: () => ({
     cases: { getCase: mockGetCase },
     runs: { getRun: mockGetRun },
     suites: { getSuite: mockGetSuite },
+    sharedParameters: { getSharedParameter: mockGetSharedParameter },
   }),
 }));
 
@@ -118,5 +120,14 @@ describe('qase_get — include fallback', () => {
     await expect(invoke({ entity: 'case', code: 'DEMO', id: 999 })).rejects.toThrow(
       /Case not found/,
     );
+  });
+});
+
+describe('qase_get — workspace-wide records', () => {
+  // Shared parameters belong to the workspace; the endpoint takes only the ID.
+  it('reads a shared parameter without a project code', async () => {
+    mockGetSharedParameter.mockReset().mockImplementation(ok({ id: 'u1' }));
+    await invoke({ entity: 'shared_parameter', id: 'u1' });
+    expect(mockGetSharedParameter).toHaveBeenCalledWith('u1');
   });
 });

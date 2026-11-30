@@ -50,7 +50,10 @@ const scratch = mkdtempSync(join(tmpdir(), 'qase-attach-'));
 afterEach(() => {
   for (const [, files] of mockUpload.mock.calls) {
     for (const file of files as Array<{ value: unknown }>) {
-      const stream = file.value as { destroy?: () => void; on?: (e: string, f: () => void) => void };
+      const stream = file.value as {
+        destroy?: () => void;
+        on?: (e: string, f: () => void) => void;
+      };
       if (typeof stream?.destroy !== 'function') continue;
       stream.on?.('error', () => {});
       stream.destroy();
@@ -77,7 +80,7 @@ describe('qase_attachment_upload — visibility', () => {
     const description = toolRegistry.getTool('qase_attachment_upload')!.description!;
 
     expect(description).toContain('multipart/form-data');
-    expect(description).toContain('qase_api cannot send');
+    expect(description).toContain('files go through it and nothing else');
   });
 
   it('tells the caller that file_path is useless on a remote server', () => {

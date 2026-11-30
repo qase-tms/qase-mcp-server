@@ -3,6 +3,8 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
+import { changesOf, routeUpsert } from './update-guard.js';
 
 const RunFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Run title'),
@@ -34,6 +36,14 @@ const RunFieldsSchema = z.object({
     .describe('Custom fields by ID, e.g. { "12": "value" }'),
 });
 
+const CreateSchema = z.object({ code: ProjectCodeSchema, ...RunFieldsSchema.shape });
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Run ID'),
+  ...RunFieldsSchema.partial().shape,
+});
+
 const UpsertSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.optional().describe(
@@ -52,21 +62,9 @@ const DeleteSchema = z.object({
   id: IdSchema,
 });
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  const client = getApiClient();
-  const { code, id, ...data } = args;
-
-  if (id) {
-    const result = await toResultAsync(client.runs.updateRun(code, id, data as any));
-    return result.match(
-      () => ({ success: true, id }),
-      (e) => {
-        throw createToolError(e, 'run operation');
-      },
-    );
-  }
-
-  const result = await toResultAsync(client.runs.createRun(code, data as any));
+export async function createRun(args: z.infer<typeof CreateSchema>) {
+  const { code, ...data } = args;
+  const result = await toResultAsync(getApiClient().runs.createRun(code, data as any));
   return result.match(
     (r) => r.data.result,
     (e) => {
@@ -74,6 +72,19 @@ async function upsert(args: z.infer<typeof UpsertSchema>) {
     },
   );
 }
+
+export async function updateRun(args: z.infer<typeof UpdateSchema>) {
+  const { code, id, ...data } = changesOf(args, UpdateSchema, ['code', 'id'], 'qase_run_update');
+  const result = await toResultAsync(getApiClient().runs.updateRun(code, id, data as any));
+  return result.match(
+    () => ({ success: true, id }),
+    (e) => {
+      throw createToolError(e, 'run operation');
+    },
+  );
+}
+
+const upsert = routeUpsert(UpsertSchema, 'id', createRun, updateRun);
 
 async function complete(args: z.infer<typeof CompleteSchema>) {
   const client = getApiClient();
@@ -99,6 +110,39 @@ async function del(args: z.infer<typeof DeleteSchema>) {
 }
 
 toolRegistry.register({
+  name: 'qase_run_create',
+  title: 'Create test run',
+  description:
+    'Open a test run — the container results are recorded into, so open it before qase_result_record. Scope it to a milestone, environment, plan or case list. To build one from a suite or plan use qase_regression_run; for a finished CI job use qase_ci_report, which opens, records and closes in one call. Cost: one API call, about 0.5s.',
+  help:
+    'Open a new test run. A run is the container results are recorded into, so open it before ' +
+    'calling qase_result_record. Optionally scope it to a milestone, an environment, a plan, or an ' +
+    'explicit list of case IDs. To build a run from a suite or plan without listing cases ' +
+    'yourself, use qase_regression_run. For a CI job that has already finished, use ' +
+    'qase_ci_report instead — it opens the run, files the results and closes it in one call, so ' +
+    'no half-finished run is left behind. Cost: one API call, about 0.5s.',
+  schema: CreateSchema,
+  handler: createRun,
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_run_update',
+  title: 'Update test run',
+  description:
+    'Change an existing test run by ID: title, description, milestone, environment, tags and the like. Only the fields you pass change. To close it, use qase_run_complete. Cost: one API call, about 0.5s.',
+  help:
+    'Change an existing test run by project code and run ID. Only the fields you pass are sent. ' +
+    'The Qase API supports only part of a run being changed after it opens; fields it does not ' +
+    'accept come back as an API error. Closing a run is qase_run_complete, and sharing it ' +
+    'publicly is qase_run_publicity. A call with nothing to change is refused before it reaches ' +
+    'the API. A null value counts as not passed, so it never wipes a field; to empty a text field, pass an empty string. Cost: one API call, about 0.5s.',
+  schema: UpdateSchema,
+  handler: updateRun,
+  effect: 'update',
+});
+
+toolRegistry.register({
   name: 'qase_run_upsert',
   title: 'Create or update test run',
   description:
@@ -114,6 +158,7 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('run'),
 });
 
 toolRegistry.register({
@@ -152,4 +197,38 @@ toolRegistry.register({
   handler: del,
   effect: 'delete',
   confirmation: 'token-fallback',
+});
+
+const PublicitySchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Run ID'),
+  public: z.boolean().describe('true shares the run by a public link; false withdraws it'),
+});
+
+async function publicity(args: z.infer<typeof PublicitySchema>) {
+  const { code, id } = args;
+  const result = await toResultAsync(
+    getApiClient().runs.updateRunPublicity(code, id, { status: args.public === true }),
+  );
+  return result.match(
+    (r) => r.data.result ?? { success: true, id, public: args.public },
+    (e) => {
+      throw createToolError(e, 'run operation');
+    },
+  );
+}
+
+toolRegistry.register({
+  name: 'qase_run_publicity',
+  title: 'Share test run publicly',
+  description:
+    'Turn the public link of a test run on or off. With `public: true` anyone with the returned URL can view the run report without a Qase account; `false` withdraws the link. Cost: one API call, about 0.4s.',
+  help:
+    'Turn the public report link of a test run on or off. With `public: true` the API returns a URL ' +
+    'anyone can open without a Qase account — useful for sharing results with people outside the ' +
+    'workspace, and a disclosure to weigh before doing so. `public: false` withdraws the link; a ' +
+    'link handed out before stops working. Cost: one API call, about 0.4s.',
+  schema: PublicitySchema,
+  handler: publicity,
+  effect: 'update',
 });

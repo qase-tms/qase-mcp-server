@@ -1,6 +1,7 @@
 // Read tools
 import './read/project-context.js';
 import './read/get.js';
+import './read/list.js';
 
 // QQL tools
 import './qql/index.js';
@@ -21,6 +22,8 @@ import './write/external-issues.js';
 import './write/reviews.js';
 import './write/projects.js';
 import './write/custom-fields.js';
+import './write/shared-parameters.js';
+import './write/configurations.js';
 
 // Composites
 import './composites/ci-report.js';

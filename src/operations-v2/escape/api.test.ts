@@ -32,6 +32,7 @@ jest.mock('../../utils/server-context.js', () => {
 import './api.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
+import { callRecordStorage, type CallRecord } from '../../utils/tool-telemetry.js';
 
 function invoke(args: Record<string, unknown>) {
   return toolRegistry.getHandler('qase_api')!(args);
@@ -55,6 +56,20 @@ describe('reads and writes that are not deletions', () => {
 
     expect(mockConfirm).not.toHaveBeenCalled();
     expect(mockRequest).toHaveBeenCalled();
+  });
+});
+
+describe('a call without a method', () => {
+  // The schema's default is not applied at runtime: tools/call hands raw arguments over.
+  it('is a GET, for the API and for the telemetry label', async () => {
+    const record: CallRecord = { tool: 'qase_api' };
+    await callRecordStorage.run(record, () => invoke({ path: '/v1/case/DEMO' }));
+
+    expect(record.api).toEqual({ method: 'GET', route: '/v1/case/{code}' });
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/v1/case/DEMO',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });
 

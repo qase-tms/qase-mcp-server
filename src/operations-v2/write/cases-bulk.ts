@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
@@ -85,7 +85,7 @@ toolRegistry.register({
     'four times faster and one tenth of the calls. Split larger imports across several calls.',
   schema: Schema,
   handler,
-  annotations: CreateAnnotation,
+  effect: 'create',
   // Core, not discoverable: qase_case_upsert's own description sends the agent
   // here for anything past a single case, and a tool the always-visible text
   // recommends has to be in the tool list the client already holds.

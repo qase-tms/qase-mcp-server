@@ -8,8 +8,9 @@
  */
 
 import { z } from 'zod';
-import { toolRegistry, ReadAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
+import { noteDetail } from '../../utils/tool-telemetry.js';
 
 const Schema = z.object({
   tool: z.string().min(1).describe('The tool name, exactly as it appears in the tool list'),
@@ -26,6 +27,8 @@ async function handler(rawArgs: Record<string, unknown>) {
       .join(', ');
     throw new ToolExecutionError(`No help for "${tool}". Tools with help: ${names}`);
   }
+  // Which tools agents need help with is which descriptions fall short.
+  noteDetail(tool);
   return { tool, title: definition.title, description: definition.description, help };
 }
 
@@ -43,5 +46,5 @@ toolRegistry.register({
     "tool's full help before the first use.",
   schema: Schema,
   handler,
-  annotations: ReadAnnotation,
+  effect: 'read',
 });

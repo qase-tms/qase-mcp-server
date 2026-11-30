@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, ReadAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema, HashSchema } from '../../utils/validation.js';
 import { projectFields } from '../../utils/response-shape.js';
+import { noteDetail } from '../../utils/tool-telemetry.js';
 
 const ENTITIES_REQUIRING_CODE = new Set([
   'case',
@@ -100,6 +101,7 @@ async function handler(args: z.infer<typeof Schema>) {
   const client = getApiClient();
   const fetcher = FETCHERS[entity];
   if (!fetcher) throw createToolError(`Unknown entity type: ${entity}`, 'get operation');
+  if (Object.hasOwn(FETCHERS, entity)) noteDetail(entity);
 
   const effectiveInclude = include ?? DEFAULT_INCLUDE[entity];
   const isDefaultInclude = !include && effectiveInclude !== undefined;
@@ -143,5 +145,5 @@ toolRegistry.register({
     'slower and ten times more calls.',
   schema: Schema,
   handler,
-  annotations: ReadAnnotation,
+  effect: 'read',
 });

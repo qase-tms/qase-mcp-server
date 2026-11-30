@@ -26,8 +26,11 @@ import {
   getRequestContext,
   InputRequiredSignal,
   confirmDestructiveAction,
+  confirmTokenStorage,
   describeRefusal,
 } from './server-context.js';
+
+const STRICT = { policy: 'strict' } as const;
 import { digestArguments, getRequestStateCodec } from './request-state.js';
 
 /**
@@ -170,9 +173,9 @@ describe('Server Context', () => {
     // The old-era counterpart of "the client does not support elicitation":
     // a 2025-era request carries no per-request envelope, and on a stateless
     // leg its client cannot be asked at all. Refuse; do not ask.
-    it('refuses as unsupported for a client on the older protocol revision', async () => {
+    it('refuses as unsupported for a client on the older protocol revision under the strict policy', async () => {
       const result = await requestContextStorage.run(fakeCtx({ envelope: undefined }), () =>
-        confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }),
+        confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }, STRICT),
       );
 
       expect(result).toEqual({ allowed: false, reason: 'unsupported' });
@@ -195,22 +198,22 @@ describe('Server Context', () => {
       ).rejects.toBeInstanceOf(InputRequiredSignal);
     });
 
-    it('refuses a 2025-era client that declared no elicitation', async () => {
+    it('refuses a 2025-era client that declared no elicitation under the strict policy', async () => {
       const server = createMockServer({});
 
       const result = await serverStorage.run(server, () =>
         requestContextStorage.run(fakeCtx({ envelope: undefined }), () =>
-          confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }),
+          confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }, STRICT),
         ),
       );
 
       expect(result).toEqual({ allowed: false, reason: 'unsupported' });
     });
 
-    it('never asks a client it cannot ask — it returns, it does not throw', async () => {
+    it('never asks a client it cannot ask — it returns, it does not throw under the strict policy', async () => {
       await expect(
         requestContextStorage.run(fakeCtx({ envelope: undefined }), () =>
-          confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }),
+          confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }, STRICT),
         ),
       ).resolves.toEqual({ allowed: false, reason: 'unsupported' });
     });
@@ -245,17 +248,92 @@ describe('Server Context', () => {
       expect(result).toEqual({ allowed: false, reason: 'cancelled' });
     });
 
-    it('refuses a 2026-era client whose envelope declares no elicitation', async () => {
+    it('refuses a 2026-era client whose envelope declares no elicitation under the strict policy', async () => {
       const ctx = fakeCtx({ envelope: { [CLIENT_CAPABILITIES_META_KEY]: {} } });
 
       const result = await requestContextStorage.run(ctx, () =>
-        confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }),
+        confirmDestructiveAction('qase_case_delete', { code: 'TEST', id: 1 }, STRICT),
       );
 
       // Not `unsupported`: the era is right, the client simply never said it
       // could show a form. The SDK throws on such a send, so the check has to
       // happen before the request is minted.
       expect(result).toEqual({ allowed: false, reason: 'incapable' });
+    });
+
+    // Refusing every client that cannot show a prompt left deletion broken in
+    // Claude.ai and every 2025-era HTTP client. Under the default policy such a
+    // call is held instead: a token comes back, and the same call repeated with
+    // it goes through — once, for exactly those arguments.
+    describe('token fallback for a client that cannot be asked', () => {
+      const args = { code: 'TEST', id: 1 };
+      const cannotAsk = () => fakeCtx({ envelope: { [CLIENT_CAPABILITIES_META_KEY]: {} } });
+
+      async function issue(tool = 'qase_case_delete', callArgs = args): Promise<string> {
+        const held = await requestContextStorage.run(cannotAsk(), () =>
+          confirmDestructiveAction(tool, callArgs),
+        );
+        expect(held).toMatchObject({ allowed: false, reason: 'token_required' });
+        return (held as { token: string }).token;
+      }
+
+      const retry = (token: string, tool = 'qase_case_delete', callArgs: object = args, ctx = cannotAsk()) =>
+        requestContextStorage.run(ctx, () =>
+          confirmTokenStorage.run(token, () =>
+            confirmDestructiveAction(tool, callArgs as Record<string, unknown>),
+          ),
+        );
+
+      it('holds the call and issues a token instead of refusing', async () => {
+        expect(typeof (await issue())).toBe('string');
+      });
+
+      it('holds a 2025-era stateless call the same way', async () => {
+        const held = await requestContextStorage.run(fakeCtx({ envelope: undefined }), () =>
+          confirmDestructiveAction('qase_case_delete', args),
+        );
+        expect(held).toMatchObject({ allowed: false, reason: 'token_required' });
+      });
+
+      it('allows the same call repeated with the token', async () => {
+        expect(await retry(await issue())).toEqual({ allowed: true });
+      });
+
+      it('refuses the token for different arguments', async () => {
+        expect(await retry(await issue(), 'qase_case_delete', { code: 'TEST', id: 2 })).toEqual({
+          allowed: false,
+          reason: 'token_invalid',
+        });
+      });
+
+      it('refuses the token for a different tool', async () => {
+        expect(await retry(await issue(), 'qase_run_delete')).toEqual({
+          allowed: false,
+          reason: 'token_invalid',
+        });
+      });
+
+      it('refuses the token from a different caller', async () => {
+        const otherCaller = fakeCtx({ envelope: { [CLIENT_CAPABILITIES_META_KEY]: {} }, sub: 'user-b' });
+        expect(await retry(await issue(), 'qase_case_delete', args, otherCaller)).toEqual({
+          allowed: false,
+          reason: 'token_invalid',
+        });
+      });
+
+      it('refuses a token it never issued', async () => {
+        expect(await retry('not-a-token')).toEqual({ allowed: false, reason: 'token_invalid' });
+      });
+
+      it('never issues or accepts a token under the strict policy', async () => {
+        const token = await issue();
+        const strictRetry = await requestContextStorage.run(cannotAsk(), () =>
+          confirmTokenStorage.run(token, () =>
+            confirmDestructiveAction('qase_case_delete', args, STRICT),
+          ),
+        );
+        expect(strictRetry).toEqual({ allowed: false, reason: 'token_invalid' });
+      });
     });
 
     it('tells a cancelled prompt and a declined one apart in words too', () => {

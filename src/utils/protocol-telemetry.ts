@@ -141,6 +141,11 @@ function formatCaller(name: unknown, version: unknown, revision: string): string
 /** One labeller per process, so the cap bounds the process and not one request. */
 const processLabeller = new ClientLabeller();
 
+/** The bounded client label for a request, shared with the request counter. */
+export function clientLabel(ctx: TelemetryContext): string {
+  return protocolLabels(ctx, processLabeller).client;
+}
+
 /** Count one served request under the revision and client it came from. */
 export function recordProtocolRequest(ctx: TelemetryContext): void {
   getMetrics().incCounter('qase_mcp_requests_total', protocolLabels(ctx, processLabeller));

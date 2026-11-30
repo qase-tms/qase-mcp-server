@@ -69,6 +69,71 @@ export interface OutputSchema {
   [key: string]: unknown;
 }
 
+/**
+ * What a tool does to the workspace. Annotations are derived from this, never
+ * written by hand: hand-picked presets were chosen by the verb in the name, so
+ * every upsert shipped as a harmless "create" while overwriting a case's steps.
+ *
+ * - `read`: changes nothing.
+ * - `create`: only adds records; nothing that existed before is changed.
+ * - `update`: changes existing records in place; earlier values can be lost.
+ * - `upsert`: creates or updates depending on the arguments — the worst case
+ *   of both, so destructive and not idempotent.
+ * - `delete`: removes records.
+ * - `any`: the generic API escape hatch, which can do all of the above.
+ */
+export type ToolEffect = 'read' | 'create' | 'update' | 'upsert' | 'delete' | 'any';
+
+/**
+ * Whether the server itself asks a person before the call runs.
+ *
+ * Separate from the annotations on purpose: `destructiveHint` tells the CLIENT
+ * to be careful and is true for every overwrite, while this gate blocks the
+ * call in clients that cannot show a prompt. Tying the two together meant an
+ * honest annotation on an update would have broken editing in those clients.
+ *
+ * - `token-fallback`: a prompt where the client can show one; elsewhere a
+ *   preview plus a short-lived token the call must be repeated with.
+ * - `strict`: a prompt only — for removals with a blast radius too large to
+ *   let a model confirm on its own (a whole project, a workspace-wide field).
+ */
+export type ConfirmationPolicy = 'token-fallback' | 'strict';
+
+const EFFECT_ANNOTATIONS: Readonly<Record<ToolEffect, ToolAnnotations>> = {
+  read: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  create: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  update: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  upsert: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  delete: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  // The one tool whose target is chosen by the caller rather than fixed by us.
+  any: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+};
+
+/** The annotations a tool with this effect is published with. */
+export function annotationsFor(effect: ToolEffect): ToolAnnotations {
+  return { ...EFFECT_ANNOTATIONS[effect] };
+}
+
 export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
   name: string;
   /** Human-readable name clients show in tool pickers and call confirmations */
@@ -76,7 +141,9 @@ export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
   description: string;
   schema: T;
   handler: ToolHandler;
-  annotations?: ToolAnnotations;
+  effect: ToolEffect;
+  /** Server-side confirmation before the handler runs; absent means none. */
+  confirmation?: ConfirmationPolicy;
   /** JSON Schema describing the tool's output — enables clients to process results programmatically */
   outputSchema?: OutputSchema;
   /**
@@ -144,6 +211,8 @@ export class ToolRegistry {
   private tools: Map<string, Tool> = new Map();
   private handlers: Map<string, ToolHandler> = new Map();
   private help: Map<string, string> = new Map();
+  private effects: Map<string, ToolEffect> = new Map();
+  private confirmations: Map<string, ConfirmationPolicy> = new Map();
 
   /**
    * Register a new tool with the registry
@@ -162,8 +231,9 @@ export class ToolRegistry {
    * ```
    */
   register<T extends z.ZodType>(definition: ToolDefinition<T>): void {
-    const { name, title, description, schema, handler, annotations, outputSchema, help } =
+    const { name, title, description, schema, handler, effect, confirmation, outputSchema, help } =
       definition;
+    const annotations = annotationsFor(effect);
 
     // Convert the Zod schema to JSON Schema for the MCP protocol.
     //
@@ -193,19 +263,36 @@ export class ToolRegistry {
         ? (body as { type: 'object'; [key: string]: unknown })
         : { type: 'object', properties: {} };
 
+    // Advertised here rather than in every tool's own schema: the server
+    // strips the argument before the handler runs, so no handler declares it,
+    // but a client that validates against the schema would drop it unseen.
+    if (confirmation === 'token-fallback') {
+      inputSchema.properties = {
+        ...(inputSchema.properties as Record<string, unknown> | undefined),
+        confirm_token: {
+          type: 'string',
+          description:
+            'Only when a previous call answered with one: repeat the same call with it after the user agrees',
+        },
+      };
+    }
+
     // Store tool definition
     this.tools.set(name, {
       name,
       title,
       description,
       inputSchema,
-      ...(annotations && { annotations }),
+      annotations,
       ...(outputSchema && { outputSchema }),
     });
 
     // Store handler function
     this.handlers.set(name, handler);
     if (help) this.help.set(name, help);
+    this.effects.set(name, effect);
+    if (confirmation) this.confirmations.set(name, confirmation);
+    else this.confirmations.delete(name);
 
     // Log registration for debugging (to stderr)
     console.error(`[Registry] Registered tool: ${name}`);
@@ -223,6 +310,15 @@ export class ToolRegistry {
   /** The long documentation of a tool, or undefined when it has none. */
   getHelp(name: string): string | undefined {
     return this.help.get(name);
+  }
+
+  getEffect(name: string): ToolEffect | undefined {
+    return this.effects.get(name);
+  }
+
+  /** The server-side confirmation a tool requires, or undefined when it runs unasked. */
+  getConfirmation(name: string): ConfirmationPolicy | undefined {
+    return this.confirmations.get(name);
   }
 
   /**
@@ -321,6 +417,9 @@ export class ToolRegistry {
   unregister(name: string): boolean {
     const hadTool = this.tools.delete(name);
     this.handlers.delete(name);
+    this.help.delete(name);
+    this.effects.delete(name);
+    this.confirmations.delete(name);
     return hadTool;
   }
 
@@ -332,6 +431,9 @@ export class ToolRegistry {
   clear(): void {
     this.tools.clear();
     this.handlers.clear();
+    this.help.clear();
+    this.effects.clear();
+    this.confirmations.clear();
   }
 }
 
@@ -340,36 +442,3 @@ export class ToolRegistry {
  * Import and use this instance across all operation modules
  */
 export const toolRegistry = new ToolRegistry();
-
-/**
- * Reusable tool annotation presets
- * Used by operation modules to annotate tools with behavior hints.
- * openWorldHint is false: these tools act only inside the caller's Qase workspace.
- */
-export const ReadAnnotation: ToolAnnotations = {
-  readOnlyHint: true,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-};
-
-export const CreateAnnotation: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: false,
-  openWorldHint: false,
-};
-
-export const UpdateAnnotation: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-};
-
-export const DeleteAnnotation: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: true,
-  openWorldHint: false,
-};

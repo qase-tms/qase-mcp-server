@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { RegressionRunOutput } from '../../utils/output-schemas.js';
@@ -151,6 +151,6 @@ toolRegistry.register({
     'resolves to.',
   schema: Schema,
   handler,
-  annotations: CreateAnnotation,
+  effect: 'create',
   outputSchema: RegressionRunOutput,
 });

@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0]
+
+### Changed
+
+- **Annotations now say what each tool actually does.** Every tool declares its effect (read, create, update, upsert, delete) and its annotations are derived from it, instead of a preset picked by the verb in its name. The 9 upserts, `qase_review_update`, `qase_run_complete`, `qase_external_issue_link` and `qase_api` are now `destructiveHint: true`: they can overwrite existing data, for example a case's steps. Clients that read the hint, ChatGPT among them, may ask before these calls. A test lists every tool's effect so the hints cannot drift again.
+- **The server's own confirmation no longer follows `destructiveHint`.** It is a separate per-tool setting and still applies to deletes only, so marking updates honestly does not make them prompt.
+- **`qase_discover_tools` categories follow the declared effect.** `category: "delete"` lists deletions only, not every tool that can overwrite.
+
+### Added
+
+- **Deleting works in clients that cannot show a confirmation prompt.** Claude.ai and 2025-era clients over HTTP used to be refused outright. Now the first call returns what would be deleted and a `confirm_token`; the agent asks the user in the conversation and repeats the same call with the token. The token is bound to the caller, the tool and the exact arguments, and expires in 10 minutes. Deleting a project or a workspace custom field still requires a real prompt; so does `qase_api` `DELETE` on those paths.
+- **Per-call telemetry.** `qase_mcp_tool_calls_total` gains `client` and `outcome` labels; new counters for call duration, response size, `qase_api` method and route template, and the entity `qase_get` read or the tool `qase_tool_help` explained. Each call writes one JSON log line (`"evt":"tool_call"`) with the same fields, replacing `[Server] Executing tool`. No user or workspace identifiers are recorded.
+- **The User-Agent names the tool:** `qase-mcp/3.3.0 tool/qase_get`. The source and version before the space are unchanged.
+
+### Fixed
+
+- **`qase_project_context` no longer reports an unreadable project as an empty one.** A rejected token, a project the caller cannot see or a mistyped code came back as a successful context with zero suites, milestones and users, and that answer was cached for five minutes. The tool now fails with the API's reason, for example "Authentication failed" or "Project not found". When only one collection fails, the rest still arrive, the failed one is marked `failed: true` in `coverage` and named in the summary, and the result is not cached.
+
 ## [3.2.1]
 
 ### Fixed

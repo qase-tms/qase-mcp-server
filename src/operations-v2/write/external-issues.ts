@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, UpdateAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 
@@ -125,5 +125,5 @@ toolRegistry.register({
     'links, about 0.5s, so link several entities in one call rather than one call each.',
   schema: Schema,
   handler,
-  annotations: UpdateAnnotation,
+  effect: 'update',
 });

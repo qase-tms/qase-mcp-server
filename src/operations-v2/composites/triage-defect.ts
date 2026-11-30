@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { normalizeEnumFields } from '../../utils/case-enums.js';
-import { toolRegistry, CreateAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { TriageDefectOutput } from '../../utils/output-schemas.js';
@@ -88,6 +88,6 @@ toolRegistry.register({
     'rather than one per failed test.',
   schema: Schema,
   handler,
-  annotations: CreateAnnotation,
+  effect: 'create',
   outputSchema: TriageDefectOutput,
 });

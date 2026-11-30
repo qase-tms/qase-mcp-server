@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, ReadAnnotation } from '../../utils/registry.js';
-import { toResultAsync } from '../../utils/errors.js';
+import { toolRegistry } from '../../utils/registry.js';
+import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { richResult, summaryBlock, dataBlock } from '../../utils/rich-response.js';
 import { ProjectContextOutput } from '../../utils/output-schemas.js';
@@ -41,9 +41,13 @@ interface Coverage {
   loaded: number;
   /** True when `loaded < total` — the consumer is seeing a partial set. */
   truncated: boolean;
+  /** The collection could not be read at all; empty here does not mean empty in Qase. */
+  failed?: true;
 }
 
 function coverageOf(page: ListPage): Coverage {
+  // A failed fetch is `null`; a list the API returned empty is an object.
+  if (page === null) return { total: 0, loaded: 0, truncated: false, failed: true };
   const loaded = page?.entities?.length ?? 0;
   // Fall back to `loaded` when the endpoint omits `total`, so we never claim a
   // truncation we cannot substantiate.
@@ -97,6 +101,7 @@ type CoverageMap = Record<string, Coverage>;
 
 /** "100 of 2711 ⚠️ truncated" when partial, plain "42" when complete. */
 function countOf(c: Coverage): string {
+  if (c.failed) return '⚠️ failed to load';
   return c.truncated ? `${c.loaded} of ${c.total} ⚠️ truncated` : `${c.loaded}`;
 }
 
@@ -148,6 +153,17 @@ function renderSummary(code: string, context: Record<string, any>, coverage: Cov
     `- **Custom fields:** ${countOf(coverage.custom_fields)}`,
     `- **Team members:** ${countOf(coverage.users)}`,
   ];
+
+  const failed = Object.entries(coverage)
+    .filter(([, c]) => c.failed)
+    .map(([name]) => name);
+  if (failed.length > 0) {
+    lines.push(
+      '',
+      `⚠️ **Could not load:** ${failed.join(', ')}. These are not empty in Qase — the request ` +
+        'failed. Call again to retry; the result was not cached.',
+    );
+  }
 
   const truncated = truncatedNames(coverage);
   if (truncated.length > 0) {
@@ -243,6 +259,17 @@ async function handler(args: z.infer<typeof Schema>) {
       // default silently applied.
       collect((limit, offset) => client.users.getUsers(limit, offset)),
     ] as const);
+  // Without the project itself there is no context to give: a rejected token,
+  // a project the caller cannot see and a mistyped code all land here. Each
+  // used to come back as a successful, empty project — which an agent reads as
+  // "this project has no suites" — and was then cached for five minutes.
+  if (projectSettled.status === 'rejected') {
+    throw createToolError(String(projectSettled.reason), 'project context');
+  }
+  if (projectSettled.value.isErr()) {
+    throw createToolError(projectSettled.value.error, 'project context');
+  }
+
   const customFields = scopeCustomFields(workspaceFields, code);
 
   const coverage = {
@@ -265,8 +292,11 @@ async function handler(args: z.infer<typeof Schema>) {
     coverage,
   };
 
+  // A partial failure is still worth returning, but not worth keeping: the
+  // next call should try the failed collection again, not replay its absence.
+  const anyFailed = Object.values(coverage).some((c) => c.failed);
   const TTL = 5 * 60 * 1000; // 5 minutes
-  await cache.set(key, context, TTL);
+  if (!anyFailed) await cache.set(key, context, TTL);
 
   const summary = renderSummary(code, context, coverage);
 
@@ -292,6 +322,6 @@ toolRegistry.register({
     'extra call per 100 entities and can return thousands of items.',
   schema: Schema,
   handler,
-  annotations: ReadAnnotation,
+  effect: 'read',
   outputSchema: ProjectContextOutput,
 });

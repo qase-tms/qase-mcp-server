@@ -84,4 +84,22 @@ describe('User-Agent attribution', () => {
 
     expect(received[0].userAgent).toBe(`qase-mcp-hosted/${VERSION}`);
   });
+
+  // The backend reads the source as `qase-mcp[\w-]*` and the version as the
+  // `\S+` after its slash, so the tool has to follow a space to leave both as
+  // they were — the hosted gate compares the source exactly.
+  it('names the tool after a space, leaving source and version parseable', async () => {
+    process.env.QASE_MCP_SOURCE = 'qase-mcp-hosted';
+
+    const { getApiClient } = await import('./index.js');
+    const { VERSION } = await import('../version.js');
+    const { callRecordStorage } = await import('../utils/tool-telemetry.js');
+
+    await callRecordStorage.run({ tool: 'qase_get' }, () => getApiClient().request('/v1/project'));
+
+    const userAgent = received[0].userAgent!;
+    expect(userAgent).toBe(`qase-mcp-hosted/${VERSION} tool/qase_get`);
+    expect(userAgent.match(/qase-mcp[\w-]*/i)?.[0]).toBe('qase-mcp-hosted');
+    expect(userAgent.match(/qase-mcp[\w-]*\/(\S+)/i)?.[1]).toBe(VERSION);
+  });
 });

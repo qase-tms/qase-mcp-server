@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation, DeleteAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 
@@ -66,7 +66,7 @@ toolRegistry.register({
     'about 0.5s.',
   schema: UpsertSchema,
   handler: upsert,
-  annotations: CreateAnnotation,
+  effect: 'upsert',
 });
 
 toolRegistry.register({
@@ -82,5 +82,6 @@ toolRegistry.register({
     'about 0.4s.',
   schema: DeleteSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'token-fallback',
 });

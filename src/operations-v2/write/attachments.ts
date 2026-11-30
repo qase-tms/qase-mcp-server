@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createReadStream, existsSync, statSync } from 'fs';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation, DeleteAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { ProjectCodeSchema, HashSchema } from '../../utils/validation.js';
 
@@ -278,7 +278,7 @@ toolRegistry.register({
     'seconds for a video. Base64 inflates the payload by about a third.',
   schema: UploadSchema,
   handler: upload,
-  annotations: CreateAnnotation,
+  effect: 'create',
   // Core, not discoverable: the `attachments` field on core tools is unusable
   // without it, and a hidden tool left agents concluding uploads were impossible.
 });
@@ -296,5 +296,6 @@ toolRegistry.register({
     'confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: DeleteSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'token-fallback',
 });

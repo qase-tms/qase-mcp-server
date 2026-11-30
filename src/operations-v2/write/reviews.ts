@@ -14,13 +14,7 @@
 
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import {
-  toolRegistry,
-  CreateAnnotation,
-  UpdateAnnotation,
-  DeleteAnnotation,
-  ReadAnnotation,
-} from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
@@ -452,7 +446,7 @@ toolRegistry.register({
     `${NO_WORKFLOW_ACTIONS} Cost: one API call, about 0.5s.`,
   schema: CreateSchema,
   handler: create,
-  annotations: CreateAnnotation,
+  effect: 'create',
   outputSchema: ReviewCreateOutput,
 });
 
@@ -470,7 +464,7 @@ toolRegistry.register({
     `keeps the approvals. ${NO_WORKFLOW_ACTIONS} Cost: one API call, about 0.5s.`,
   schema: UpdateSchema,
   handler: update,
-  annotations: UpdateAnnotation,
+  effect: 'update',
   outputSchema: ReviewUpdateOutput,
 });
 
@@ -488,7 +482,7 @@ toolRegistry.register({
     'number of reviews returned.',
   schema: ListSchema,
   handler: list,
-  annotations: ReadAnnotation,
+  effect: 'read',
   outputSchema: ReviewListOutput,
 });
 
@@ -505,7 +499,8 @@ toolRegistry.register({
     'confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: GetIdSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'token-fallback',
 });
 
 toolRegistry.register({
@@ -523,6 +518,6 @@ toolRegistry.register({
     'qase_review_create costs, not ten times as much.',
   schema: BulkCreateSchema,
   handler: bulkCreate,
-  annotations: CreateAnnotation,
+  effect: 'create',
   outputSchema: ReviewBulkCreateOutput,
 });

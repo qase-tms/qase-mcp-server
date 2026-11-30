@@ -60,7 +60,8 @@ export const ProjectContextOutput: OutputSchema = {
       description:
         'Per-collection completeness: each of suites, milestones, environments, custom_fields, ' +
         'and users maps to { total, loaded, truncated }. When truncated is true the list holds ' +
-        'only the first `loaded` of `total` entities — re-call with full: true for the rest.',
+        'only the first `loaded` of `total` entities — re-call with full: true for the rest. ' +
+        '`failed: true` means the collection could not be read, not that it is empty.',
     },
   },
   required: ['project', 'suites', 'milestones', 'environments', 'coverage'],

@@ -47,6 +47,7 @@ describe('ToolRegistry', () => {
       description: 'A test tool',
       schema,
       handler,
+      effect: 'read',
     });
 
     expect(registry.hasTool('test_tool')).toBe(true);
@@ -62,6 +63,7 @@ describe('ToolRegistry', () => {
       description: 'Tool 1',
       schema,
       handler,
+      effect: 'read',
     });
 
     registry.register({
@@ -70,6 +72,7 @@ describe('ToolRegistry', () => {
       description: 'Tool 2',
       schema,
       handler,
+      effect: 'read',
     });
 
     const tools = registry.getTools();
@@ -87,6 +90,7 @@ describe('ToolRegistry', () => {
       description: 'A test tool',
       schema,
       handler,
+      effect: 'read',
     });
 
     const retrievedHandler = registry.getHandler('test_tool');
@@ -109,6 +113,7 @@ describe('ToolRegistry', () => {
       description: 'Tool 1',
       schema,
       handler,
+      effect: 'read',
     });
 
     expect(registry.getToolCount()).toBe(1);
@@ -119,6 +124,7 @@ describe('ToolRegistry', () => {
       description: 'Tool 2',
       schema,
       handler,
+      effect: 'read',
     });
 
     expect(registry.getToolCount()).toBe(2);
@@ -137,6 +143,7 @@ describe('ToolRegistry', () => {
       description: 'A test tool',
       schema,
       handler,
+      effect: 'read',
     });
 
     const tools = registry.getTools();
@@ -159,6 +166,7 @@ describe('ToolRegistry', () => {
       description: 'A complex tool',
       schema,
       handler,
+      effect: 'read',
     });
 
     expect(registry.hasTool('complex_tool')).toBe(true);
@@ -178,6 +186,7 @@ describe('ToolRegistry', () => {
       description: 'First',
       schema,
       handler: handler1,
+      effect: 'read',
     });
 
     registry.register({
@@ -186,6 +195,7 @@ describe('ToolRegistry', () => {
       description: 'Second',
       schema,
       handler: handler2,
+      effect: 'read',
     });
 
     // Second registration should override the first
@@ -202,6 +212,7 @@ describe('ToolRegistry', () => {
         description: 'desc',
         schema,
         handler: jest.fn(),
+        effect: 'read',
       });
 
       const tool = registry.getTool('my_tool');
@@ -226,6 +237,7 @@ describe('ToolRegistry', () => {
         description: 'Delete a test case',
         schema,
         handler,
+        effect: 'read',
       });
       registry.register({
         name: 'qase_case_upsert',
@@ -233,6 +245,7 @@ describe('ToolRegistry', () => {
         description: 'Create or update a test case',
         schema,
         handler,
+        effect: 'read',
       });
       registry.register({
         name: 'qase_run_delete',
@@ -240,6 +253,7 @@ describe('ToolRegistry', () => {
         description: 'Delete a test run',
         schema,
         handler,
+        effect: 'read',
       });
       registry.register({
         name: 'qql_search',
@@ -247,6 +261,7 @@ describe('ToolRegistry', () => {
         description: 'Search entities using QQL',
         schema,
         handler,
+        effect: 'read',
       });
     });
 
@@ -340,6 +355,7 @@ describe('ToolRegistry', () => {
         description: 'x',
         schema,
         handler: jest.fn(),
+        effect: 'read',
       });
 
       expect(registry.getTools().map((t) => t.name)).toContain('to_remove');
@@ -355,13 +371,14 @@ describe('ToolRegistry', () => {
     it('clears every tool', () => {
       const schema = z.object({});
       const handler = jest.fn();
-      registry.register({ name: 'a', title: 'A', description: 'a', schema, handler });
+      registry.register({ name: 'a', title: 'A', description: 'a', schema, handler, effect: 'read' });
       registry.register({
         name: 'b',
         title: 'B',
         description: 'b',
         schema,
         handler,
+        effect: 'read',
       });
 
       registry.clear();

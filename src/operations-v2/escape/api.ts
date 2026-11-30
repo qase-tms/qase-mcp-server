@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
-import { confirmDestructiveAction, describeRefusal } from '../../utils/server-context.js';
+import {
+  confirmDestructiveAction,
+  describeRefusal,
+  describeTokenRequest,
+} from '../../utils/server-context.js';
+import { noteApiCall } from '../../utils/tool-telemetry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
 
 /**
@@ -32,6 +37,9 @@ const PathSchema = z
       'pass an endpoint path, not a full URL and not a prefix that names another host',
   );
 
+/** The same removals the dedicated tools keep strict: a whole project, a workspace-wide field. */
+const STRICT_DELETE = /^\/v\d+\/(project|custom_field)\//;
+
 const Schema = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('GET').describe('HTTP method'),
   path: PathSchema.describe(
@@ -39,6 +47,12 @@ const Schema = z.object({
   ),
   body: z.record(z.string(), z.any()).optional().describe('Request body for POST/PUT/PATCH'),
   query: z.record(z.string(), z.string()).optional().describe('Query parameters'),
+  confirm_token: z
+    .string()
+    .optional()
+    .describe(
+      'Only when a DELETE answered with one: repeat the same call with it after the user agrees',
+    ),
 });
 
 async function handler(args: z.infer<typeof Schema>) {
@@ -55,11 +69,11 @@ async function handler(args: z.infer<typeof Schema>) {
     );
   }
   const path = validated.data;
+  noteApiCall(method, path);
 
-  // The tool is annotated destructiveHint: false, because most calls through it
-  // read — a GET must not prompt. That leaves DELETE outside the annotation
-  // gate, and a DELETE here reaches endpoints no dedicated tool covers, up to
-  // removing a whole project. So ask on the method actually used.
+  // No tool-level confirmation, because most calls through this tool read and
+  // a GET must not prompt. A DELETE here reaches endpoints no dedicated tool
+  // covers, up to removing a whole project, so ask on the method actually used.
   if (method === 'DELETE') {
     // Everything that decides WHAT this request removes goes into the
     // confirmation, because the confirmation is pinned to exactly what it was
@@ -67,7 +81,14 @@ async function handler(args: z.infer<typeof Schema>) {
     // — both reach the wire (`params` and `data` on the request below), and on
     // endpoints that take a filter or a list of ids they are what selects the
     // records. Confirming `DELETE /v1/x?id=1` must not authorise `?id=2`.
-    const confirmation = await confirmDestructiveAction('qase_api', { method, path, query, body });
+    const confirmed = { method, path, query, body };
+    const confirmation = await confirmDestructiveAction('qase_api', confirmed, {
+      policy: STRICT_DELETE.test(path) ? 'strict' : 'token-fallback',
+    });
+    if (!confirmation.allowed && confirmation.reason === 'token_required') {
+      const held = describeTokenRequest('qase_api', confirmed, confirmation.token);
+      return { message: held.message, ...held.structured };
+    }
     if (!confirmation.allowed) {
       const text = describeRefusal(`qase_api (DELETE ${path})`, confirmation.reason);
       // A decline is the user's decision, so it comes back as an ordinary
@@ -105,10 +126,5 @@ toolRegistry.register({
     'client defaults.',
   schema: Schema,
   handler,
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: false,
-    openWorldHint: true,
-  },
+  effect: 'any',
 });

@@ -1,11 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import {
-  toolRegistry,
-  CreateAnnotation,
-  UpdateAnnotation,
-  DeleteAnnotation,
-} from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 
@@ -118,7 +113,7 @@ toolRegistry.register({
     'no half-finished run is left behind. Cost: one API call, about 0.5s.',
   schema: UpsertSchema,
   handler: upsert,
-  annotations: CreateAnnotation,
+  effect: 'upsert',
 });
 
 toolRegistry.register({
@@ -136,7 +131,7 @@ toolRegistry.register({
     'call, about 0.4s.',
   schema: CompleteSchema,
   handler: complete,
-  annotations: UpdateAnnotation,
+  effect: 'update',
   // Core: it closes the run loop whose other two steps — qase_run_upsert and
   // qase_result_record — are core, and qase_ci_report's description names it.
 });
@@ -155,5 +150,6 @@ toolRegistry.register({
     '0.4s.',
   schema: DeleteSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'token-fallback',
 });

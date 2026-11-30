@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SharedParameterCreate } from 'qase-api-client';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
@@ -47,7 +48,7 @@ const fail = (e: string): never => {
 async function create(args: z.infer<typeof CreateSchema>) {
   const body = { ...args, is_enabled_for_all_projects: args.is_enabled_for_all_projects ?? false };
   const result = await toResultAsync(
-    getApiClient().sharedParameters.createSharedParameter(body as any),
+    getApiClient().sharedParameters.createSharedParameter(body as SharedParameterCreate),
   );
   return result.match((r) => r.data.result, fail);
 }

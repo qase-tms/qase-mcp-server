@@ -4,7 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, HashSchema } from '../../utils/validation.js';
 import { upsertDeprecation } from './upsert-deprecation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf, routeUpsert } from './update-guard.js';
 
 const StepContentSchema = z.object({
   action: z.string().describe('Step action description'),
@@ -53,8 +53,12 @@ export async function createSharedStep(args: z.infer<typeof CreateSchema>) {
 }
 
 export async function updateSharedStep(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['code', 'hash'], 'qase_shared_step_update');
-  const { code, hash, ...data } = args;
+  const { code, hash, ...data } = changesOf(
+    args,
+    UpdateSchema,
+    ['code', 'hash'],
+    'qase_shared_step_update',
+  );
   const result = await toResultAsync(
     getApiClient().sharedSteps.updateSharedStep(code, hash, data as any),
   );
@@ -66,9 +70,7 @@ export async function updateSharedStep(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  return args.hash ? updateSharedStep({ ...args, hash: args.hash }) : createSharedStep(args);
-}
+const upsert = routeUpsert(UpsertSchema, 'hash', createSharedStep, updateSharedStep);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();

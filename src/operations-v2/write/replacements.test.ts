@@ -19,6 +19,7 @@ const api = {
     createSharedParameter: ok({ id: 'u1' }),
     updateSharedParameter: ok({ id: 'u1' }),
     deleteSharedParameter: ok({ id: 'u1' }),
+    getSharedParameter: ok({ id: 'u1', parameters: [{ title: 'browser', values: ['chrome'] }] }),
   },
   configurations: { createConfigurationGroup: ok({ id: 3 }), createConfiguration: ok({ id: 4 }) },
 };
@@ -93,7 +94,7 @@ const TOOLS: Array<{
     effect: 'update',
     args: { id: 'u1', title: 'Browsers' },
     fn: api.sharedParameters.updateSharedParameter,
-    sent: ['u1', { title: 'Browsers' }],
+    sent: ['u1', { title: 'Browsers', parameters: [{ title: 'browser', values: ['chrome'] }] }],
   },
   {
     tool: 'qase_shared_parameter_delete',
@@ -139,6 +140,26 @@ describe('guards', () => {
     ['qase_shared_parameter_update', { id: 'u1' }],
   ])('%s refuses a call with nothing to change', async (tool, args) => {
     await expect(call(tool, args)).rejects.toThrow(/Nothing to update/);
+  });
+
+  // The API rejects an update without `parameters` ("Single type parameters
+  // must contain exactly one parameter"), verified live, so the current ones are sent back.
+  it('sends the current parameters back when an update leaves them out', async () => {
+    await call('qase_shared_parameter_update', { id: 'u1', title: 'Browsers' });
+    expect(api.sharedParameters.getSharedParameter).toHaveBeenCalledWith('u1');
+  });
+
+  it('does not read the current parameters when the update carries them', async () => {
+    const parameters = [{ title: 'os', values: ['linux'] }];
+    await call('qase_shared_parameter_update', { id: 'u1', parameters });
+    expect(api.sharedParameters.getSharedParameter).not.toHaveBeenCalled();
+    expect(api.sharedParameters.updateSharedParameter).toHaveBeenCalledWith('u1', { parameters });
+  });
+
+  it('refuses an unknown field on a new update tool', async () => {
+    await expect(
+      call('qase_result_update', { code: 'DEMO', run_id: 5, hash: 'h1', statuss: 'failed' }),
+    ).rejects.toThrow(/Unknown field "statuss"/);
   });
 
   it('returns the public link of a run', async () => {

@@ -4,7 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { upsertDeprecation } from './upsert-deprecation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf, routeUpsert } from './update-guard.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
 import {
   CaseFieldsSchema,
@@ -61,8 +61,7 @@ export async function createCase(args: z.infer<typeof CreateSchema>) {
 }
 
 export async function updateCase(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['code', 'id'], 'qase_case_update');
-  const { code, id, ...data } = args;
+  const { code, id, ...data } = changesOf(args, UpdateSchema, ['code', 'id'], 'qase_case_update');
   const result = await toResultAsync(
     getApiClient().cases.updateCase(code, id, (await toApiFields(data)) as any),
   );
@@ -74,9 +73,7 @@ export async function updateCase(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  return args.id ? updateCase({ ...args, id: args.id }) : createCase(args);
-}
+const upsert = routeUpsert(UpsertSchema, 'id', createCase, updateCase);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();

@@ -132,8 +132,11 @@ describe('the hint in the answer', () => {
     expect(qaseApiReplacement('GET', '/v1/case/DEMO/12')).toBe(
       'qase_get {"entity":"case","code":"DEMO","id":12}',
     );
+    expect(qaseApiReplacement('PATCH', '/v1/run/DEMO/5/public', { status: false })).toBe(
+      'qase_run_publicity {"code":"DEMO","id":5,"public":false}',
+    );
     expect(qaseApiReplacement('PATCH', '/v1/run/DEMO/5/public')).toBe(
-      'qase_run_publicity {"code":"DEMO","id":5,"public":true}',
+      'qase_run_publicity {"code":"DEMO","id":5}',
     );
     expect(qaseApiReplacement('PATCH', '/v1/result/DEMO/5/abc')).toBe(
       'qase_result_update {"code":"DEMO","run_id":5,"hash":"abc"}',

@@ -16,7 +16,6 @@ const ENTITIES_REQUIRING_CODE = new Set([
   'milestone',
   'environment',
   'shared_step',
-  'shared_parameter',
   'configuration',
 ]);
 
@@ -136,7 +135,7 @@ toolRegistry.register({
     'Fetch one known record by type and ID: case, suite, run, result, plan, defect, milestone, ' +
     'environment, shared_step, shared_parameter, configuration, attachment, author, user, review, ' +
     'or custom_field. `code` is required for project-scoped entities and can be omitted for ' +
-    'global ones (user, author, attachment, custom_field). Narrow the payload with `fields`, or ' +
+    'global ones (user, author, attachment, custom_field, shared_parameter). Narrow the payload with `fields`, or ' +
     'pass ["*"] for everything. Use this only when you already know the ID and want a single ' +
     'record. For several records, for anything filtered or cross-project, or when you are about ' +
     'to call this in a loop, use qql_search instead — one search returns the whole page at once. ' +

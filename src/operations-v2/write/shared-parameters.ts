@@ -3,7 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const CONTEXT = 'shared parameter operation';
 
@@ -52,12 +52,21 @@ async function create(args: z.infer<typeof CreateSchema>) {
   return result.match((r) => r.data.result, fail);
 }
 
+/**
+ * The update endpoint rejects a body without `parameters` even when only the
+ * title changes, so a partial update sends the current ones back unchanged.
+ */
 async function update(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['id'], 'qase_shared_parameter_update');
-  const { id, ...data } = args;
-  const result = await toResultAsync(
-    getApiClient().sharedParameters.updateSharedParameter(id, data as any),
-  );
+  const { id, ...data } = changesOf(args, UpdateSchema, ['id'], 'qase_shared_parameter_update');
+  const client = getApiClient().sharedParameters;
+  if (data.parameters === undefined) {
+    const current = await toResultAsync(client.getSharedParameter(id));
+    data.parameters = current.match(
+      (r) => r.data.result?.parameters as typeof data.parameters,
+      fail,
+    );
+  }
+  const result = await toResultAsync(client.updateSharedParameter(id, data as any));
   return result.match((r) => r.data.result ?? { success: true, id }, fail);
 }
 
@@ -89,12 +98,14 @@ toolRegistry.register({
   name: 'qase_shared_parameter_update',
   title: 'Update shared parameter',
   description:
-    'Change a shared parameter by ID: its title, values or project scope. Every case that uses it sees the change. Only the fields you pass change; `parameters` replaces the whole set. Cost: one API call, about 0.5s.',
+    'Change a shared parameter by ID: its title, values or project scope. Every case that uses it sees the change. Only the fields you pass change; `parameters` replaces the whole set. Cost: one API call, two when `parameters` is left out, about 0.5s each.',
   help:
     'Change a shared parameter by its ID (a UUID, from qase_list). Only the fields you pass are ' +
     'sent; `parameters` replaces the whole set of parameters and values. Every case that uses the ' +
     'shared parameter sees the change on its next run. Its type cannot change. A call with ' +
-    'nothing to change is refused before it reaches the API. Cost: one API call, about 0.5s.',
+    'nothing to change is refused before it reaches the API. The API will not accept an update ' +
+    'without `parameters`, so when you leave them out the current ones are read and sent back ' +
+    'unchanged. Cost: one API call, two when `parameters` is left out, about 0.5s each.',
   schema: UpdateSchema,
   handler: update,
   effect: 'update',

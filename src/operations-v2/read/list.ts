@@ -15,6 +15,8 @@ const MAX_LIMIT = 100;
 /** Past this the listing stops adding records and says where to continue. */
 const MAX_ITEMS_BYTES = 50_000;
 const TABLE_ROWS = 25;
+/** The API refuses a larger offset: "The offset may not be greater than 100000". */
+const API_MAX_OFFSET = 100_000;
 
 const ENTITY_NAMES = Object.keys(LIST_ENTITIES) as [string, ...string[]];
 
@@ -66,7 +68,7 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
   }
   const allowed = Object.keys(entity.filters);
   for (const [key, value] of Object.entries(filters)) {
-    const schema = entity.filters[key];
+    const schema = Object.hasOwn(entity.filters, key) ? entity.filters[key] : undefined;
     if (!schema) {
       throw new ToolExecutionError(
         `Unknown filter "${key}" for ${name}. Allowed: ${allowed.join(', ') || 'none'}`,
@@ -109,6 +111,7 @@ async function fetchPage(
  * the slice that ends `offset` records before the last one, reversed.
  */
 async function readPage(
+  name: string,
   entity: ListEntity,
   code: string | undefined,
   filters: Record<string, unknown>,
@@ -127,6 +130,12 @@ async function readPage(
   const end = Math.max(0, total - offset);
   if (end === 0) return { total, items: [] };
   const start = Math.max(0, end - limit);
+  if (start > API_MAX_OFFSET) {
+    throw new ToolExecutionError(
+      `The newest ${name}s sit past offset ${API_MAX_OFFSET}, the furthest the Qase API pages (${total} records match). ` +
+        'Narrow them with filters — a run, a status, a time range — or use qql_search, which sorts by date.',
+    );
+  }
   const slice = await fetchPage(entity, code, filters, end - start, start);
   return { total, items: [...slice.items].reverse() };
 }
@@ -179,7 +188,7 @@ async function handler(args: Args) {
   const offset = clamp(args.offset, 0, Number.MAX_SAFE_INTEGER, 0);
   noteDetail(name);
 
-  const { total, items } = await readPage(entity, args.code, filters, order, limit, offset);
+  const { total, items } = await readPage(name, entity, args.code, filters, order, limit, offset);
   const projected = projectFields(items, args.fields?.length ? args.fields : entity.defaultFields);
   const { kept, truncated } = capItems(projected);
   const count = kept.length;

@@ -4,7 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { IdSchema, ProjectCodeSchema } from '../../utils/validation.js';
 import { upsertDeprecation } from './upsert-deprecation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const CONTEXT = 'custom field operation';
 
@@ -173,8 +173,7 @@ async function update(rawArgs: unknown) {
       CONTEXT,
     );
   }
-  requireChanges(raw, ['id'], 'qase_custom_field_update');
-  return updateCustomField(raw);
+  return updateCustomField(changesOf(raw, UpdateSchema, ['id'], 'qase_custom_field_update'));
 }
 
 /**

@@ -4,7 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { upsertDeprecation } from './upsert-deprecation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf, routeUpsert } from './update-guard.js';
 import { normalizeEnumFields } from '../../utils/case-enums.js';
 
 /**
@@ -79,9 +79,13 @@ export async function createDefect(args: z.infer<typeof CreateSchema>) {
  * a third; a call carrying both changes both, fields first.
  */
 export async function updateDefect(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['code', 'id'], 'qase_defect_update');
   const client = getApiClient();
-  const { code, id, status, ...rest } = args;
+  const { code, id, status, ...rest } = changesOf(
+    args,
+    UpdateSchema,
+    ['code', 'id'],
+    'qase_defect_update',
+  );
 
   let updated: unknown = { success: true, id };
   if (Object.values(rest).some((v) => v !== undefined)) {
@@ -100,10 +104,7 @@ export async function updateDefect(args: z.infer<typeof UpdateSchema>) {
   return updated;
 }
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  if (args.id) return updateDefect({ ...args, id: args.id });
-  return createDefect(args as z.infer<typeof CreateSchema>);
-}
+const upsert = routeUpsert(UpsertSchema, 'id', createDefect, updateDefect);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();

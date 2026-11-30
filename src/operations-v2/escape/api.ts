@@ -132,7 +132,11 @@ toolRegistry.register({
     replacedBy: ['qase_list', 'qase_get'],
     hint: (args) =>
       (typeof args.path === 'string' &&
-        qaseApiReplacement(String(args.method ?? 'GET'), args.path)) ||
+        qaseApiReplacement(
+          String(args.method ?? 'GET'),
+          args.path,
+          args.body as Record<string, unknown> | undefined,
+        )) ||
       UNMAPPED_ROUTE_HINT,
   },
 });

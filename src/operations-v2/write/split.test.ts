@@ -208,6 +208,38 @@ describe.each(CASES)('$entity', ({ entity, create, update, identity }) => {
     expect(update.fn).not.toHaveBeenCalled();
   });
 
+  it('upsert with a null identity creates, and sends no identity', async () => {
+    const key = 'hash' in identity ? 'hash' : 'id';
+    // The custom-field upsert has always parsed its arguments and refused a null id.
+    if (entity === 'custom_field') {
+      await expect(call(`qase_${entity}_upsert`, { ...create.args, id: null })).rejects.toThrow(
+        /id/,
+      );
+      return;
+    }
+    await call(`qase_${entity}_upsert`, { ...create.args, [key]: null });
+    expect(create.fn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(create.fn.mock.calls[0])).not.toContain(`"${key}"`);
+    expect(
+      toolRegistry.getDeprecation(`qase_${entity}_upsert`)!.hint({ ...create.args, [key]: null }),
+    ).toMatch(new RegExp(`^qase_${entity}_create `));
+  });
+
+  it('refuses an update whose only fields are null', async () => {
+    const field = Object.keys(update.body)[0];
+    await expect(call(updateTool, { ...identity, [field]: null })).rejects.toThrow(
+      /Nothing to update/,
+    );
+    expect(update.fn).not.toHaveBeenCalled();
+  });
+
+  it('refuses an update with a field the tool does not have', async () => {
+    await expect(call(updateTool, { ...update.args, name_typo: 'x' })).rejects.toThrow(
+      /Unknown field "name_typo"/,
+    );
+    expect(update.fn).not.toHaveBeenCalled();
+  });
+
   it('upsert keeps working through the split functions', async () => {
     // The old upserts required a title on update too.
     await call(`qase_${entity}_upsert`, { title: 'Kept', ...update.args });
@@ -236,6 +268,12 @@ describe('special cases', () => {
     expect(api.defects.updateDefectStatus).toHaveBeenCalledWith('DEMO', 5, {
       status: 'in_progress',
     });
+  });
+
+  it('defect update with only a null status changes nothing and says so', async () => {
+    await expect(call('qase_defect_update', { code: 'DEMO', id: 5, status: null })).rejects.toThrow(
+      /Nothing to update/,
+    );
   });
 
   it('defect update resolves through the resolve endpoint', async () => {

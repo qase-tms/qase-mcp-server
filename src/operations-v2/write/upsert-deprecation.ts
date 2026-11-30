@@ -10,7 +10,10 @@ export function upsertDeprecation(entity: string, key: 'id' | 'hash' = 'id'): De
   return {
     replacedBy: [create, update],
     hint: (args) => {
-      if (args[key] === undefined) return `${create} ${JSON.stringify(args)}`;
+      if (!args[key]) {
+        const { [key]: _none, ...rest } = args;
+        return `${create} ${JSON.stringify(rest)}`;
+      }
       const identity = {
         ...(args.code !== undefined && { code: args.code }),
         [key]: args[key],

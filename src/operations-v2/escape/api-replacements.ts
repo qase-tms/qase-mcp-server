@@ -51,6 +51,7 @@ function projectCall(
   entity: string,
   rest: string[],
   code: string,
+  body?: Record<string, unknown>,
 ): string | undefined {
   const [id, tail, extra] = rest;
   const key = entity === 'shared_step' ? 'hash' : 'id';
@@ -64,7 +65,13 @@ function projectCall(
   }
 
   if (entity === 'run' && tail === 'public' && method === 'PATCH') {
-    return call('qase_run_publicity', { code, id: value(id), public: true });
+    // Named only when the call said it: guessing would publish a run the agent was hiding.
+    const status = body?.status;
+    return call('qase_run_publicity', {
+      code,
+      id: value(id),
+      ...(typeof status === 'boolean' && { public: status }),
+    });
   }
   if (entity === 'run' && tail === 'complete')
     return call('qase_run_complete', { code, id: value(id) });
@@ -114,7 +121,11 @@ function globalCall(method: string, entity: string, rest: string[]): string | un
   return undefined;
 }
 
-export function qaseApiReplacement(method: string, path: string): string | undefined {
+export function qaseApiReplacement(
+  method: string,
+  path: string,
+  body?: Record<string, unknown>,
+): string | undefined {
   const [version, entity, ...rest] = path.split('?')[0].split('/').filter(Boolean);
   if (version !== 'v1' || !entity) return undefined;
   const verb = method.toUpperCase();
@@ -131,7 +142,7 @@ export function qaseApiReplacement(method: string, path: string): string | undef
   if (GLOBAL_LISTS.has(entity)) return globalCall(verb, entity, rest);
   if (PROJECT_LISTS.has(entity) && rest.length > 0) {
     const [code, ...tail] = rest;
-    return projectCall(verb, entity, tail, code);
+    return projectCall(verb, entity, tail, code, body);
   }
   return undefined;
 }

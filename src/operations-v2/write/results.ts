@@ -3,7 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const CONTEXT = 'result operation';
 
@@ -163,8 +163,12 @@ const UpdateSchema = z.object({
 });
 
 async function update(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['code', 'run_id', 'hash'], 'qase_result_update');
-  const { code, run_id, hash, ...data } = args;
+  const { code, run_id, hash, ...data } = changesOf(
+    args,
+    UpdateSchema,
+    ['code', 'run_id', 'hash'],
+    'qase_result_update',
+  );
   const result = await toResultAsync(
     getApiClient().results.updateResult(code, run_id, hash, data as any),
   );

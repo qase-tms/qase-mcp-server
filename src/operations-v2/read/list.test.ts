@@ -98,6 +98,29 @@ describe('qase_list ordering and paging', () => {
   });
 });
 
+describe('qase_list past the API offset limit', () => {
+  // The API refuses offset > 100000 ("The offset may not be greater than 100000"), verified live.
+  it('refuses newest-first when the page lies beyond the API offset limit, and says what works', async () => {
+    api.results = { getResults: endpoint(rows(3), 250_000) };
+    api.results.getResults.mockImplementationOnce(() =>
+      Promise.resolve({
+        data: { status: true, result: { total: 250_000, filtered: 250_000, entities: [] } },
+      }),
+    );
+    await expect(list({ entity: 'result', code: 'DEMO' })).rejects.toThrow(
+      /100000.*(qql_search|filters)/s,
+    );
+    expect(api.results.getResults).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a filter key that is an Object.prototype name as unknown', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await expect(
+      list({ entity: 'case', code: 'DEMO', filters: { constructor: 1 } }),
+    ).rejects.toThrow(/Unknown filter "constructor"/);
+  });
+});
+
 describe('qase_list arguments', () => {
   it('unknown filter lists the allowed ones', async () => {
     api.cases = { getCases: endpoint(rows(5)) };

@@ -4,7 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { upsertDeprecation } from './upsert-deprecation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf, routeUpsert } from './update-guard.js';
 
 const PlanFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Test plan title'),
@@ -43,8 +43,7 @@ export async function createPlan(args: z.infer<typeof CreateSchema>) {
 }
 
 export async function updatePlan(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['code', 'id'], 'qase_plan_update');
-  const { code, id, ...data } = args;
+  const { code, id, ...data } = changesOf(args, UpdateSchema, ['code', 'id'], 'qase_plan_update');
   const result = await toResultAsync(getApiClient().plans.updatePlan(code, id, data as any));
   return result.match(
     () => ({ success: true, id }),
@@ -54,9 +53,7 @@ export async function updatePlan(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  return args.id ? updatePlan({ ...args, id: args.id }) : createPlan(args);
-}
+const upsert = routeUpsert(UpsertSchema, 'id', createPlan, updatePlan);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();

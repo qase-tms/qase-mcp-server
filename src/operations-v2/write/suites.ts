@@ -4,7 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { upsertDeprecation } from './upsert-deprecation.js';
-import { requireChanges } from './update-guard.js';
+import { changesOf, routeUpsert } from './update-guard.js';
 
 const SuiteFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Suite title'),
@@ -57,8 +57,7 @@ export async function createSuite(args: z.infer<typeof CreateSchema>) {
 }
 
 export async function updateSuite(args: z.infer<typeof UpdateSchema>) {
-  requireChanges(args, ['code', 'id'], 'qase_suite_update');
-  const { code, id, ...data } = args;
+  const { code, id, ...data } = changesOf(args, UpdateSchema, ['code', 'id'], 'qase_suite_update');
   const result = await toResultAsync(getApiClient().suites.updateSuite(code, id, data as any));
   return result.match(
     () => ({ success: true, id }),
@@ -68,9 +67,7 @@ export async function updateSuite(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  return args.id ? updateSuite({ ...args, id: args.id }) : createSuite(args);
-}
+const upsert = routeUpsert(UpsertSchema, 'id', createSuite, updateSuite);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();

@@ -48,6 +48,7 @@ const EXPECTED: Record<string, ToolEffect> = {
   qase_environment_upsert: 'upsert',
   qase_external_issue_link: 'update',
   qase_get: 'read',
+  qase_list: 'read',
   qase_milestone_delete: 'delete',
   qase_milestone_upsert: 'upsert',
   qase_plan_delete: 'delete',

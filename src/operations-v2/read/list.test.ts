@@ -1,0 +1,256 @@
+/**
+ * qase_list — one page of one entity, newest first by default.
+ *
+ * The Qase API lists oldest first and cannot sort, so "newest" is computed
+ * from the count: a probe for the total, then the page at the end.
+ */
+
+import { describe, it, expect, beforeEach } from '@jest/globals';
+import { setTestEnv } from '../../utils/test-helpers.js';
+
+setTestEnv();
+
+/** A fake list endpoint over `rows`, honouring limit/offset, reporting `total`/`filtered`. */
+function endpoint(rows: Array<Record<string, unknown>>, total = rows.length, limitAt = -2) {
+  return jest.fn((...args: unknown[]) => {
+    const limit = args.at(limitAt) as number;
+    const offset = args.at(limitAt + 1) as number;
+    const page = rows.slice(offset, offset + limit);
+    return Promise.resolve({
+      data: {
+        status: true,
+        result: { total, filtered: rows.length, count: page.length, entities: page },
+      },
+    });
+  });
+}
+
+const rows = (n: number, extra: Record<string, unknown> = {}) =>
+  Array.from({ length: n }, (_, i) => ({ id: i + 1, title: `t${i + 1}`, secret: 'x', ...extra }));
+
+const api: Record<string, Record<string, jest.Mock>> = {};
+
+jest.mock('../../client/index.js', () => ({ getApiClient: () => api }));
+
+import './list.js';
+import { toolRegistry } from '../../utils/registry.js';
+
+type Listed = { structuredContent: Record<string, any>; content: Array<{ text: string }> };
+const list = async (args: Record<string, unknown>) =>
+  (await toolRegistry.getHandler('qase_list')!(args)) as Listed;
+
+beforeEach(() => {
+  for (const key of Object.keys(api)) delete api[key];
+});
+
+describe('qase_list ordering and paging', () => {
+  it('lists newest first with two calls', async () => {
+    api.cases = { getCases: endpoint(rows(60)) };
+    const r = (await list({ entity: 'case', code: 'DEMO' })).structuredContent;
+
+    expect(api.cases.getCases).toHaveBeenCalledTimes(2);
+    expect(r.items.map((i: { id: number }) => i.id)).toEqual(
+      Array.from({ length: 25 }, (_, i) => 60 - i),
+    );
+    expect(r).toMatchObject({
+      entity: 'case',
+      total: 60,
+      count: 25,
+      offset: 0,
+      order: 'newest',
+      next_offset: 25,
+    });
+  });
+
+  it('continues newest-first paging from next_offset', async () => {
+    api.cases = { getCases: endpoint(rows(60)) };
+    const r = (await list({ entity: 'case', code: 'DEMO', offset: 50 })).structuredContent;
+
+    expect(r.items.map((i: { id: number }) => i.id)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(r.next_offset).toBeNull();
+  });
+
+  it('lists oldest with one call', async () => {
+    api.cases = { getCases: endpoint(rows(60)) };
+    const r = (await list({ entity: 'case', code: 'DEMO', order: 'oldest', limit: 10 }))
+      .structuredContent;
+
+    expect(api.cases.getCases).toHaveBeenCalledTimes(1);
+    expect(r.items[0].id).toBe(1);
+    expect(r.next_offset).toBe(10);
+  });
+
+  it('newest with filters uses filtered, not total', async () => {
+    api.cases = { getCases: endpoint(rows(3), 500) };
+    const r = (await list({ entity: 'case', code: 'DEMO', filters: { severity: 'critical' } }))
+      .structuredContent;
+
+    expect(r.total).toBe(3);
+    expect(r.items.map((i: { id: number }) => i.id)).toEqual([3, 2, 1]);
+  });
+
+  it('returns an empty page without a second call when offset is past the end', async () => {
+    api.cases = { getCases: endpoint(rows(5)) };
+    const r = (await list({ entity: 'case', code: 'DEMO', offset: 10 })).structuredContent;
+
+    expect(api.cases.getCases).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({ count: 0, items: [], next_offset: null });
+  });
+});
+
+describe('qase_list arguments', () => {
+  it('unknown filter lists the allowed ones', async () => {
+    api.cases = { getCases: endpoint(rows(5)) };
+    await expect(list({ entity: 'case', code: 'DEMO', filters: { foo: 1 } })).rejects.toThrow(
+      /Unknown filter "foo" for case\. Allowed: search, milestone_id, suite_id/,
+    );
+    expect(api.cases.getCases).not.toHaveBeenCalled();
+  });
+
+  it('rejects a filter value of the wrong type', async () => {
+    api.runs = { getRuns: endpoint(rows(5), 5, 7) };
+    await expect(
+      list({ entity: 'run', code: 'DEMO', filters: { milestone: 'abc' } }),
+    ).rejects.toThrow(/filter "milestone"/);
+  });
+
+  it('requires code for project entities', async () => {
+    await expect(list({ entity: 'case' })).rejects.toThrow(/code is required/);
+  });
+
+  it('rejects an unknown entity', async () => {
+    await expect(list({ entity: 'nope', code: 'DEMO' })).rejects.toThrow(/Unknown entity "nope"/);
+  });
+
+  it('clamps limit to 1-100', async () => {
+    api.cases = { getCases: endpoint(rows(300)) };
+    const r = (await list({ entity: 'case', code: 'DEMO', order: 'oldest', limit: 1000 }))
+      .structuredContent;
+    expect(r.count).toBe(100);
+  });
+});
+
+describe('qase_list output', () => {
+  it('projects default fields, and all with ["*"]', async () => {
+    api.cases = { getCases: endpoint(rows(2)) };
+    const compact = (await list({ entity: 'case', code: 'DEMO' })).structuredContent;
+    expect(compact.items[0]).not.toHaveProperty('secret');
+    expect(compact.items[0]).toHaveProperty('title');
+
+    const full = (await list({ entity: 'case', code: 'DEMO', fields: ['*'] })).structuredContent;
+    expect(full.items[0]).toHaveProperty('secret');
+  });
+
+  it('caps the payload and points next_offset at the first dropped item', async () => {
+    api.cases = { getCases: endpoint(rows(100, { blob: 'y'.repeat(1000) })) };
+    const r = (
+      await list({ entity: 'case', code: 'DEMO', order: 'oldest', limit: 100, fields: ['*'] })
+    ).structuredContent;
+
+    expect(r.truncated).toBe(true);
+    expect(r.count).toBeLessThan(100);
+    expect(r.next_offset).toBe(r.count);
+    expect(JSON.stringify(r.items).length).toBeLessThanOrEqual(50_000);
+  });
+
+  it('answers with a short table and the data', async () => {
+    api.cases = { getCases: endpoint(rows(2)) };
+    const r = await list({ entity: 'case', code: 'DEMO' });
+    expect(r.content[0].text).toMatch(/\*\*2\*\* cases/);
+    expect(r.content[0].text).toContain('t2');
+  });
+});
+
+describe('qase_list filters reach the API', () => {
+  it('maps run filters to getRuns positional args', async () => {
+    api.runs = { getRuns: endpoint(rows(1), 1, 7) };
+    await list({
+      entity: 'run',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: {
+        search: 's',
+        status: 'active',
+        milestone: 3,
+        environment: 4,
+        from_start_time: 10,
+        to_start_time: 20,
+      },
+    });
+    expect(api.runs.getRuns).toHaveBeenCalledWith(
+      'DEMO',
+      's',
+      'active',
+      3,
+      4,
+      10,
+      20,
+      25,
+      0,
+      undefined,
+    );
+  });
+
+  it('maps case filters to getCases positional args', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await list({
+      entity: 'case',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { suite_id: 7, priority: 'high' },
+    });
+    expect(api.cases.getCases.mock.calls[0]).toEqual([
+      'DEMO',
+      undefined,
+      undefined,
+      7,
+      undefined,
+      'high',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      25,
+      0,
+    ]);
+  });
+
+  it('maps result and review filters', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({
+      entity: 'result',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { status: 'failed', run: '5' },
+    });
+    expect(api.results.getResults).toHaveBeenCalledWith(
+      'DEMO',
+      'failed',
+      '5',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      25,
+      0,
+    );
+
+    api.reviews = { getReviews: endpoint(rows(1)) };
+    await list({ entity: 'review', code: 'DEMO', order: 'oldest', filters: { status: 'open' } });
+    expect(api.reviews.getReviews).toHaveBeenCalledWith(
+      'DEMO',
+      'open',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      25,
+      0,
+    );
+  });
+});

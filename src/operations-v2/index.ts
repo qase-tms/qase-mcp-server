@@ -1,6 +1,7 @@
 // Read tools
 import './read/project-context.js';
 import './read/get.js';
+import './read/list.js';
 
 // QQL tools
 import './qql/index.js';

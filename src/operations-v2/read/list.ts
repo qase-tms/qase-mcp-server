@@ -1,0 +1,231 @@
+import { z } from 'zod';
+import { getApiClient } from '../../client/index.js';
+import { toolRegistry } from '../../utils/registry.js';
+import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
+import { ProjectCodeSchema } from '../../utils/validation.js';
+import { projectFields } from '../../utils/response-shape.js';
+import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
+import { ListOutput } from '../../utils/output-schemas.js';
+import { noteDetail } from '../../utils/tool-telemetry.js';
+import { LIST_ENTITIES, type ListEntity, type Page } from './list-entities.js';
+
+const CONTEXT = 'list operation';
+const DEFAULT_LIMIT = 25;
+const MAX_LIMIT = 100;
+/** Past this the listing stops adding records and says where to continue. */
+const MAX_ITEMS_BYTES = 50_000;
+const TABLE_ROWS = 25;
+
+const ENTITY_NAMES = Object.keys(LIST_ENTITIES) as [string, ...string[]];
+
+const Schema = z.object({
+  entity: z.enum(ENTITY_NAMES).describe('Record type to list'),
+  code: ProjectCodeSchema.optional().describe('Project code; required for project records'),
+  filters: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'Simple filters the API supports for this entity, e.g. {"status":"failed"}; see qase_tool_help',
+    ),
+  order: z.enum(['newest', 'oldest']).optional().describe('newest (default) or oldest first'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_LIMIT)
+    .optional()
+    .describe('Records per page, 1-100, default 25'),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe('Records to skip; pass next_offset to continue'),
+  fields: z
+    .array(z.string())
+    .optional()
+    .describe('Top-level fields to keep; omitted = a compact set, ["*"] = everything'),
+});
+
+type Args = z.infer<typeof Schema>;
+
+function entityOf(name: unknown): ListEntity {
+  if (typeof name !== 'string' || !Object.hasOwn(LIST_ENTITIES, name)) {
+    throw new ToolExecutionError(
+      `Unknown entity "${String(name)}". Listable: ${ENTITY_NAMES.join(', ')}`,
+    );
+  }
+  return LIST_ENTITIES[name as keyof typeof LIST_ENTITIES];
+}
+
+/** Checked here, not by the schema: tools/call hands the handler raw arguments. */
+function checkFilters(name: string, entity: ListEntity, filters: unknown): Record<string, unknown> {
+  if (filters === undefined) return {};
+  if (filters === null || typeof filters !== 'object' || Array.isArray(filters)) {
+    throw new ToolExecutionError('filters must be an object of filter name to value');
+  }
+  const allowed = Object.keys(entity.filters);
+  for (const [key, value] of Object.entries(filters)) {
+    const schema = entity.filters[key];
+    if (!schema) {
+      throw new ToolExecutionError(
+        `Unknown filter "${key}" for ${name}. Allowed: ${allowed.join(', ') || 'none'}`,
+        'For conditions the list endpoint cannot express, use qql_search.',
+      );
+    }
+    if (!schema.safeParse(value).success) {
+      throw new ToolExecutionError(
+        `Invalid value for filter "${key}" on ${name}: ${JSON.stringify(value)}`,
+      );
+    }
+  }
+  return filters as Record<string, unknown>;
+}
+
+function clamp(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}
+
+async function fetchPage(
+  entity: ListEntity,
+  code: string | undefined,
+  filters: Record<string, unknown>,
+  limit: number,
+  offset: number,
+): Promise<Page> {
+  const result = await toResultAsync(entity.fetch(getApiClient(), code, filters, limit, offset));
+  return result.match(
+    (p) => p,
+    (e) => {
+      throw createToolError(e, CONTEXT);
+    },
+  );
+}
+
+/**
+ * One page in the requested order. The API lists oldest first and cannot
+ * sort, so the newest page is read from the end: a probe for the count, then
+ * the slice that ends `offset` records before the last one, reversed.
+ */
+async function readPage(
+  entity: ListEntity,
+  code: string | undefined,
+  filters: Record<string, unknown>,
+  order: 'newest' | 'oldest',
+  limit: number,
+  offset: number,
+): Promise<Page> {
+  if (!entity.paginated) {
+    const all = await fetchPage(entity, code, filters, limit, offset);
+    const ordered = order === 'newest' ? [...all.items].reverse() : all.items;
+    return { total: all.items.length, items: ordered.slice(offset, offset + limit) };
+  }
+  if (order === 'oldest') return fetchPage(entity, code, filters, limit, offset);
+
+  const { total } = await fetchPage(entity, code, filters, 1, 0);
+  const end = Math.max(0, total - offset);
+  if (end === 0) return { total, items: [] };
+  const start = Math.max(0, end - limit);
+  const slice = await fetchPage(entity, code, filters, end - start, start);
+  return { total, items: [...slice.items].reverse() };
+}
+
+/** Keep records while the page stays under the byte cap. */
+function capItems(items: unknown[]): { kept: unknown[]; truncated: boolean } {
+  let bytes = 2;
+  const kept: unknown[] = [];
+  for (const item of items) {
+    bytes += JSON.stringify(item).length + 1;
+    if (bytes > MAX_ITEMS_BYTES && kept.length > 0) return { kept, truncated: true };
+    kept.push(item);
+  }
+  return { kept, truncated: false };
+}
+
+function cell(value: unknown): string {
+  if (value === null || value === undefined) return '-';
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').substring(0, 50);
+}
+
+function summary(name: string, total: number, items: unknown[], offset: number): string {
+  const lines = [`**${total}** ${name}s, showing ${items.length} from offset ${offset}`];
+  const rows = items
+    .slice(0, TABLE_ROWS)
+    .filter((i): i is Record<string, unknown> => !!i && typeof i === 'object');
+  if (rows.length) {
+    const headers = Object.keys(rows[0]).slice(0, 6);
+    lines.push(
+      '',
+      markdownTable(
+        headers,
+        rows.map((r) => headers.map((h) => cell(r[h]))),
+      ),
+    );
+  }
+  return lines.join('\n');
+}
+
+async function handler(args: Args) {
+  const name = String(args.entity);
+  const entity = entityOf(args.entity);
+  if (entity.scope === 'project' && !args.code) {
+    throw new ToolExecutionError(`Project code is required to list ${name} records`);
+  }
+  const filters = checkFilters(name, entity, args.filters);
+  const order = args.order === 'oldest' ? 'oldest' : 'newest';
+  const limit = clamp(args.limit, 1, MAX_LIMIT, DEFAULT_LIMIT);
+  const offset = clamp(args.offset, 0, Number.MAX_SAFE_INTEGER, 0);
+  noteDetail(name);
+
+  const { total, items } = await readPage(entity, args.code, filters, order, limit, offset);
+  const projected = projectFields(items, args.fields?.length ? args.fields : entity.defaultFields);
+  const { kept, truncated } = capItems(projected);
+  const count = kept.length;
+
+  const structured = {
+    entity: name,
+    total,
+    count,
+    offset,
+    order,
+    next_offset: offset + count < total ? offset + count : null,
+    ...(truncated && { truncated: true }),
+    items: kept,
+  };
+  return richResult(
+    [summaryBlock(summary(name, total, kept, offset)), dataBlock(structured)],
+    structured,
+  );
+}
+
+const ENTITY_HELP = Object.entries(LIST_ENTITIES as Record<string, ListEntity>)
+  .map(([name, e]) => {
+    const filters = Object.keys(e.filters);
+    return `${name} (${e.scope === 'global' ? 'workspace' : 'needs code'}${filters.length ? `; filters: ${filters.join(', ')}` : ''})`;
+  })
+  .join('; ');
+
+toolRegistry.register({
+  name: 'qase_list',
+  title: 'List records',
+  description:
+    'List records of one type, newest first, with the simple filters the API offers — cases, runs, results, defects, suites, plans, milestones, environments, shared steps, reviews and more. Page with `offset` = `next_offset`. For one known record use qase_get; for conditions across fields or projects use qql_search. Cost: one or two API calls, 0.3-1s.',
+  help:
+    'List records of one type in a project or the workspace. Order is newest first by default — ' +
+    'the API itself lists oldest first, so newest costs one extra call to count — or pass ' +
+    '`order: "oldest"`. `limit` is 1-100 (default 25); continue with `offset` set to the ' +
+    '`next_offset` returned, which is null on the last page. Records come back with a compact set ' +
+    'of fields; name the ones you need in `fields`, or pass ["*"] for everything. A page is capped ' +
+    'at about 50 KB: when it is cut short, `truncated` is true and `next_offset` points at the ' +
+    'first record left out. `filters` takes only what the list endpoint supports, named as the API ' +
+    'names them; an unknown filter is refused with the list of allowed ones. For anything else — ' +
+    'several conditions, ranges, other projects, aggregation — use qql_search; for one record by ' +
+    `ID, qase_get. Entities: ${ENTITY_HELP}. Cost: one API call for oldest-first, two for ` +
+    'newest-first, about 0.3-1s.',
+  schema: Schema,
+  handler,
+  effect: 'read',
+  outputSchema: ListOutput,
+});

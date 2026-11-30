@@ -1,0 +1,45 @@
+src/operations-v2/write/runs.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 139
+src/operations-v2/write/shared-parameters.ts
+  s_4e036c75b3a542::t_e699156e431340 108
+src/operations-v2/write/environments.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 95
+src/operations-v2/write/suites.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 109
+src/operations-v2/write/milestones.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 93
+src/operations-v2/write/custom-fields.ts
+  s_4e036c75b3a542::t_e699156e431340 322
+src/operations-v2/write/results.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 194
+src/operations-v2/write/split.test.ts
+  s_4e036c75b3a542::t_ceca41ce09720d 31-49,278-308
+  s_4e036c75b3a542::t_fbd350ceb79285 309
+src/operations-v2/write/cases.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 122
+CHANGELOG.md
+  s_4e036c75b3a542::t_8de459e99608c6 23
+src/operations-v2/write/shared-steps.ts
+  s_4e036c75b3a542::t_d5575dcf9d81d8 55-76,84-93,95-96
+  s_4e036c75b3a542::t_e699156e431340 94,133-134
+src/operations-v2/write/defects.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 150
+src/operations-v2/write/plans.ts
+  s_4e036c75b3a542::t_62e9bc5f95b50e 85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "18a66598d40078d01d763fac74646605fdec6b74",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

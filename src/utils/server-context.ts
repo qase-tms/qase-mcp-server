@@ -184,6 +184,49 @@ export async function confirmDestructiveAction(
   return verdict;
 }
 
+/** Why this client cannot be shown a prompt, or undefined when it can. */
+function whyCannotAsk(
+  ctx: ServerContext,
+): typeof REFUSED_UNSUPPORTED | typeof REFUSED_INCAPABLE | undefined {
+  const envelope = ctx.mcpReq.envelope;
+  if (envelope === undefined) {
+    return getServer()?.getClientCapabilities()?.elicitation ? undefined : REFUSED_UNSUPPORTED;
+  }
+  return clientCanBeAsked(envelope) ? undefined : REFUSED_INCAPABLE;
+}
+
+/** Round two: the client came back with an answer to the prompt. */
+function judgeAnswer(
+  ctx: ServerContext,
+  action: 'accept' | 'decline' | 'cancel',
+  toolName: string,
+  args: Record<string, unknown>,
+): DestructiveConfirmation {
+  // The state was already verified by the seam before this handler ran — it
+  // is this process's own, for this caller, unexpired. What is left is that
+  // the answer belongs to THIS call: the same tool, and the same arguments
+  // the human was shown. Neither alone is enough. Without the tool, one
+  // confirmation would open every destructive tool; without the arguments,
+  // one confirmed deletion would authorise every other deletion by the same
+  // tool until the state expired.
+  //
+  // A plain string comparison, not `timingSafeEqual`: both operands are
+  // public values derived from arguments the caller itself sent, and the one
+  // from the wire is already integrity-proven, so there is no secret for a
+  // timing difference to leak. `timingSafeEqual` would also throw on a
+  // length mismatch, which is a shape this has to answer rather than crash.
+  const state = ctx.mcpReq.requestState<ConfirmationState>();
+  if (state?.tool !== toolName || state.arguments !== digestArguments(args)) {
+    // Not a decline: the human never saw these arguments, so nobody said no
+    // — and nobody said yes either. Unconfirmed, nothing deleted.
+    return { allowed: false, reason: 'undeliverable' };
+  }
+  if (action === 'accept') return { allowed: true };
+  // `cancel` is the client dropping the question, `decline` is a person
+  // answering it. Only one of them is somebody saying no.
+  return { allowed: false, reason: action === 'cancel' ? 'cancelled' : 'declined' };
+}
+
 async function decide(
   toolName: string,
   args: Record<string, unknown>,
@@ -206,31 +249,7 @@ async function decide(
   // as "nothing", which would send a decline round the loop again until it hit
   // the client's maxRounds.
   const answer = inputResponse(ctx.mcpReq.inputResponses, CONFIRM_KEY);
-  if (answer.kind === 'elicit') {
-    // The state was already verified by the seam before this handler ran — it
-    // is this process's own, for this caller, unexpired. What is left is that
-    // the answer belongs to THIS call: the same tool, and the same arguments
-    // the human was shown. Neither alone is enough. Without the tool, one
-    // confirmation would open every destructive tool; without the arguments,
-    // one confirmed deletion would authorise every other deletion by the same
-    // tool until the state expired.
-    //
-    // A plain string comparison, not `timingSafeEqual`: both operands are
-    // public values derived from arguments the caller itself sent, and the one
-    // from the wire is already integrity-proven, so there is no secret for a
-    // timing difference to leak. `timingSafeEqual` would also throw on a
-    // length mismatch, which is a shape this has to answer rather than crash.
-    const state = ctx.mcpReq.requestState<ConfirmationState>();
-    if (state?.tool !== toolName || state.arguments !== digestArguments(args)) {
-      // Not a decline: the human never saw these arguments, so nobody said no
-      // — and nobody said yes either. Unconfirmed, nothing deleted.
-      return { allowed: false, reason: 'undeliverable' };
-    }
-    if (answer.action === 'accept') return { allowed: true };
-    // `cancel` is the client dropping the question, `decline` is a person
-    // answering it. Only one of them is somebody saying no.
-    return { allowed: false, reason: answer.action === 'cancel' ? 'cancelled' : 'declined' };
-  }
+  if (answer.kind === 'elicit') return judgeAnswer(ctx, answer.action, toolName, args);
 
   // Round one. A 2025-era request carries no per-request envelope. On a
   // stateless leg that is the end of it: the per-request instance never saw an
@@ -243,13 +262,7 @@ async function decide(
   // input-required return by sending a real `elicitation/create` on it and
   // re-entering this handler with the answer. Declared capabilities are what
   // the shim's gate consults, so they are what decides here too.
-  const envelope = ctx.mcpReq.envelope;
-  let cannotAsk: typeof REFUSED_UNSUPPORTED | typeof REFUSED_INCAPABLE | undefined;
-  if (envelope === undefined) {
-    if (!getServer()?.getClientCapabilities()?.elicitation) cannotAsk = REFUSED_UNSUPPORTED;
-  } else if (!clientCanBeAsked(envelope)) {
-    cannotAsk = REFUSED_INCAPABLE;
-  }
+  const cannotAsk = whyCannotAsk(ctx);
   if (cannotAsk) {
     if (policy === 'strict') return cannotAsk;
     // Refusing here left deletion broken outright in Claude.ai and every

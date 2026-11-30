@@ -49,6 +49,46 @@ function rejectUnknownCursor(cursor: unknown): void {
 }
 
 /**
+ * Run the server-side confirmation a tool requires, if any. Returns the call's
+ * result when the call stops here — held for a token, or refused — and
+ * undefined when it may proceed.
+ *
+ * Fail-closed: an unconfirmed deletion does not happen. On the first round of
+ * a prompt this throws an input-required signal instead of returning a
+ * verdict; the catch in the tools/call handler turns that into the result.
+ */
+async function gateCall(name: string, args: Record<string, unknown>, ctx: ServerContext) {
+  const policy = toolRegistry.getConfirmation(name);
+  if (!policy) return undefined;
+
+  const confirmation = await confirmDestructiveAction(name, args, { policy });
+  if (confirmation.allowed) return undefined;
+
+  if (confirmation.reason === 'token_required') {
+    const held = describeTokenRequest(name, args, confirmation.token);
+    return {
+      content: [{ type: 'text' as const, text: held.message }],
+      structuredContent: held.structured,
+    };
+  }
+
+  // The client is named because the reason alone does not say whose client
+  // behaved this way, and `declined` vs `cancelled` is the difference between a
+  // person saying no and a client dropping the question — which is what has to
+  // be chased.
+  console.error(
+    `[Server] Refused destructive tool '${name}': ${confirmation.reason} ` +
+      `(client: ${describeCaller(ctx)})`,
+  );
+  return {
+    content: [{ type: 'text' as const, text: describeRefusal(name, confirmation.reason) }],
+    // A decline is the user's decision, not a tool failure; the other reasons
+    // are something the caller has to act on.
+    ...(confirmation.reason !== 'declined' && { isError: true }),
+  };
+}
+
+/**
  * Create and configure a new MCP Server instance.
  *
  * Called once for stdio (single connection) and once per session for both
@@ -193,39 +233,8 @@ export function createServer(): Server {
               throw new Error(`Unknown tool: ${name}. Use list_tools to see available tools.`);
             }
 
-            // The gate is fail-closed — an unconfirmed deletion does not
-            // happen. On the first round it signals an input-required result
-            // instead of returning a verdict; the catch in the tools/call
-            // handler turns that into the call's result.
-            const policy = toolRegistry.getConfirmation(name);
-            if (policy) {
-              const confirmation = await confirmDestructiveAction(name, args, { policy });
-              if (!confirmation.allowed && confirmation.reason === 'token_required') {
-                const held = describeTokenRequest(name, args, confirmation.token);
-                return {
-                  content: [{ type: 'text' as const, text: held.message }],
-                  structuredContent: held.structured,
-                };
-              }
-              if (!confirmation.allowed) {
-                // The client is named because the reason alone does not say
-                // whose client behaved this way, and `declined` vs `cancelled`
-                // is the difference between a person saying no and a client
-                // dropping the question — which is what has to be chased.
-                console.error(
-                  `[Server] Refused destructive tool '${name}': ${confirmation.reason} ` +
-                    `(client: ${describeCaller(ctx)})`,
-                );
-                return {
-                  content: [
-                    { type: 'text' as const, text: describeRefusal(name, confirmation.reason) },
-                  ],
-                  // A decline is the user's decision, not a tool failure; the other
-                  // reasons are something the caller has to act on.
-                  ...(confirmation.reason !== 'declined' && { isError: true }),
-                };
-              }
-            }
+            const held = await gateCall(name, args, ctx);
+            if (held) return held;
 
             try {
               // Execute the tool handler with provided arguments

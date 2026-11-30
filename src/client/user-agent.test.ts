@@ -99,7 +99,7 @@ describe('User-Agent attribution', () => {
 
     const userAgent = received[0].userAgent!;
     expect(userAgent).toBe(`qase-mcp-hosted/${VERSION} tool/qase_get`);
-    expect(userAgent.match(/qase-mcp[\w-]*/i)?.[0]).toBe('qase-mcp-hosted');
-    expect(userAgent.match(/qase-mcp[\w-]*\/(\S+)/i)?.[1]).toBe(VERSION);
+    // Everything the backend parses sits in the first space-separated word.
+    expect(userAgent.split(' ')[0]).toBe(`qase-mcp-hosted/${VERSION}`);
   });
 });

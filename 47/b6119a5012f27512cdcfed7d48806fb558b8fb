@@ -1,0 +1,139 @@
+src/utils/server-context.test.ts
+  s_4e036c75b3a542::t_510fbb279d74cb 29,32-33,176,178,201,206,213,216,251,255,264-336
+  s_4e036c75b3a542::t_257b7887f9b999 337-338
+src/operations-v2/write/shared-steps.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,77,94-95
+src/operations-v2/write/defects.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,126,142-143
+src/operations-v2/write/environments.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,69,85-86
+src/operations-v2/meta/discover.test.ts
+  s_4e036c75b3a542::t_7b44664868f55e 64-67,76
+  s_4e036c75b3a542::t_90cdd672de8e7c 27
+src/utils/registry.effects.test.ts
+  s_4e036c75b3a542::t_8e9f4483783ae0 1-120
+src/utils/output-schemas.ts
+  s_4e036c75b3a542::t_9d87ac2c64a9c9 63-64
+src/operations-v2/meta/tool-help.ts
+  s_4e036c75b3a542::t_3841ab0e12ad1f 13,30-31
+  s_4e036c75b3a542::t_5dcf59abddf53d 11,49
+src/operations-v2/composites/regression-run.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,154
+src/operations-v2/write/milestones.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,68,84-85
+src/utils/registry.wire.test.ts
+  s_4e036c75b3a542::t_f8467683253ee0 17,39,49,51
+src/operations-v2/write/external-issues.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,128
+src/operations-v2/write/reviews.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 17,449,467,485,502-503,521
+src/utils/protocol-telemetry.ts
+  s_4e036c75b3a542::t_8f58c6e0294c1c 144-148
+src/utils/registry.test.ts
+  s_4e036c75b3a542::t_7b44664868f55e 50,66,75,93,116,127,146,169,189,198,215,240,248,256,264,358,374,381
+src/operations-v2/composites/triage-defect.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 4,91
+src/client/index.ts
+  s_4e036c75b3a542::t_ed569635b55ea3 45,110-114
+src/cache/metrics.ts
+  s_4e036c75b3a542::t_b017abefdc5bc9 139-150
+src/operations-v2/write/custom-fields.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,275,291-292
+src/operations-v2/escape/api.ts
+  s_4e036c75b3a542::t_e3a456fe0141aa 74-76,129
+  s_4e036c75b3a542::t_ac6da28b46d03c 4-9,40-42,50-52,72,84-91
+  s_4e036c75b3a542::t_d477f495a849c6 53-55
+src/utils/tool-telemetry.test.ts
+  s_4e036c75b3a542::t_52a027a3a82a17 1-113
+src/operations-v2/write/runs.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,116,134,153-154
+package.json
+  s_4e036c75b3a542::t_605be4ad721ac0 3
+src/client/user-agent.test.ts
+  s_4e036c75b3a542::t_52a027a3a82a17 87-104
+src/operations-v2/write/attachments.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 4,281,299-300
+src/operations-v2/read/project-context.test.ts
+  s_4e036c75b3a542::t_697207efacaa51 151,154-196,198-199
+src/utils/tool-telemetry.ts
+  s_4e036c75b3a542::t_1ff74bbf1f2df8 1-77,79-90,93-110,117-118,121-122,131-146,152-176
+  s_4e036c75b3a542::t_d477f495a849c6 78,147-151
+  s_4e036c75b3a542::t_2c405939460de3 91-92,111-116,119-120,123-130
+src/operations-v2/write/suites.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,83,106-107
+src/operations-v2/write/cases.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,84,101-102
+src/utils/server-context.ts
+  s_4e036c75b3a542::t_bca516b3fe4ce4 96-104,109-144
+  s_4e036c75b3a542::t_2dd557ba486dcc 247,249,251-264
+  s_4e036c75b3a542::t_1774cbd82e9f17 267
+  s_4e036c75b3a542::t_8ab69def751590 27,177-190
+  s_4e036c75b3a542::t_6dec57b163afca 91-93
+  s_4e036c75b3a542::t_d1ec92f2cff5da 291-319,323-328
+  s_4e036c75b3a542::t_5b939e2b3d5f90 21-26
+  s_4e036c75b3a542::t_ce5db91de8460a 176,192,196-202
+  s_4e036c75b3a542::t_b0aaabbbb4dee7 145,203
+src/operations-v2/write/plans.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,68,84-85
+src/transports/streamableHttp.elicitation.test.ts
+  s_4e036c75b3a542::t_398d390149a697 189-193,195,198-222,255-262,266
+  s_4e036c75b3a542::t_733f143669d016 223-254
+src/utils/registry.ts
+  s_4e036c75b3a542::t_b7e5f415f561c9 72-109,116-119,126-136,144-146
+  s_4e036c75b3a542::t_c2eb0e5daadebf 214-215
+  s_4e036c75b3a542::t_153bc9cf5ff238 434-436
+  s_4e036c75b3a542::t_0324a704c6cedc 266-279
+  s_4e036c75b3a542::t_d477f495a849c6 110-115,120-125
+  s_4e036c75b3a542::t_b8233d754acc44 286,293-295
+  s_4e036c75b3a542::t_c18af4eea5de9e 234,236
+  s_4e036c75b3a542::t_6974790127f7d9 315-323
+  s_4e036c75b3a542::t_d4963dab16b944 420-422
+src/operations-v2/write/results.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,127,144-145
+src/operations-v2/qql/index.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 10,341,361
+src/operations-v2/write/projects.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,78,97-98
+src/server.ts
+  s_4e036c75b3a542::t_7b80bf3115fcd2 21-22,24,31-32,144-148,155-162,164-169,171-173,177,179,183-186,192,196-209,232,305-308,316
+  s_4e036c75b3a542::t_85118403551b03 11
+  s_4e036c75b3a542::t_f3bb99a9b13771 10,149,151-154,163,170
+src/operations-v2/read/get.ts
+  s_4e036c75b3a542::t_3841ab0e12ad1f 7
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,148
+  s_4e036c75b3a542::t_b017abefdc5bc9 104
+src/operations-v2/meta/discover.ts
+  s_4e036c75b3a542::t_39a14c584d7d4f 32-33,36,39,41,43
+  s_4e036c75b3a542::t_5dcf59abddf53d 11,81
+server.json
+  s_4e036c75b3a542::t_9cc5becc859937 18,23
+CHANGELOG.md
+  s_4e036c75b3a542::t_d0611ec7f74e31 8-21
+  s_4e036c75b3a542::t_596e61779bb85c 22-25
+src/operations-v2/read/project-context.ts
+  s_4e036c75b3a542::t_9d87ac2c64a9c9 157-167
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,325
+  s_4e036c75b3a542::t_64a1c983f16102 4,44-45,49-50,104,262-272,295-297,299
+src/operations-v2/write/cases-bulk.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,88
+src/operations-v2/composites/ci-report.ts
+  s_4e036c75b3a542::t_5dcf59abddf53d 3,198
+package-lock.json
+  s_4e036c75b3a542::t_8e1fb87d4c5231 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47b6119a5012f27512cdcfed7d48806fb558b8fb",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

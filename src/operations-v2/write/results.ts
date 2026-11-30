@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { requireChanges } from './update-guard.js';
 
 const CONTEXT = 'result operation';
 
@@ -143,4 +144,51 @@ toolRegistry.register({
   handler: del,
   effect: 'delete',
   confirmation: 'token-fallback',
+});
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  run_id: IdSchema.describe('Run the result belongs to'),
+  hash: z.string().min(1).describe('Result hash, from qase_list {entity: "result"}'),
+  status: z
+    .enum(['in_progress', 'passed', 'failed', 'blocked', 'skipped'])
+    .optional()
+    .describe('New status of the result'),
+  comment: z.string().optional().describe('Comment shown on the result'),
+  stacktrace: z.string().optional().describe('Stack trace of the failure'),
+  time_ms: z.number().int().min(0).optional().describe('Execution time in milliseconds'),
+  defect: z.boolean().optional().describe('Mark the result as a defect'),
+  steps: z.array(ResultStepSchema).optional().describe('Replaces the step results'),
+  attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
+});
+
+async function update(args: z.infer<typeof UpdateSchema>) {
+  requireChanges(args, ['code', 'run_id', 'hash'], 'qase_result_update');
+  const { code, run_id, hash, ...data } = args;
+  const result = await toResultAsync(
+    getApiClient().results.updateResult(code, run_id, hash, data as any),
+  );
+  return result.match(
+    (r) => r.data.result ?? { success: true, hash },
+    (e) => {
+      throw createToolError(e, CONTEXT);
+    },
+  );
+}
+
+toolRegistry.register({
+  name: 'qase_result_update',
+  title: 'Update test result',
+  description:
+    'Change a result already recorded in a run, by run ID and result hash: its status, comment, stack trace, time, step results or attachments. Only the fields you pass change. To record a new result, use qase_result_record. Cost: one API call, about 0.4s.',
+  help:
+    'Change a result already recorded in a run — correct a status after a re-check, add the stack ' +
+    'trace or a comment, attach evidence. Results are addressed by run ID and hash; find the hash ' +
+    'with qase_list (entity "result", filter `run`). Only the fields you pass are sent, but `steps` ' +
+    'replaces the step results as a whole. Status is one of in_progress, passed, failed, blocked, ' +
+    'skipped. A call with nothing to change is refused before it reaches the API. To record a new ' +
+    'execution use qase_result_record instead. Cost: one API call, about 0.4s.',
+  schema: UpdateSchema,
+  handler: update,
+  effect: 'update',
 });

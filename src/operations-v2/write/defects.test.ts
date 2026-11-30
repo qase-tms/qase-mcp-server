@@ -104,7 +104,13 @@ describe('severity reaches the API as a number', () => {
 
   // The API takes the status label as-is; mapping it would break resolving.
   it('passes status through as the label it is', async () => {
-    await invoke({ code: 'TEST', title: 't', actual_result: 'x', severity: 'major', status: 'open' });
+    await invoke({
+      code: 'TEST',
+      title: 't',
+      actual_result: 'x',
+      severity: 'major',
+      status: 'open',
+    });
 
     expect(createdBody().status).toBe('open');
   });

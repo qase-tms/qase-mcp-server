@@ -14,6 +14,15 @@ import { toolRegistry, annotationsFor, type ToolEffect } from './registry.js';
 import '../operations-v2/index.js';
 
 const EXPECTED: Record<string, ToolEffect> = {
+  qase_result_update: 'update',
+  qase_run_publicity: 'update',
+  qase_project_access_grant: 'create',
+  qase_project_access_revoke: 'update',
+  qase_shared_parameter_create: 'create',
+  qase_shared_parameter_update: 'update',
+  qase_shared_parameter_delete: 'delete',
+  qase_configuration_group_create: 'create',
+  qase_configuration_create: 'create',
   qase_case_create: 'create',
   qase_case_update: 'update',
   qase_suite_create: 'create',

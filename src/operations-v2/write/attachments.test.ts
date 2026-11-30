@@ -50,7 +50,10 @@ const scratch = mkdtempSync(join(tmpdir(), 'qase-attach-'));
 afterEach(() => {
   for (const [, files] of mockUpload.mock.calls) {
     for (const file of files as Array<{ value: unknown }>) {
-      const stream = file.value as { destroy?: () => void; on?: (e: string, f: () => void) => void };
+      const stream = file.value as {
+        destroy?: () => void;
+        on?: (e: string, f: () => void) => void;
+      };
       if (typeof stream?.destroy !== 'function') continue;
       stream.on?.('error', () => {});
       stream.destroy();

@@ -199,3 +199,37 @@ toolRegistry.register({
   effect: 'delete',
   confirmation: 'token-fallback',
 });
+
+const PublicitySchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Run ID'),
+  public: z.boolean().describe('true shares the run by a public link; false withdraws it'),
+});
+
+async function publicity(args: z.infer<typeof PublicitySchema>) {
+  const { code, id } = args;
+  const result = await toResultAsync(
+    getApiClient().runs.updateRunPublicity(code, id, { status: args.public === true }),
+  );
+  return result.match(
+    (r) => r.data.result ?? { success: true, id, public: args.public },
+    (e) => {
+      throw createToolError(e, 'run operation');
+    },
+  );
+}
+
+toolRegistry.register({
+  name: 'qase_run_publicity',
+  title: 'Share test run publicly',
+  description:
+    'Turn the public link of a test run on or off. With `public: true` anyone with the returned URL can view the run report without a Qase account; `false` withdraws the link. Cost: one API call, about 0.4s.',
+  help:
+    'Turn the public report link of a test run on or off. With `public: true` the API returns a URL ' +
+    'anyone can open without a Qase account — useful for sharing results with people outside the ' +
+    'workspace, and a disclosure to weigh before doing so. `public: false` withdraws the link; a ' +
+    'link handed out before stops working. Cost: one API call, about 0.4s.',
+  schema: PublicitySchema,
+  handler: publicity,
+  effect: 'update',
+});

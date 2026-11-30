@@ -43,11 +43,9 @@ beforeEach(() => {
   // The API answers with labels — `"type": "string"` — while taking numbers on
   // the way in. Verified against the live API; mocking numbers here once hid a
   // real failure behind a green test.
-  mockGet
-    .mockReset()
-    .mockResolvedValue({
-      data: { status: true, result: { id: 7, entity: 'case', type: 'string' } },
-    });
+  mockGet.mockReset().mockResolvedValue({
+    data: { status: true, result: { id: 7, entity: 'case', type: 'string' } },
+  });
 });
 
 describe('registration', () => {

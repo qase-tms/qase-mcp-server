@@ -130,8 +130,22 @@ const EFFECT_ANNOTATIONS: Readonly<Record<ToolEffect, ToolAnnotations>> = {
 };
 
 /** The annotations a tool with this effect is published with. */
+export function deprecationPrefix(deprecated: Deprecation): string {
+  return `DEPRECATED — use ${deprecated.replacedBy.join(' / ')} instead; it stops working in 4.0.0.`;
+}
+
 export function annotationsFor(effect: ToolEffect): ToolAnnotations {
   return { ...EFFECT_ANNOTATIONS[effect] };
+}
+
+/** Where a client finds the deprecation of a tool in its `_meta`. */
+export const DEPRECATION_META_KEY = 'io.qase/deprecated';
+
+/** A tool on its way out: still working, but every surface names the replacement. */
+export interface Deprecation {
+  replacedBy: string[];
+  /** The replacement call for these arguments, ready to copy. */
+  hint: (args: Record<string, unknown>) => string;
 }
 
 export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
@@ -155,6 +169,7 @@ export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
    * here, where it costs nothing until it is asked for.
    */
   help?: string;
+  deprecated?: Deprecation;
 }
 
 /**
@@ -213,6 +228,7 @@ export class ToolRegistry {
   private help: Map<string, string> = new Map();
   private effects: Map<string, ToolEffect> = new Map();
   private confirmations: Map<string, ConfirmationPolicy> = new Map();
+  private deprecations: Map<string, Deprecation> = new Map();
 
   /**
    * Register a new tool with the registry
@@ -231,8 +247,18 @@ export class ToolRegistry {
    * ```
    */
   register<T extends z.ZodType>(definition: ToolDefinition<T>): void {
-    const { name, title, description, schema, handler, effect, confirmation, outputSchema, help } =
-      definition;
+    const {
+      name,
+      title,
+      description,
+      schema,
+      handler,
+      effect,
+      confirmation,
+      outputSchema,
+      help,
+      deprecated,
+    } = definition;
     const annotations = annotationsFor(effect);
 
     // Convert the Zod schema to JSON Schema for the MCP protocol.
@@ -277,14 +303,18 @@ export class ToolRegistry {
       };
     }
 
-    // Store tool definition
+    // Stated in the title and the first words of the description because that
+    // is what a model reads when it picks a tool; `_meta` is for clients.
     this.tools.set(name, {
       name,
-      title,
-      description,
+      title: deprecated ? `${title} (deprecated)` : title,
+      description: deprecated ? `${deprecationPrefix(deprecated)} ${description}` : description,
       inputSchema,
       annotations,
       ...(outputSchema && { outputSchema }),
+      ...(deprecated && {
+        _meta: { [DEPRECATION_META_KEY]: { replaced_by: deprecated.replacedBy } },
+      }),
     });
 
     // Store handler function
@@ -293,6 +323,8 @@ export class ToolRegistry {
     this.effects.set(name, effect);
     if (confirmation) this.confirmations.set(name, confirmation);
     else this.confirmations.delete(name);
+    if (deprecated) this.deprecations.set(name, deprecated);
+    else this.deprecations.delete(name);
 
     // Log registration for debugging (to stderr)
     console.error(`[Registry] Registered tool: ${name}`);
@@ -310,6 +342,10 @@ export class ToolRegistry {
   /** The long documentation of a tool, or undefined when it has none. */
   getHelp(name: string): string | undefined {
     return this.help.get(name);
+  }
+
+  getDeprecation(name: string): Deprecation | undefined {
+    return this.deprecations.get(name);
   }
 
   getEffect(name: string): ToolEffect | undefined {
@@ -360,15 +396,18 @@ export class ToolRegistry {
       return { tool, hits: hits.length, nameHits: hits.filter((w) => name.includes(w)).length };
     });
 
+    // A deprecated tool still matches, but after its replacement.
+    const current = (s: { tool: Tool }) => (this.deprecations.has(s.tool.name) ? 1 : 0);
+
     const complete = scored.filter((s) => s.hits === words.length);
-    if (complete.length) return complete.map((s) => s.tool);
+    if (complete.length) return complete.sort((a, b) => current(a) - current(b)).map((s) => s.tool);
 
     // An agent that cannot see a tool describes the job in a sentence, and a
     // sentence rarely shares every word with one tool. Requiring all of them
     // answered "found 0" and the agent concluded the tool did not exist.
     return scored
       .filter((s) => s.hits > 0)
-      .sort((a, b) => b.hits - a.hits || b.nameHits - a.nameHits)
+      .sort((a, b) => current(a) - current(b) || b.hits - a.hits || b.nameHits - a.nameHits)
       .slice(0, PARTIAL_MATCH_LIMIT)
       .map((s) => s.tool);
   }
@@ -420,6 +459,7 @@ export class ToolRegistry {
     this.help.delete(name);
     this.effects.delete(name);
     this.confirmations.delete(name);
+    this.deprecations.delete(name);
     return hadTool;
   }
 
@@ -434,6 +474,7 @@ export class ToolRegistry {
     this.help.clear();
     this.effects.clear();
     this.confirmations.clear();
+    this.deprecations.clear();
   }
 }
 

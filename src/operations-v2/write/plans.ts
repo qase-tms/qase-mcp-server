@@ -3,13 +3,26 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { requireChanges } from './update-guard.js';
+
+const PlanFieldsSchema = z.object({
+  title: z.string().min(1).max(255).describe('Test plan title'),
+  description: z.string().optional().describe('Free-form description of the plan'),
+  cases: z.array(z.number().int().positive()).optional().describe('Case IDs to include'),
+});
+
+const CreateSchema = z.object({ code: ProjectCodeSchema, ...PlanFieldsSchema.shape });
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Plan ID'),
+  ...PlanFieldsSchema.partial().shape,
+});
 
 const UpsertSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.optional().describe('Plan ID — if provided, updates; if omitted, creates'),
-  title: z.string().min(1).max(255).describe('Test plan title'),
-  description: z.string().optional().describe('Free-form description of the plan'),
-  cases: z.array(z.number().int().positive()).optional().describe('Case IDs to include'),
+  ...PlanFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -17,27 +30,31 @@ const DeleteSchema = z.object({
   id: IdSchema,
 });
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  const client = getApiClient();
-  const { code, id, ...data } = args;
-
-  if (id) {
-    const result = await toResultAsync(client.plans.updatePlan(code, id, data as any));
-    return result.match(
-      () => ({ success: true, id }),
-      (e) => {
-        throw createToolError(e, 'plan operation');
-      },
-    );
-  }
-
-  const result = await toResultAsync(client.plans.createPlan(code, data as any));
+export async function createPlan(args: z.infer<typeof CreateSchema>) {
+  const { code, ...data } = args;
+  const result = await toResultAsync(getApiClient().plans.createPlan(code, data as any));
   return result.match(
     (r) => r.data.result,
     (e) => {
       throw createToolError(e, 'plan operation');
     },
   );
+}
+
+export async function updatePlan(args: z.infer<typeof UpdateSchema>) {
+  requireChanges(args, ['code', 'id'], 'qase_plan_update');
+  const { code, id, ...data } = args;
+  const result = await toResultAsync(getApiClient().plans.updatePlan(code, id, data as any));
+  return result.match(
+    () => ({ success: true, id }),
+    (e) => {
+      throw createToolError(e, 'plan operation');
+    },
+  );
+}
+
+async function upsert(args: z.infer<typeof UpsertSchema>) {
+  return args.id ? updatePlan({ ...args, id: args.id }) : createPlan(args);
 }
 
 async function del(args: z.infer<typeof DeleteSchema>) {
@@ -50,6 +67,28 @@ async function del(args: z.infer<typeof DeleteSchema>) {
     },
   );
 }
+
+toolRegistry.register({
+  name: 'qase_plan_create',
+  title: 'Create plan',
+  description:
+    'Create a test plan — a named, reusable set of case IDs such as a smoke or regression pack. qase_regression_run turns a plan into a run in one call; to change a plan, use qase_plan_update. Cost: one API call, about 0.5s, growing with the number of cases.',
+  help: 'Create a test plan — a named, reusable set of cases to run together, such as a smoke or regression pack. The case list is given explicitly. Once a plan exists, qase_regression_run turns it into a run in one call, which is the point of having one. Find the cases to put in it with qql_search rather than fetching them one by one. Cost: one API call, about 0.5s, growing with the number of cases in the plan.',
+  schema: CreateSchema,
+  handler: createPlan,
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_plan_update',
+  title: 'Update plan',
+  description:
+    'Change an existing test plan by ID: its title, description or case list. Only the fields you pass change; `cases` replaces the whole list. Cost: one API call, about 0.5s, growing with the number of cases.',
+  help: "Change an existing test plan by project code and plan ID. Only the fields you pass are sent. Passing `cases` replaces the plan's whole case list with the one given, so read the plan with qase_get first when adding to it. A call with nothing to change is refused before it reaches the API. Cost: one API call, about 0.5s, growing with the number of cases in the plan.",
+  schema: UpdateSchema,
+  handler: updatePlan,
+  effect: 'update',
+});
 
 toolRegistry.register({
   name: 'qase_plan_upsert',

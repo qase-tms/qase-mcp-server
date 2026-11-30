@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { requireChanges } from './update-guard.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
 import {
   CaseFieldsSchema,
@@ -11,6 +12,14 @@ import {
   normalizeParameters,
   resolveSharedStepRefs,
 } from './case-fields.js';
+
+const CreateSchema = z.object({ code: ProjectCodeSchema, ...CaseFieldsSchema.shape });
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Case ID'),
+  ...CaseFieldsSchema.partial().shape,
+});
 
 const UpsertSchema = z.object({
   code: ProjectCodeSchema,
@@ -25,30 +34,47 @@ const DeleteSchema = z.object({
   id: IdSchema,
 });
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  const client = getApiClient();
-  const { code, id, ...data } = args;
+/** Labels to IDs, automation to flags, shared step refs and parameters to the API's shape. */
+async function toApiFields(data: Record<string, unknown>) {
   const normalized = applyAutomationMapping(await normalizeCaseEnums(data));
-
   if (normalized.steps !== undefined) {
     normalized.steps = resolveSharedStepRefs(normalized.steps);
   }
   if (normalized.parameters !== undefined) {
     normalized.parameters = normalizeParameters(normalized.parameters);
   }
+  return normalized;
+}
 
+export async function createCase(args: z.infer<typeof CreateSchema>) {
+  const { code, ...data } = args;
   const result = await toResultAsync(
-    id
-      ? client.cases.updateCase(code, id, normalized as any)
-      : client.cases.createCase(code, normalized as any),
+    getApiClient().cases.createCase(code, (await toApiFields(data)) as any),
   );
-
   return result.match(
     (r) => r.data.result,
     (e) => {
       throw createToolError(e, 'case operation');
     },
   );
+}
+
+export async function updateCase(args: z.infer<typeof UpdateSchema>) {
+  requireChanges(args, ['code', 'id'], 'qase_case_update');
+  const { code, id, ...data } = args;
+  const result = await toResultAsync(
+    getApiClient().cases.updateCase(code, id, (await toApiFields(data)) as any),
+  );
+  return result.match(
+    (r) => r.data.result,
+    (e) => {
+      throw createToolError(e, 'case operation');
+    },
+  );
+}
+
+async function upsert(args: z.infer<typeof UpsertSchema>) {
+  return args.id ? updateCase({ ...args, id: args.id }) : createCase(args);
 }
 
 async function del(args: z.infer<typeof DeleteSchema>) {
@@ -61,6 +87,45 @@ async function del(args: z.infer<typeof DeleteSchema>) {
     },
   );
 }
+
+toolRegistry.register({
+  name: 'qase_case_create',
+  title: 'Create test case',
+  description:
+    'Create a single test case. Enum fields accept a label such as "high" or the project\'s numeric ID. Writing more than one case? Use qase_case_bulk_create — one request instead of one per case. To change a case, use qase_case_update. If the project has "Test case review" enabled, writes may need a review — run qase_discover_tools with "review". Cost: one API call, about 0.6s.',
+  help:
+    'Create a single test case. Enum fields (priority, severity, type, layer, behavior, automation, ' +
+    'is_flaky) accept either a label such as "high" or "blocker" or the project\'s numeric ID — ' +
+    'the server normalizes both. Steps can be classic action/expected pairs or Gherkin, and may ' +
+    `reference shared steps by hash. ${PARAMETERS_HELP} ` +
+    'Writing more than one case? Use qase_case_bulk_create instead: it takes a list and sends one ' +
+    'request. If the project has "Test case review" enabled, direct writes may need to go through ' +
+    'a review — run qase_discover_tools with "review" for those tools. Cost: one API call, about ' +
+    '0.6s. Ten sequential calls measured 5.6s against 1.2s for one qase_case_bulk_create writing ' +
+    'the same ten, so a loop is roughly four times slower.',
+  schema: CreateSchema,
+  handler: createCase,
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_case_update',
+  title: 'Update test case',
+  description:
+    'Change an existing test case by ID. Only the fields you pass change; `steps` replaces the whole step list. Enum fields accept a label or the numeric ID. Mark an obsolete case deprecated here rather than deleting its history. Cost: one API call, about 0.4s.',
+  help:
+    'Change an existing test case by project code and case ID. Only the fields you pass are sent; ' +
+    'everything else stays as it is. Passing `steps` replaces the whole step list, so read the ' +
+    "case with qase_get first when editing one step. Enum fields accept a label or the project's " +
+    `numeric ID, the same as qase_case_create. ${PARAMETERS_HELP} ` +
+    'A case that has become obsolete is better marked deprecated here than deleted: deleting ' +
+    'takes its execution history with it. If the project has "Test case review" enabled, direct ' +
+    'edits may need to go through a review — see qase_review_create. A call with nothing to ' +
+    'change is refused before it reaches the API. Cost: one API call, about 0.4s.',
+  schema: UpdateSchema,
+  handler: updateCase,
+  effect: 'update',
+});
 
 toolRegistry.register({
   name: 'qase_case_upsert',

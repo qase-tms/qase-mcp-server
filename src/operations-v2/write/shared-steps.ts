@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, HashSchema } from '../../utils/validation.js';
+import { requireChanges } from './update-guard.js';
 
 const StepContentSchema = z.object({
   action: z.string().describe('Step action description'),
@@ -11,13 +12,25 @@ const StepContentSchema = z.object({
   attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
 });
 
+const SharedStepFieldsSchema = z.object({
+  title: z.string().min(1).max(255).describe('Shared step title'),
+  steps: z.array(StepContentSchema).optional().describe('Array of step definitions'),
+});
+
+const CreateSchema = z.object({ code: ProjectCodeSchema, ...SharedStepFieldsSchema.shape });
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  hash: HashSchema.describe('Shared step hash'),
+  ...SharedStepFieldsSchema.partial().shape,
+});
+
 const UpsertSchema = z.object({
   code: ProjectCodeSchema,
   hash: HashSchema.optional().describe(
     'Shared step hash — if provided, updates; if omitted, creates',
   ),
-  title: z.string().min(1).max(255).describe('Shared step title'),
-  steps: z.array(StepContentSchema).optional().describe('Array of step definitions'),
+  ...SharedStepFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -25,29 +38,35 @@ const DeleteSchema = z.object({
   hash: HashSchema.describe('Shared step hash identifier'),
 });
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  const client = getApiClient();
-  const { code, hash, ...data } = args;
-
-  if (hash) {
-    const result = await toResultAsync(
-      client.sharedSteps.updateSharedStep(code, hash, data as any),
-    );
-    return result.match(
-      () => ({ success: true, hash }),
-      (e) => {
-        throw createToolError(e, 'shared step operation');
-      },
-    );
-  }
-
-  const result = await toResultAsync(client.sharedSteps.createSharedStep(code, data as any));
+export async function createSharedStep(args: z.infer<typeof CreateSchema>) {
+  const { code, ...data } = args;
+  const result = await toResultAsync(
+    getApiClient().sharedSteps.createSharedStep(code, data as any),
+  );
   return result.match(
     (r) => r.data.result,
     (e) => {
       throw createToolError(e, 'shared step operation');
     },
   );
+}
+
+export async function updateSharedStep(args: z.infer<typeof UpdateSchema>) {
+  requireChanges(args, ['code', 'hash'], 'qase_shared_step_update');
+  const { code, hash, ...data } = args;
+  const result = await toResultAsync(
+    getApiClient().sharedSteps.updateSharedStep(code, hash, data as any),
+  );
+  return result.match(
+    () => ({ success: true, hash }),
+    (e) => {
+      throw createToolError(e, 'shared step operation');
+    },
+  );
+}
+
+async function upsert(args: z.infer<typeof UpsertSchema>) {
+  return args.hash ? updateSharedStep({ ...args, hash: args.hash }) : createSharedStep(args);
 }
 
 async function del(args: z.infer<typeof DeleteSchema>) {
@@ -60,6 +79,28 @@ async function del(args: z.infer<typeof DeleteSchema>) {
     },
   );
 }
+
+toolRegistry.register({
+  name: 'qase_shared_step_create',
+  title: 'Create shared step',
+  description:
+    'Create a shared step — a block of steps written once and reused across cases. It is identified by the hash returned, which a case step references in its `shared` field. To change one, use qase_shared_step_update. Cost: one API call, about 0.5s.',
+  help: "Create a shared step — a block of steps written once and reused across many cases, so a change to a login flow is made in one place. Shared steps are identified by hash, not by numeric ID; the hash returned here is what qase_case_create and qase_case_update take in a step's `shared` field. Cost: one API call, about 0.5s.",
+  schema: CreateSchema,
+  handler: createSharedStep,
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_shared_step_update',
+  title: 'Update shared step',
+  description:
+    'Change an existing shared step by hash: its title or its steps. Every case that references it changes with it. Only the fields you pass change. Cost: one API call, about 0.5s.',
+  help: 'Change an existing shared step by project code and hash. Only the fields you pass are sent; `steps` replaces the whole list. Every case that references the shared step changes with it, which is the point, and also the risk. A call with nothing to change is refused before it reaches the API. Cost: one API call, about 0.5s.',
+  schema: UpdateSchema,
+  handler: updateSharedStep,
+  effect: 'update',
+});
 
 toolRegistry.register({
   name: 'qase_shared_step_upsert',

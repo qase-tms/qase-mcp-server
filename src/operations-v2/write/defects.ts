@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { requireChanges } from './update-guard.js';
 import { normalizeEnumFields } from '../../utils/case-enums.js';
 
 /**
@@ -35,6 +36,19 @@ const DefectFieldsSchema = z.object({
     .describe('Custom fields by ID, e.g. { "12": "value" }'),
 });
 
+const CreateSchema = z.object({
+  code: ProjectCodeSchema,
+  ...DefectFieldsSchema.shape,
+  actual_result: z.string().describe('What actually happened'),
+  severity: DefectFieldsSchema.shape.severity.unwrap().describe('How bad the defect is'),
+});
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Defect ID'),
+  ...DefectFieldsSchema.partial().shape,
+});
+
 const UpsertSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.optional().describe('Defect ID — if provided, updates; if omitted, creates'),
@@ -46,51 +60,48 @@ const DeleteSchema = z.object({
   id: IdSchema,
 });
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
+const fail = (e: string): never => {
+  throw createToolError(e, 'defect operation');
+};
+
+export async function createDefect(args: z.infer<typeof CreateSchema>) {
+  const { code, status, ...rest } = args;
+  const data = await normalizeEnumFields(rest, DEFECT_ENUM_FIELDS);
+  const res = await toResultAsync(
+    getApiClient().defects.createDefect(code, { ...data, ...(status && { status }) } as any),
+  );
+  return res.match((r) => r.data.result, fail);
+}
+
+/**
+ * Fields and status travel through different endpoints, and "resolved" through
+ * a third; a call carrying both changes both, fields first.
+ */
+export async function updateDefect(args: z.infer<typeof UpdateSchema>) {
+  requireChanges(args, ['code', 'id'], 'qase_defect_update');
   const client = getApiClient();
   const { code, id, status, ...rest } = args;
-  const data = await normalizeEnumFields(rest, DEFECT_ENUM_FIELDS);
 
-  if (id) {
-    // Update path: handle status changes
-    if (status === 'resolved') {
-      const res = await toResultAsync(client.defects.resolveDefect(code, id));
-      return res.match(
-        (r) => r.data.result ?? { success: true, id, status: 'resolved' },
-        (e) => {
-          throw createToolError(e, 'defect operation');
-        },
-      );
-    }
-    if (status) {
-      const res = await toResultAsync(
-        client.defects.updateDefectStatus(code, id, { status } as any),
-      );
-      return res.match(
-        () => ({ success: true, id, status }),
-        (e) => {
-          throw createToolError(e, 'defect operation');
-        },
-      );
-    }
+  let updated: unknown = { success: true, id };
+  if (Object.values(rest).some((v) => v !== undefined)) {
+    const data = await normalizeEnumFields(rest, DEFECT_ENUM_FIELDS);
     const res = await toResultAsync(client.defects.updateDefect(code, id, data as any));
-    return res.match(
-      (r) => r.data.result,
-      (e) => {
-        throw createToolError(e, 'defect operation');
-      },
-    );
+    updated = res.match((r) => r.data.result ?? updated, fail);
   }
+  if (status === 'resolved') {
+    const res = await toResultAsync(client.defects.resolveDefect(code, id));
+    return res.match((r) => r.data.result ?? { success: true, id, status }, fail);
+  }
+  if (status) {
+    const res = await toResultAsync(client.defects.updateDefectStatus(code, id, { status } as any));
+    return res.match(() => ({ success: true, id, status }), fail);
+  }
+  return updated;
+}
 
-  // Create path
-  const createData = { ...data, ...(status && { status }) };
-  const res = await toResultAsync(client.defects.createDefect(code, createData as any));
-  return res.match(
-    (r) => r.data.result,
-    (e) => {
-      throw createToolError(e, 'defect operation');
-    },
-  );
+async function upsert(args: z.infer<typeof UpsertSchema>) {
+  if (args.id) return updateDefect({ ...args, id: args.id });
+  return createDefect(args as z.infer<typeof CreateSchema>);
 }
 
 async function del(args: z.infer<typeof DeleteSchema>) {
@@ -103,6 +114,43 @@ async function del(args: z.infer<typeof DeleteSchema>) {
     },
   );
 }
+
+toolRegistry.register({
+  name: 'qase_defect_create',
+  title: 'Create defect',
+  description:
+    'File a defect: `title`, `actual_result` and `severity` are required. Severity and status are labels ("blocker", "open"…), mapped for you. For a defect born from a specific test failure use qase_triage_defect; search with qql_search before filing a duplicate. Cost: one API call, about 0.5s.',
+  help:
+    'File a defect — a tracked problem found by testing. `title`, `actual_result` and `severity` ' +
+    'are required; the API rejects a defect missing any of the three. Severity is given as a ' +
+    'label ("blocker", "critical", "major", "normal", "minor", "trivial") and the server maps it ' +
+    'to the workspace\'s numeric ID, custom options included. Status is a label too ("open", ' +
+    '"in_progress", "resolved", "invalid") and passes through as written. When the defect comes ' +
+    'from a specific test failure, use qase_triage_defect instead. The API has no way to attach ' +
+    'runs or results to a defect, so reference the failing results in the text rather than ' +
+    'expecting a link. Find existing defects with qql_search before filing a duplicate. Cost: ' +
+    'one API call, about 0.5s, plus a cached lookup of the severity options.',
+  schema: CreateSchema,
+  handler: createDefect,
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_defect_update',
+  title: 'Update defect',
+  description:
+    'Change an existing defect by ID: its fields, its status, or both — `status: "resolved"` resolves it. Only the fields you pass change; labels are mapped for you. Cost: one or two API calls, about 0.5s each.',
+  help:
+    'Change an existing defect by project code and defect ID. Only the fields you pass are sent. ' +
+    'Fields and status go through different endpoints: the fields are updated first, then the ' +
+    'status — and "resolved" goes through the dedicated resolve endpoint — so a call carrying ' +
+    "both makes two requests. Severity is a label mapped to the workspace's numeric ID. A call " +
+    'with nothing to change is refused before it reaches the API. Cost: one or two API calls, ' +
+    'about 0.5s each.',
+  schema: UpdateSchema,
+  handler: updateDefect,
+  effect: 'update',
+});
 
 toolRegistry.register({
   name: 'qase_defect_upsert',

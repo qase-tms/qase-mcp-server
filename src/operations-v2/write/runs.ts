@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { requireChanges } from './update-guard.js';
 
 const RunFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Run title'),
@@ -34,6 +35,14 @@ const RunFieldsSchema = z.object({
     .describe('Custom fields by ID, e.g. { "12": "value" }'),
 });
 
+const CreateSchema = z.object({ code: ProjectCodeSchema, ...RunFieldsSchema.shape });
+
+const UpdateSchema = z.object({
+  code: ProjectCodeSchema,
+  id: IdSchema.describe('Run ID'),
+  ...RunFieldsSchema.partial().shape,
+});
+
 const UpsertSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.optional().describe(
@@ -52,27 +61,31 @@ const DeleteSchema = z.object({
   id: IdSchema,
 });
 
-async function upsert(args: z.infer<typeof UpsertSchema>) {
-  const client = getApiClient();
-  const { code, id, ...data } = args;
-
-  if (id) {
-    const result = await toResultAsync(client.runs.updateRun(code, id, data as any));
-    return result.match(
-      () => ({ success: true, id }),
-      (e) => {
-        throw createToolError(e, 'run operation');
-      },
-    );
-  }
-
-  const result = await toResultAsync(client.runs.createRun(code, data as any));
+export async function createRun(args: z.infer<typeof CreateSchema>) {
+  const { code, ...data } = args;
+  const result = await toResultAsync(getApiClient().runs.createRun(code, data as any));
   return result.match(
     (r) => r.data.result,
     (e) => {
       throw createToolError(e, 'run operation');
     },
   );
+}
+
+export async function updateRun(args: z.infer<typeof UpdateSchema>) {
+  requireChanges(args, ['code', 'id'], 'qase_run_update');
+  const { code, id, ...data } = args;
+  const result = await toResultAsync(getApiClient().runs.updateRun(code, id, data as any));
+  return result.match(
+    () => ({ success: true, id }),
+    (e) => {
+      throw createToolError(e, 'run operation');
+    },
+  );
+}
+
+async function upsert(args: z.infer<typeof UpsertSchema>) {
+  return args.id ? updateRun({ ...args, id: args.id }) : createRun(args);
 }
 
 async function complete(args: z.infer<typeof CompleteSchema>) {
@@ -97,6 +110,39 @@ async function del(args: z.infer<typeof DeleteSchema>) {
     },
   );
 }
+
+toolRegistry.register({
+  name: 'qase_run_create',
+  title: 'Create test run',
+  description:
+    'Open a test run — the container results are recorded into, so open it before qase_result_record. Scope it to a milestone, environment, plan or case list. To build one from a suite or plan use qase_regression_run; for a finished CI job use qase_ci_report, which opens, records and closes in one call. Cost: one API call, about 0.5s.',
+  help:
+    'Open a new test run. A run is the container results are recorded into, so open it before ' +
+    'calling qase_result_record. Optionally scope it to a milestone, an environment, a plan, or an ' +
+    'explicit list of case IDs. To build a run from a suite or plan without listing cases ' +
+    'yourself, use qase_regression_run. For a CI job that has already finished, use ' +
+    'qase_ci_report instead — it opens the run, files the results and closes it in one call, so ' +
+    'no half-finished run is left behind. Cost: one API call, about 0.5s.',
+  schema: CreateSchema,
+  handler: createRun,
+  effect: 'create',
+});
+
+toolRegistry.register({
+  name: 'qase_run_update',
+  title: 'Update test run',
+  description:
+    'Change an existing test run by ID: title, description, milestone, environment, tags and the like. Only the fields you pass change. To close it, use qase_run_complete. Cost: one API call, about 0.5s.',
+  help:
+    'Change an existing test run by project code and run ID. Only the fields you pass are sent. ' +
+    'The Qase API supports only part of a run being changed after it opens; fields it does not ' +
+    'accept come back as an API error. Closing a run is qase_run_complete, and sharing it ' +
+    'publicly is qase_run_publicity. A call with nothing to change is refused before it reaches ' +
+    'the API. Cost: one API call, about 0.5s.',
+  schema: UpdateSchema,
+  handler: updateRun,
+  effect: 'update',
+});
 
 toolRegistry.register({
   name: 'qase_run_upsert',

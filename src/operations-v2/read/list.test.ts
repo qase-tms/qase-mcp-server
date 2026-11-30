@@ -372,3 +372,40 @@ describe('qase_list workspace records and unpaged lists', () => {
     expect(r.items).toEqual([{ title: 'Priority', slug: 'priority', options: [] }]);
   });
 });
+
+describe('qase_list result api filter', () => {
+  // The API takes filters[api] as 1 or 0 and refuses "true" / "false" (checked live).
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('sends api %s as %s', async (given, sent) => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({ entity: 'result', code: 'DEMO', order: 'oldest', filters: { api: given } });
+    expect(api.results.getResults.mock.calls[0][5]).toBe(sent);
+  });
+});
+
+describe('qase_list include', () => {
+  it('passes include to the run list and keeps the included field', async () => {
+    api.runs = { getRuns: endpoint([{ id: 1, title: 'r', cases: [5, 6], secret: 'x' }], 1, 7) };
+    const r = (await list({ entity: 'run', code: 'DEMO', order: 'oldest', include: 'cases' }))
+      .structuredContent;
+
+    expect(api.runs.getRuns.mock.calls[0][9]).toBe('cases');
+    expect(r.items[0]).toEqual({ id: 1, title: 'r', cases: [5, 6] });
+  });
+
+  it('passes include to the case list', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await list({ entity: 'case', code: 'DEMO', order: 'oldest', include: 'external_issues' });
+    expect(api.cases.getCases.mock.calls[0][12]).toBe('external_issues');
+  });
+
+  it('refuses include on an entity whose list has none', async () => {
+    api.suites = { getSuites: endpoint(rows(1)) };
+    await expect(list({ entity: 'suite', code: 'DEMO', include: 'cases' })).rejects.toThrow(
+      /include.*suite/,
+    );
+    expect(api.suites.getSuites).not.toHaveBeenCalled();
+  });
+});

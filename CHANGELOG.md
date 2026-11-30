@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.1]
+
+### Fixed
+
+- **`qase_list` result filter `api` works.** `filters: {api: true}` was refused with "Data is invalid": the API takes `1` / `0` and rejects `true` / `false`. The boolean is now sent as the number.
+
+### Added
+
+- **`include` on `qase_list`** embeds related records where the list endpoint can: `"cases"` on run lists (one entry per result) and `"external_issues"` on case lists. The included field is kept alongside the compact field set. Reading run case lists was only possible through `qase_api`, which is deprecated.
+
 ## [3.4.0]
 
 ### Added

@@ -24,12 +24,15 @@ export interface ListEntity {
   defaultFields: string[];
   /** False when the endpoint returns everything at once; paging is then done here. */
   paginated: boolean;
+  /** Related records the list endpoint can embed, for `include`. */
+  include?: string[];
   fetch(
     client: Client,
     code: string | undefined,
     f: Filters,
     limit: number,
     offset: number,
+    include?: string,
   ): Promise<Page>;
 }
 
@@ -69,7 +72,8 @@ export const LIST_ENTITIES = {
       'status',
       'updated_at',
     ],
-    fetch: (c, code, f, limit, offset) =>
+    include: ['external_issues'],
+    fetch: (c, code, f, limit, offset, include) =>
       page(
         c.cases.getCases(
           code!,
@@ -84,7 +88,7 @@ export const LIST_ENTITIES = {
           f.status,
           undefined,
           undefined,
-          undefined,
+          include,
           limit,
           offset,
         ),
@@ -102,7 +106,8 @@ export const LIST_ENTITIES = {
       to_start_time: num,
     },
     defaultFields: ['id', 'title', 'status_text', 'start_time', 'end_time', 'stats'],
-    fetch: (c, code, f, limit, offset) =>
+    include: ['cases'],
+    fetch: (c, code, f, limit, offset, include) =>
       page(
         c.runs.getRuns(
           code!,
@@ -114,7 +119,7 @@ export const LIST_ENTITIES = {
           f.to_start_time,
           limit,
           offset,
-          undefined,
+          include,
         ),
       ),
   },
@@ -139,7 +144,8 @@ export const LIST_ENTITIES = {
           f.run,
           f.case_id,
           f.member,
-          f.api,
+          // The API takes 1 or 0 and refuses true / false.
+          (f.api === undefined ? undefined : Number(f.api)) as unknown as boolean,
           f.from_end_time,
           f.to_end_time,
           limit,

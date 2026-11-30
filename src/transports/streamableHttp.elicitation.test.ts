@@ -225,7 +225,9 @@ describe('the destructive gate for a 2025-era client', () => {
     const outcome = (o: string) =>
       getMetrics().getCounter('qase_mcp_tool_calls_total', {
         tool: 'qase_case_delete',
-        client: 'unknown',
+        // A 2025-era client sends no name; the label comes from the User-Agent
+        // of the request, which Node's fetch sets to `node`.
+        client: 'ua-node',
         outcome: o,
       });
     const before = { held: outcome('confirm_token_issued'), ok: outcome('ok') };

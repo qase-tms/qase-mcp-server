@@ -8,6 +8,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, Server } from '@modelcontextprotocol/server';
 import { requestTokenStorage } from '../utils/auth-context.js';
 import { integrationStorage } from '../utils/integration-context.js';
+import { httpUserAgentStorage } from '../utils/protocol-telemetry.js';
 import { getMetrics } from '../cache/index.js';
 import { getOAuthConfig, type OAuthConfig } from '../auth/oauth-config.js';
 import { createJwksVerifier, type JwksVerifier } from '../auth/jwks-verifier.js';
@@ -304,11 +305,13 @@ export function setupStreamableHttpTransport(
     try {
       await requestTokenStorage.run(requestToken, () =>
         integrationStorage.run(integration, () =>
-          // `req.auth` is the pass-through authInfo: the adapter forwards
-          // whatever upstream middleware attached, and the handler never reads
-          // a header or verifies a token itself. `req.body` is what
-          // express.json() already parsed, so nothing re-reads the stream.
-          nodeHandler(req, res, req.body),
+          httpUserAgentStorage.run(req.headers['user-agent'], () =>
+            // `req.auth` is the pass-through authInfo: the adapter forwards
+            // whatever upstream middleware attached, and the handler never reads
+            // a header or verifies a token itself. `req.body` is what
+            // express.json() already parsed, so nothing re-reads the stream.
+            nodeHandler(req, res, req.body),
+          ),
         ),
       );
     } catch (error) {

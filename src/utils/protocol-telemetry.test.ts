@@ -5,6 +5,8 @@ import {
   protocolLabels,
   recordProtocolRequest,
   CLIENT_LABEL_LIMIT,
+  httpUserAgentStorage,
+  userAgentProduct,
 } from './protocol-telemetry.js';
 import { getMetrics, resetMetricsForTest } from '../cache/index.js';
 import { serverStorage } from './server-context.js';
@@ -89,6 +91,59 @@ describe('protocolLabels', () => {
 
   it('reports the client as unknown when the envelope names none', () => {
     expect(protocolLabels(modernCtx('2026-07-28'), new ClientLabeller()).client).toBe('unknown');
+  });
+});
+
+// A 2025-era client on a stateless HTTP leg never sends its name. Its
+// User-Agent is the only clue to who it is.
+describe('legacy clients named by User-Agent', () => {
+  it.each([
+    ['Cursor/1.2.3 (darwin arm64)', 'ua-Cursor'],
+    ['node', 'ua-node'],
+    ['python-httpx/0.27.0', 'ua-python-httpx'],
+    ['Mozilla/5.0 (X11; Linux x86_64)', 'ua-Mozilla'],
+    ['', undefined],
+    [undefined, undefined],
+  ])('takes the product token of %p', (raw, expected) => {
+    expect(userAgentProduct(raw)).toBe(expected);
+  });
+
+  const legacyOverHttp = (ua: string | undefined, labeller = new ClientLabeller()) =>
+    httpUserAgentStorage.run(ua, () =>
+      protocolLabels(legacyCtx, new ClientLabeller(), labeller),
+    );
+
+  it('labels a nameless legacy request by its User-Agent product', () => {
+    expect(legacyOverHttp('Cursor/1.2.3 (darwin arm64)')).toEqual({
+      protocol: 'legacy',
+      client: 'ua-cursor',
+    });
+  });
+
+  it('keeps unknown when there is no User-Agent either', () => {
+    expect(legacyOverHttp(undefined).client).toBe('unknown');
+  });
+
+  it('prefers the name an initialize declared over the header', () => {
+    const server = { getClientVersion: () => ({ name: 'Claude Desktop', version: '1.2.3' }) };
+    const labels = serverStorage.run(server as unknown as Server, () =>
+      legacyOverHttp('node'),
+    );
+    expect(labels.client).toBe('claude-desktop');
+  });
+
+  it('never applies the header to a modern request, which names itself', () => {
+    const labels = httpUserAgentStorage.run('node', () =>
+      protocolLabels(modernCtx('2026-07-28', 'claude-code'), new ClientLabeller()),
+    );
+    expect(labels.client).toBe('claude-code');
+  });
+
+  it('caps header-derived names on their own, past the limit into other', () => {
+    const labeller = new ClientLabeller(2);
+    expect(legacyOverHttp('a/1', labeller).client).toBe('ua-a');
+    expect(legacyOverHttp('b/1', labeller).client).toBe('ua-b');
+    expect(legacyOverHttp('c/1', labeller).client).toBe('other');
   });
 });
 

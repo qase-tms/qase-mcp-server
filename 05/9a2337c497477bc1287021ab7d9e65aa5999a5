@@ -1,0 +1,86 @@
+src/operations-v2/write/plans.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 116,121
+  s_4e036c75b3a542::t_905982f049a815 6,109
+src/operations-v2/write/runs.ts
+  s_4e036c75b3a542::t_905982f049a815 6,164
+src/operations-v2/escape/api-replacements.ts
+  s_4e036c75b3a542::t_223d69ec3de343 1-22,30-45,55-68,71-80,83-103,106-110,113-123,126-140
+  s_4e036c75b3a542::t_905982f049a815 23-29,46-54,69-70,81-82,104-105,111-112,124-125
+src/operations-v2/write/attachments.test.ts
+  s_4e036c75b3a542::t_2a693e311cf3d8 83
+src/operations-v2/write/upsert-deprecation.ts
+  s_4e036c75b3a542::t_905982f049a815 1-24
+src/operations-v2/deprecation.test.ts
+  s_4e036c75b3a542::t_58dfecb0b0102d 85-90
+  s_4e036c75b3a542::t_7ca95ba3a88bda 15-19
+  s_4e036c75b3a542::t_98cd17c72cbcd7 27-37,72-75,105-107,112-117,122-124,129-134,144-146,149-151,158-160,166-168
+  s_4e036c75b3a542::t_a5a3a62646588f 1-14,20-26,38-71,76-84,91-104,108-111,118-121,125-128,135-143,147-148,152-157,161-165,169-172
+src/operations-v2/composites/regression-run.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 142,147
+src/operations-v2/write/cases.ts
+  s_4e036c75b3a542::t_905982f049a815 6,151
+  s_4e036c75b3a542::t_1eb6616ada7739 158,163
+docs/tools.md
+  s_4e036c75b3a542::t_b895e4c99f3a37 119
+  s_4e036c75b3a542::t_2d83434070826a 16,33-35,37-38,40-41,46-47,49-50,52-53,55-56,58-59,61,67-76,82,86,91,105,107-118,120-121,153-154,156
+src/prompts/index.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 43,78
+src/operations-v2/write/reviews.ts
+  s_4e036c75b3a542::t_905982f049a815 486-499
+  s_4e036c75b3a542::t_1eb6616ada7739 39,47,134,438,443,457,461,524
+README.md
+  s_4e036c75b3a542::t_2d83434070826a 31,39,46
+src/operations-v2/write/custom-fields.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 356,361
+  s_4e036c75b3a542::t_905982f049a815 6,349
+src/operations-v2/write/defects.ts
+  s_4e036c75b3a542::t_905982f049a815 6,176
+  s_4e036c75b3a542::t_1eb6616ada7739 183,187
+src/operations-v2/write/environments.ts
+  s_4e036c75b3a542::t_905982f049a815 6,114
+src/operations-v2/write/attachments.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 258,272-273
+  s_4e036c75b3a542::t_c4f72d98977447 274-275
+src/operations-v2/write/milestones.ts
+  s_4e036c75b3a542::t_905982f049a815 6,111
+src/operations-v2/write/suites.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 146
+  s_4e036c75b3a542::t_905982f049a815 6,132
+src/operations-v2/write/shared-steps.ts
+  s_4e036c75b3a542::t_905982f049a815 6,120
+  s_4e036c75b3a542::t_1eb6616ada7739 127,132
+src/operations-v2/composites/ci-report.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 46,186,190
+src/operations-v2/descriptions.test.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 66-67
+src/operations-v2/write/cases-bulk.ts
+  s_4e036c75b3a542::t_c4f72d98977447 76
+  s_4e036c75b3a542::t_1eb6616ada7739 41,74,78,83-84,89
+src/operations-v2/escape/api.ts
+  s_4e036c75b3a542::t_905982f049a815 11,131-137
+src/operations-v2/composites/triage-defect.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 31,77,85
+src/operations-v2/qql/index.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 245,271
+src/server-instructions.ts
+  s_4e036c75b3a542::t_4301a72633658f 10,12
+  s_4e036c75b3a542::t_4ee8646f2fecc7 14
+src/operations-v2/write/case-fields.ts
+  s_4e036c75b3a542::t_1eb6616ada7739 4,24,92,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "059a2337c497477bc1287021ab7d9e65aa5999a5",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

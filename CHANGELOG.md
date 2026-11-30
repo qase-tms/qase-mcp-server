@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`qase_get` reads a shared parameter without a project code.** Shared parameters belong to the workspace and the endpoint takes only the ID, but the tool demanded `code` for them.
+- **`qase_api` calls without a `method` are counted as GET.** The schema's default never reached the handler, so the `method` label of `qase_mcp_api_escape_total` was empty for them; the request itself was already a GET.
 - **Changing only the title or only the steps of a shared step works.** The endpoint takes both together and refused either alone, which broke `qase_shared_step_upsert` without `steps`. The half left out is now read from the current shared step and sent back.
 
 ## [3.3.0]

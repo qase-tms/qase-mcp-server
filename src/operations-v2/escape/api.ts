@@ -58,7 +58,10 @@ const Schema = z.object({
 
 async function handler(args: z.infer<typeof Schema>) {
   const client = getApiClient();
-  const { method, body, query } = args;
+  const { body, query } = args;
+  // The schema's default never reaches the handler; without this the call is a GET anyway
+  // (axios's default) but its telemetry and confirmation see no method at all.
+  const method = args.method ?? 'GET';
 
   // Checked here and not left to the schema: see PathSchema. This runs before
   // the confirmation gate, so a malformed path is refused without prompting.

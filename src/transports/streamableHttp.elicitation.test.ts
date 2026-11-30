@@ -186,19 +186,86 @@ describe('the destructive gate on the 2026-07-28 era', () => {
   });
 });
 
-// (d) A client on the older revision cannot be asked on a stateless leg, so
-// the gate refuses at once rather than deleting unconfirmed — and rather than
-// hanging on a prompt nobody will answer.
+// (d) A client on the older revision cannot be asked on a stateless leg. The
+// gate used to refuse outright, which left deletion broken in every such
+// client; now it holds the call and hands back a token. Still nothing is
+// deleted on the first call — only the same call repeated with the token goes
+// through.
 describe('the destructive gate for a 2025-era client', () => {
-  it('refuses instead of deleting, naming the protocol revision as the reason', async () => {
+  it('holds the call and returns a confirm token instead of deleting', async () => {
     const client = await connect(false, 'accept');
 
-    const result = await callDelete(client);
+    const result = (await callDelete(client)) as DeleteResult & {
+      structuredContent?: { confirm_token?: string; confirmation_required?: boolean };
+    };
+
+    expect(deleteCase).not.toHaveBeenCalled();
+    expect(result.isError).toBeFalsy();
+    expect(result.content?.[0].text).toContain('Ask the user');
+    expect(result.structuredContent?.confirmation_required).toBe(true);
+    expect(typeof result.structuredContent?.confirm_token).toBe('string');
+  });
+
+  it('deletes when the same call is repeated with the token', async () => {
+    const client = await connect(false, 'accept');
+    const held = (await callDelete(client)) as { structuredContent?: { confirm_token?: string } };
+
+    const result = (await client.callTool({
+      name: 'qase_case_delete',
+      arguments: { code: 'TEST', id: 1, confirm_token: held.structuredContent?.confirm_token },
+    })) as DeleteResult;
+
+    expect(result.isError).toBeFalsy();
+    expect(deleteCase).toHaveBeenCalledTimes(1);
+    expect(deleteCase).toHaveBeenCalledWith('TEST', 1);
+  });
+
+  it('records the held call and the confirmed one under their own outcomes', async () => {
+    const { getMetrics } = await import('../cache/index.js');
+    const outcome = (o: string) =>
+      getMetrics().getCounter('qase_mcp_tool_calls_total', {
+        tool: 'qase_case_delete',
+        // A 2025-era client sends no name; the label comes from the User-Agent
+        // of the request, which Node's fetch sets to `node`.
+        client: 'ua-node',
+        outcome: o,
+      });
+    const before = { held: outcome('confirm_token_issued'), ok: outcome('ok') };
+
+    const client = await connect(false, 'accept');
+    const held = (await callDelete(client)) as { structuredContent?: { confirm_token?: string } };
+    await client.callTool({
+      name: 'qase_case_delete',
+      arguments: { code: 'TEST', id: 1, confirm_token: held.structuredContent?.confirm_token },
+    });
+
+    expect(outcome('confirm_token_issued')).toBe(before.held + 1);
+    expect(outcome('ok')).toBe(before.ok + 1);
+  });
+
+  // The name comes off the wire: an unregistered one must not mint a series.
+  it('counts an unknown tool under one shared label', async () => {
+    const { getMetrics } = await import('../cache/index.js');
+    const client = await connect(false);
+    await client.callTool({ name: 'no_such_tool_xyz', arguments: {} }).catch(() => {});
+
+    const text = getMetrics().renderPrometheus();
+    expect(text).not.toContain('no_such_tool_xyz');
+    expect(text).toMatch(/qase_mcp_tool_calls_total\{[^}]*outcome="unknown_tool"[^}]*tool="unknown"/);
+  });
+
+  it('refuses the token for a different case', async () => {
+    const client = await connect(false, 'accept');
+    const held = (await callDelete(client)) as { structuredContent?: { confirm_token?: string } };
+
+    const result = (await client.callTool({
+      name: 'qase_case_delete',
+      arguments: { code: 'TEST', id: 2, confirm_token: held.structuredContent?.confirm_token },
+    })) as DeleteResult;
 
     expect(deleteCase).not.toHaveBeenCalled();
     expect(result.isError).toBe(true);
-    expect(result.content?.[0].text).toContain('Refused "qase_case_delete"');
-    expect(result.content?.[0].text).toContain('2025-11-25');
+    expect(result.content?.[0].text).toContain('does not match this call');
   });
 
   it('answers immediately, without waiting on a prompt timeout', async () => {

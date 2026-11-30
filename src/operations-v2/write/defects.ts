@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation, DeleteAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { normalizeEnumFields } from '../../utils/case-enums.js';
@@ -123,7 +123,7 @@ toolRegistry.register({
     'duplicate. Cost: one API call, about 0.5s, plus a cached lookup of the severity options.',
   schema: UpsertSchema,
   handler: upsert,
-  annotations: CreateAnnotation,
+  effect: 'upsert',
 });
 
 toolRegistry.register({
@@ -139,5 +139,6 @@ toolRegistry.register({
     'confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: DeleteSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'token-fallback',
 });

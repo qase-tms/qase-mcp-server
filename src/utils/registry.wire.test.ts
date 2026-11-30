@@ -14,7 +14,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { toolRegistry, CreateAnnotation } from './registry.js';
+import { toolRegistry, annotationsFor } from './registry.js';
 import '../operations-v2/index.js';
 
 const wire = (name: string) => toolRegistry.getTools().find((t) => t.name === name)!;
@@ -36,7 +36,7 @@ describe('the wire projection of a tool', () => {
 
   it('still omits idempotentHint when it equals the default', () => {
     expect(wire('qase_case_delete').annotations?.idempotentHint).toBe(true);
-    expect(CreateAnnotation.idempotentHint).toBe(false);
+    expect(annotationsFor('upsert').idempotentHint).toBe(false);
     expect(wire('qase_case_upsert').annotations).not.toHaveProperty('idempotentHint');
   });
 
@@ -46,9 +46,9 @@ describe('the wire projection of a tool', () => {
   });
 
   it('keeps a hint that departs from the default, so a non-destructive write is still marked', () => {
-    const create = wire('qase_case_upsert');
+    const create = wire('qase_case_bulk_create');
     expect(create.annotations?.destructiveHint).toBe(false);
-    expect(CreateAnnotation.destructiveHint).toBe(false);
+    expect(annotationsFor('create').destructiveHint).toBe(false);
   });
 
   it('leaves the stored definition intact', () => {

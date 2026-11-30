@@ -15,6 +15,7 @@
  * would refuse.
  */
 
+import { AsyncLocalStorage } from 'async_hooks';
 import { PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY } from '@modelcontextprotocol/server';
 import { getMetrics } from '../cache/index.js';
 import { getServer } from './server-context.js';
@@ -62,6 +63,25 @@ export class ClientLabeller {
   }
 }
 
+/**
+ * The User-Agent of the HTTP request being served, set by the HTTP transport.
+ *
+ * A 2025-era client on a stateless HTTP leg never sends its name, so without
+ * this every one of them is `unknown` — about half the hosted traffic, and
+ * exactly the traffic that decides when the old era can be dropped.
+ */
+export const httpUserAgentStorage = new AsyncLocalStorage<string | undefined>();
+
+/**
+ * `Cursor/1.2.3 (darwin arm64)` → `ua-cursor`. Only the product token is kept:
+ * versions and platform details would split one client into many series. The
+ * prefix keeps a guess from a header apart from a name the client declared.
+ */
+export function userAgentProduct(raw: string | undefined): string | undefined {
+  const product = raw?.trim().split(/[/\s;(]/)[0];
+  return product ? `ua-${product}` : undefined;
+}
+
 /** The handler context this module reads — narrower than the SDK's, on purpose. */
 interface TelemetryContext {
   mcpReq?: { envelope?: Record<string, unknown> };
@@ -75,14 +95,21 @@ interface TelemetryContext {
 export function protocolLabels(
   ctx: TelemetryContext,
   labeller: ClientLabeller,
+  userAgentLabeller: ClientLabeller = processUserAgentLabeller,
 ): { protocol: string; client: string } {
   const envelope = ctx.mcpReq?.envelope;
 
   if (!envelope) {
-    // 2025-era: the name is known only if an initialize established it.
+    // 2025-era: the name is known only if an initialize established it; on a
+    // stateless HTTP leg the request's User-Agent is the next best thing.
+    const declared = getServer()?.getClientVersion()?.name;
+    const fromHeader = userAgentProduct(httpUserAgentStorage.getStore());
     return {
       protocol: LEGACY_PROTOCOL,
-      client: labeller.label(getServer()?.getClientVersion()?.name),
+      client:
+        declared === undefined && fromHeader
+          ? userAgentLabeller.label(fromHeader)
+          : labeller.label(declared),
     };
   }
 
@@ -140,6 +167,16 @@ function formatCaller(name: unknown, version: unknown, revision: string): string
 
 /** One labeller per process, so the cap bounds the process and not one request. */
 const processLabeller = new ClientLabeller();
+/**
+ * A separate cap for names read off the User-Agent: that header is free text
+ * from anyone, and noise in it must not crowd declared client names out.
+ */
+const processUserAgentLabeller = new ClientLabeller();
+
+/** The bounded client label for a request, shared with the request counter. */
+export function clientLabel(ctx: TelemetryContext): string {
+  return protocolLabels(ctx, processLabeller).client;
+}
 
 /** Count one served request under the revision and client it came from. */
 export function recordProtocolRequest(ctx: TelemetryContext): void {

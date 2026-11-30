@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, ReadAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { QqlExamples } from '../../utils/qql-helpers.js';
 import { QqlSearchOutput } from '../../utils/output-schemas.js';
@@ -338,7 +338,7 @@ toolRegistry.register({
     'against 5.3s as ten qase_get calls.',
   schema: QqlSearchSchema,
   handler: qqlSearch,
-  annotations: ReadAnnotation,
+  effect: 'read',
   outputSchema: QqlSearchOutput,
 });
 
@@ -358,5 +358,5 @@ toolRegistry.register({
     'than one rejected query.',
   schema: GetQqlHelpSchema,
   handler: getQqlHelp,
-  annotations: ReadAnnotation,
+  effect: 'read',
 });

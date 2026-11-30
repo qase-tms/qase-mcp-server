@@ -18,7 +18,13 @@ import {
   inputResponse,
 } from '@modelcontextprotocol/server';
 import type { InputRequiredResult, Server, ServerContext } from '@modelcontextprotocol/server';
-import { digestArguments, getRequestStateCodec, type ConfirmationState } from './request-state.js';
+import {
+  CONFIRMATION_TTL_SECONDS,
+  digestArguments,
+  getRequestStateCodec,
+  type ConfirmationState,
+} from './request-state.js';
+import { noteOutcome } from './tool-telemetry.js';
 
 /**
  * Per-request server storage.
@@ -82,13 +88,60 @@ export type RefusalReason =
    * is exactly how this reached us: a tester was told they had declined a run
    * deletion they had never been asked about.
    */
-  | 'cancelled';
+  | 'cancelled'
+  /** A confirm token came back that does not open this call: wrong, stale or expired. */
+  | 'token_invalid';
 
 /** Outcome of the destructive-action gate. */
-export type DestructiveConfirmation = { allowed: true } | { allowed: false; reason: RefusalReason };
+export type DestructiveConfirmation =
+  | { allowed: true }
+  | { allowed: false; reason: RefusalReason }
+  /**
+   * The client cannot show a prompt, so the call is held and a token issued
+   * instead: the agent asks the person in the conversation and repeats the
+   * call with it. Not a refusal — nothing was refused, nothing was done yet.
+   */
+  | { allowed: false; reason: 'token_required'; token: string };
 
 const REFUSED_UNSUPPORTED = { allowed: false, reason: 'unsupported' } as const;
 const REFUSED_INCAPABLE = { allowed: false, reason: 'incapable' } as const;
+
+/** The argument a held call is repeated with; stripped before any handler sees it. */
+export const CONFIRM_TOKEN_ARG = 'confirm_token';
+
+/** The confirm token the current call was made with, if any. */
+export const confirmTokenStorage = new AsyncLocalStorage<string | undefined>();
+
+/** Options for {@link confirmDestructiveAction}. */
+export interface ConfirmOptions {
+  /** `strict` never falls back to a token; defaults to `token-fallback`. */
+  policy?: 'token-fallback' | 'strict';
+}
+
+/**
+ * Check a confirm token the agent came back with.
+ *
+ * The token is the same signed, caller-bound, ten-minute state a prompt uses,
+ * so it carries the same pinning: it opens exactly the call it was issued for —
+ * this tool, these arguments — and nothing else.
+ */
+async function acceptToken(
+  ctx: ServerContext,
+  token: string,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<DestructiveConfirmation> {
+  let state: ConfirmationState;
+  try {
+    state = await getRequestStateCodec().verify(token, ctx);
+  } catch {
+    return { allowed: false, reason: 'token_invalid' };
+  }
+  if (state?.tool !== toolName || state.arguments !== digestArguments(args)) {
+    return { allowed: false, reason: 'token_invalid' };
+  }
+  return { allowed: true };
+}
 
 /**
  * Whether a 2026 request's own envelope says the client can be shown a form.
@@ -120,40 +173,83 @@ function clientCanBeAsked(envelope: Record<string, unknown>): boolean {
 export async function confirmDestructiveAction(
   toolName: string,
   args: Record<string, unknown>,
+  options: ConfirmOptions = {},
 ): Promise<DestructiveConfirmation> {
+  const verdict = await decide(toolName, args, options);
+  if (!verdict.allowed) {
+    noteOutcome(
+      verdict.reason === 'token_required' ? 'confirm_token_issued' : `refused_${verdict.reason}`,
+    );
+  }
+  return verdict;
+}
+
+/** Why this client cannot be shown a prompt, or undefined when it can. */
+function whyCannotAsk(
+  ctx: ServerContext,
+): typeof REFUSED_UNSUPPORTED | typeof REFUSED_INCAPABLE | undefined {
+  const envelope = ctx.mcpReq.envelope;
+  if (envelope === undefined) {
+    return getServer()?.getClientCapabilities()?.elicitation ? undefined : REFUSED_UNSUPPORTED;
+  }
+  return clientCanBeAsked(envelope) ? undefined : REFUSED_INCAPABLE;
+}
+
+/** Round two: the client came back with an answer to the prompt. */
+function judgeAnswer(
+  ctx: ServerContext,
+  action: 'accept' | 'decline' | 'cancel',
+  toolName: string,
+  args: Record<string, unknown>,
+): DestructiveConfirmation {
+  // The state was already verified by the seam before this handler ran — it
+  // is this process's own, for this caller, unexpired. What is left is that
+  // the answer belongs to THIS call: the same tool, and the same arguments
+  // the human was shown. Neither alone is enough. Without the tool, one
+  // confirmation would open every destructive tool; without the arguments,
+  // one confirmed deletion would authorise every other deletion by the same
+  // tool until the state expired.
+  //
+  // A plain string comparison, not `timingSafeEqual`: both operands are
+  // public values derived from arguments the caller itself sent, and the one
+  // from the wire is already integrity-proven, so there is no secret for a
+  // timing difference to leak. `timingSafeEqual` would also throw on a
+  // length mismatch, which is a shape this has to answer rather than crash.
+  const state = ctx.mcpReq.requestState<ConfirmationState>();
+  if (state?.tool !== toolName || state.arguments !== digestArguments(args)) {
+    // Not a decline: the human never saw these arguments, so nobody said no
+    // — and nobody said yes either. Unconfirmed, nothing deleted.
+    return { allowed: false, reason: 'undeliverable' };
+  }
+  if (action === 'accept') return { allowed: true };
+  // `cancel` is the client dropping the question, `decline` is a person
+  // answering it. Only one of them is somebody saying no.
+  return { allowed: false, reason: action === 'cancel' ? 'cancelled' : 'declined' };
+}
+
+async function decide(
+  toolName: string,
+  args: Record<string, unknown>,
+  options: ConfirmOptions,
+): Promise<DestructiveConfirmation> {
+  const policy = options.policy ?? 'token-fallback';
   const ctx = getRequestContext();
   if (!ctx) return REFUSED_UNSUPPORTED;
+
+  const token = confirmTokenStorage.getStore();
+  if (token !== undefined) {
+    // A strict action never issues tokens, so a token offered for one is not
+    // something this server handed out for it.
+    if (policy === 'strict') return { allowed: false, reason: 'token_invalid' };
+    return acceptToken(ctx, token, toolName, args);
+  }
 
   // Round two: the client came back with an answer. `inputResponse` is what
   // separates a refusal from a missing answer — `acceptedContent` reads both
   // as "nothing", which would send a decline round the loop again until it hit
   // the client's maxRounds.
   const answer = inputResponse(ctx.mcpReq.inputResponses, CONFIRM_KEY);
-  if (answer.kind === 'elicit') {
-    // The state was already verified by the seam before this handler ran — it
-    // is this process's own, for this caller, unexpired. What is left is that
-    // the answer belongs to THIS call: the same tool, and the same arguments
-    // the human was shown. Neither alone is enough. Without the tool, one
-    // confirmation would open every destructive tool; without the arguments,
-    // one confirmed deletion would authorise every other deletion by the same
-    // tool until the state expired.
-    //
-    // A plain string comparison, not `timingSafeEqual`: both operands are
-    // public values derived from arguments the caller itself sent, and the one
-    // from the wire is already integrity-proven, so there is no secret for a
-    // timing difference to leak. `timingSafeEqual` would also throw on a
-    // length mismatch, which is a shape this has to answer rather than crash.
-    const state = ctx.mcpReq.requestState<ConfirmationState>();
-    if (state?.tool !== toolName || state.arguments !== digestArguments(args)) {
-      // Not a decline: the human never saw these arguments, so nobody said no
-      // — and nobody said yes either. Unconfirmed, nothing deleted.
-      return { allowed: false, reason: 'undeliverable' };
-    }
-    if (answer.action === 'accept') return { allowed: true };
-    // `cancel` is the client dropping the question, `decline` is a person
-    // answering it. Only one of them is somebody saying no.
-    return { allowed: false, reason: answer.action === 'cancel' ? 'cancelled' : 'declined' };
-  }
+  if (answer.kind === 'elicit') return judgeAnswer(ctx, answer.action, toolName, args);
 
   // Round one. A 2025-era request carries no per-request envelope. On a
   // stateless leg that is the end of it: the per-request instance never saw an
@@ -166,16 +262,22 @@ export async function confirmDestructiveAction(
   // input-required return by sending a real `elicitation/create` on it and
   // re-entering this handler with the answer. Declared capabilities are what
   // the shim's gate consults, so they are what decides here too.
-  const envelope = ctx.mcpReq.envelope;
-  if (envelope === undefined) {
-    if (!getServer()?.getClientCapabilities()?.elicitation) return REFUSED_UNSUPPORTED;
-  } else if (!clientCanBeAsked(envelope)) {
-    return REFUSED_INCAPABLE;
+  const cannotAsk = whyCannotAsk(ctx);
+  if (cannotAsk) {
+    if (policy === 'strict') return cannotAsk;
+    // Refusing here left deletion broken outright in Claude.ai and every
+    // 2025-era HTTP client — about two thirds of delete attempts. The token
+    // keeps an explicit second step and the exact-call pinning; what it cannot
+    // prove is that a person, not the model, said yes, which is why `strict`
+    // exists for the removals too large to leave to that.
+    const minted = await getRequestStateCodec().mint(
+      { tool: toolName, arguments: digestArguments(args) },
+      ctx,
+    );
+    return { allowed: false, reason: 'token_required', token: minted };
   }
 
-  const argsPreview = Object.entries(args)
-    .map(([k, v]) => `  ${k}: ${JSON.stringify(v)}`)
-    .join('\n');
+  const argsPreview = previewArguments(args);
 
   throw new InputRequiredSignal(
     inputRequired({
@@ -199,9 +301,44 @@ export async function confirmDestructiveAction(
   );
 }
 
+function previewArguments(args: Record<string, unknown>): string {
+  return Object.entries(args)
+    .map(([k, v]) => `  ${k}: ${JSON.stringify(v)}`)
+    .join('\n');
+}
+
+/** What a held call answers with: the token and how to spend it. */
+export function describeTokenRequest(
+  toolName: string,
+  args: Record<string, unknown>,
+  token: string,
+): { message: string; structured: Record<string, unknown> } {
+  const message =
+    `Not done yet: "${toolName}" permanently deletes the resource and cannot be undone, ` +
+    `and this client cannot show a confirmation prompt.\n\n` +
+    `What would be deleted:\n${previewArguments(args)}\n\n` +
+    `Ask the user in the conversation whether to go ahead. Only if they say yes, call ` +
+    `${toolName} again with exactly the same arguments plus ${CONFIRM_TOKEN_ARG}: "${token}". ` +
+    `The token works once these arguments are unchanged and expires in ${CONFIRMATION_TTL_SECONDS / 60} minutes.`;
+  return {
+    message,
+    structured: {
+      confirmation_required: true,
+      [CONFIRM_TOKEN_ARG]: token,
+      expires_in_seconds: CONFIRMATION_TTL_SECONDS,
+    },
+  };
+}
+
 /** Human-readable explanation for a refused destructive action. */
 export function describeRefusal(toolName: string, reason: RefusalReason): string {
   switch (reason) {
+    case 'token_invalid':
+      return (
+        `Refused "${toolName}": the ${CONFIRM_TOKEN_ARG} does not match this call — it was issued ` +
+        `for different arguments, has expired, or was never issued for this action. Nothing was ` +
+        `deleted. Call again without ${CONFIRM_TOKEN_ARG} to get a fresh one.`
+      );
     case 'unsupported':
       // Two ways out, not one. A 2025-era client CAN be asked — over a
       // long-lived connection, through elicitation — but only if it says it

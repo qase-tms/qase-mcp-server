@@ -42,6 +42,7 @@ import { ToolExecutionError } from '../utils/errors.js';
 import { buildIntegrationHeaders } from './producer-headers.js';
 import { parseIntegrationMarker } from '../utils/integration-marker.js';
 import { VERSION } from '../version.js';
+import { currentTool } from '../utils/tool-telemetry.js';
 
 /**
  * Build the User-Agent / source string sent to the Qase API. Qase uses this to
@@ -106,7 +107,11 @@ class QaseApiClient {
     // place the header can be asserted for both paths.
     this.axiosInstance.interceptors.request.use((req) => {
       req.headers = req.headers ?? {};
-      req.headers['User-Agent'] = getUserAgent();
+      // The tool rides after a space: the backend reads the version as `\S+`
+      // after the source, so the suffix never changes what it parses there,
+      // while the access log gains which tool made each request.
+      const tool = currentTool();
+      req.headers['User-Agent'] = tool ? `${getUserAgent()} tool/${tool}` : getUserAgent();
       return req;
     });
 

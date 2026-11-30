@@ -24,6 +24,7 @@ beforeEach(() => {
   toolRegistry.unregister('probe_secondary_tool');
   toolRegistry.register({
     name: 'probe_secondary_tool',
+    effect: 'read',
     title: 'Probe secondary tool',
     description: 'A probe tool used to verify discovery activation.',
     schema: z.object({}),
@@ -60,10 +61,10 @@ describe('qase_discover_tools — search', () => {
  */
 describe('qase_discover_tools — categories', () => {
   beforeEach(() => {
-    for (const [name, annotations] of [
-      ['probe_destructive_tool', { readOnlyHint: false, destructiveHint: true }],
-      ['probe_readonly_tool', { readOnlyHint: true, destructiveHint: false }],
-      ['probe_write_tool', { readOnlyHint: false, destructiveHint: false }],
+    for (const [name, effect] of [
+      ['probe_destructive_tool', 'delete'],
+      ['probe_readonly_tool', 'read'],
+      ['probe_write_tool', 'create'],
     ] as const) {
       toolRegistry.unregister(name);
       toolRegistry.register({
@@ -72,7 +73,7 @@ describe('qase_discover_tools — categories', () => {
         description: 'A probe tool for the category filter.',
         schema: z.object({}),
         handler: async () => ({}),
-        annotations,
+        effect,
       });
     }
   });

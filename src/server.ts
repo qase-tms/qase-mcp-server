@@ -7,7 +7,8 @@
  */
 
 import { Server, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
-import { getMetrics } from './cache/index.js';
+import type { ServerContext } from '@modelcontextprotocol/server';
+import { performance } from 'node:perf_hooks';
 import { toolRegistry } from './utils/registry.js';
 import { formatApiError, ToolExecutionError } from './utils/errors.js';
 import { compactResponse } from './utils/response-shape.js';
@@ -17,14 +18,18 @@ import {
   requestContextStorage,
   InputRequiredSignal,
   confirmDestructiveAction,
+  confirmTokenStorage,
+  CONFIRM_TOKEN_ARG,
   describeRefusal,
+  describeTokenRequest,
 } from './utils/server-context.js';
 import { getRequestStateCodec } from './utils/request-state.js';
 import { extractCallMarkers } from './utils/call-markers.js';
 import { parseProducerMarker } from './utils/producer-marker.js';
 import { producerStorage } from './utils/producer-context.js';
 import { callIntegrationStorage } from './utils/integration-context.js';
-import { describeCaller, recordProtocolRequest } from './utils/protocol-telemetry.js';
+import { clientLabel, describeCaller, recordProtocolRequest } from './utils/protocol-telemetry.js';
+import { callRecordStorage, flushCall, type CallRecord } from './utils/tool-telemetry.js';
 import { VERSION } from './version.js';
 import { listPrompts, getPrompt } from './prompts/index.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
@@ -41,6 +46,46 @@ import './operations-v2/index.js';
 function rejectUnknownCursor(cursor: unknown): void {
   if (cursor === undefined) return;
   throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Unknown pagination cursor');
+}
+
+/**
+ * Run the server-side confirmation a tool requires, if any. Returns the call's
+ * result when the call stops here — held for a token, or refused — and
+ * undefined when it may proceed.
+ *
+ * Fail-closed: an unconfirmed deletion does not happen. On the first round of
+ * a prompt this throws an input-required signal instead of returning a
+ * verdict; the catch in the tools/call handler turns that into the result.
+ */
+async function gateCall(name: string, args: Record<string, unknown>, ctx: ServerContext) {
+  const policy = toolRegistry.getConfirmation(name);
+  if (!policy) return undefined;
+
+  const confirmation = await confirmDestructiveAction(name, args, { policy });
+  if (confirmation.allowed) return undefined;
+
+  if (confirmation.reason === 'token_required') {
+    const held = describeTokenRequest(name, args, confirmation.token);
+    return {
+      content: [{ type: 'text' as const, text: held.message }],
+      structuredContent: held.structured,
+    };
+  }
+
+  // The client is named because the reason alone does not say whose client
+  // behaved this way, and `declined` vs `cancelled` is the difference between a
+  // person saying no and a client dropping the question — which is what has to
+  // be chased.
+  console.error(
+    `[Server] Refused destructive tool '${name}': ${confirmation.reason} ` +
+      `(client: ${describeCaller(ctx)})`,
+  );
+  return {
+    content: [{ type: 'text' as const, text: describeRefusal(name, confirmation.reason) }],
+    // A decline is the user's decision, not a tool failure; the other reasons
+    // are something the caller has to act on.
+    ...(confirmation.reason !== 'declined' && { isError: true }),
+  };
 }
 
 /**
@@ -136,60 +181,64 @@ export function createServer(): Server {
    */
   server.setRequestHandler('tools/call', async (request, ctx) => {
     recordProtocolRequest(ctx);
+    const { name } = request.params;
+    // The tool name comes off the wire; an unregistered one is not given a
+    // series of its own.
+    const record: CallRecord = { tool: toolRegistry.hasTool(name) ? name : 'unknown' };
+    const startedAt = performance.now();
+    let content: unknown;
     try {
-      return await // The handler's context travels via AsyncLocalStorage rather than as
+      const result = await callRecordStorage.run(record, () => callTool(request.params, ctx));
+      content = result.content;
+      if ('isError' in result && result.isError && !record.outcome) record.outcome = 'tool_error';
+      return result;
+    } catch (error) {
+      if (error instanceof InputRequiredSignal) {
+        record.outcome = 'input_required';
+        return error.result;
+      }
+      record.outcome ??= 'exception';
+      throw error;
+    } finally {
+      const bytes = content ? Buffer.byteLength(JSON.stringify(content)) : 0;
+      flushCall(record, clientLabel(ctx), performance.now() - startedAt, bytes);
+    }
+  });
+
+  async function callTool(
+    params: { name: string; arguments?: Record<string, unknown> },
+    ctx: ServerContext,
+  ) {
+    {
+      // The handler's context travels via AsyncLocalStorage rather than as
       // a parameter: the destructive-action gate reads the retry's answers
       // and the verified request state off it, and is called from places
       // with no ctx of their own — see server-context.ts.
-      requestContextStorage.run(ctx, () =>
+      return requestContextStorage.run(ctx, () =>
         serverStorage.run(server, async () => {
-          const { name, arguments: rawArgs } = request.params;
+          const { name, arguments: rawArgs } = params;
           // The two hidden attribution arguments never reach a tool handler — see
           // call-markers.ts for why they travel as arguments rather than a header.
           const markers = extractCallMarkers(rawArgs);
-          const args = markers.rest;
-
-          console.error(`[Server] Executing tool: ${name}`);
-          getMetrics().incCounter('qase_mcp_tool_calls_total', { tool: name });
+          // Neither does the confirm token: it belongs to the gate, and keeping
+          // it out of the arguments keeps it out of the digest it is checked against.
+          const { [CONFIRM_TOKEN_ARG]: rawToken, ...args } = markers.rest ?? {};
+          const confirmToken = typeof rawToken === 'string' ? rawToken : undefined;
 
           const runCall = async () => {
             // Get tool handler from registry
             const handler = toolRegistry.getHandler(name);
             if (!handler) {
+              callRecordStorage.getStore()!.outcome = 'unknown_tool';
               throw new Error(`Unknown tool: ${name}. Use list_tools to see available tools.`);
             }
 
-            // Confirm destructive actions before execution. The gate is
-            // fail-closed — an unconfirmed deletion does not happen. On the
-            // first round it signals an input-required result instead of
-            // returning a verdict; the catch at the bottom of this handler
-            // turns that into the call's result.
-            const toolDef = toolRegistry.getTool(name);
-            if (toolDef?.annotations?.destructiveHint === true) {
-              const confirmation = await confirmDestructiveAction(name, args || {});
-              if (!confirmation.allowed) {
-                // The client is named because the reason alone does not say
-                // whose client behaved this way, and `declined` vs `cancelled`
-                // is the difference between a person saying no and a client
-                // dropping the question — which is what has to be chased.
-                console.error(
-                  `[Server] Refused destructive tool '${name}': ${confirmation.reason} ` +
-                    `(client: ${describeCaller(ctx)})`,
-                );
-                return {
-                  content: [
-                    { type: 'text' as const, text: describeRefusal(name, confirmation.reason) },
-                  ],
-                  // A decline is the user's decision, not a tool failure; the other
-                  // reasons are something the caller has to act on.
-                  ...(confirmation.reason !== 'declined' && { isError: true }),
-                };
-              }
-            }
+            const held = await gateCall(name, args, ctx);
+            if (held) return held;
 
             try {
               // Execute the tool handler with provided arguments
-              const result = await handler(args || {});
+              const result = await handler(args);
 
               // Rich results: pass through pre-formatted content blocks directly
               if (isRichResult(result)) {
@@ -262,23 +311,18 @@ export function createServer(): Server {
           // Both scopes stay open for the whole call, so the outbound interceptor
           // sees them however deep in the handler the API request is made.
           const producer = parseProducerMarker(markers.producer);
-          const withProducer = producer ? () => producerStorage.run(producer, runCall) : runCall;
+          const withToken = () => confirmTokenStorage.run(confirmToken, runCall);
+          const withProducer = producer
+            ? () => producerStorage.run(producer, withToken)
+            : withToken;
 
           return markers.integration
             ? callIntegrationStorage.run(markers.integration, withProducer)
             : withProducer();
         }),
       );
-    } catch (error) {
-      // Multi-round-trip: the destructive-action gate does not return a verdict
-      // on the first round, it signals a request for confirmation from wherever
-      // it was called. This catch sits ABOVE the one that maps errors onto
-      // `isError` results, so the request reaches the client as the result of
-      // the call rather than as the text of a failure.
-      if (error instanceof InputRequiredSignal) return error.result;
-      throw error;
     }
-  });
+  }
 
   // Tool-list-changed push notifications used to be wired here through the
   // registry's process-wide listener set (toolRegistry.subscribeToolsChanged),

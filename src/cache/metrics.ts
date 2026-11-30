@@ -136,5 +136,16 @@ function registerDefaults(m: Metrics): void {
     'qase_mcp_requests_total',
     'Requests served, by protocol revision and client name — the traffic that decides when the 2025 era can be dropped',
   );
-  m.registerCounter('qase_mcp_tool_calls_total', 'Tool calls by tool name');
+  m.registerCounter('qase_mcp_tool_calls_total', 'Tool calls by tool, client and outcome');
+  m.registerCounter('qase_mcp_tool_duration_seconds_sum', 'Total tool call time, by tool');
+  m.registerCounter('qase_mcp_tool_duration_seconds_count', 'Timed tool calls, by tool');
+  m.registerCounter(
+    'qase_mcp_tool_response_bytes_sum',
+    'Total bytes of tool result content, by tool — the context each tool costs',
+  );
+  m.registerCounter(
+    'qase_mcp_tool_detail_total',
+    'Calls by a bounded per-tool detail: the entity qase_get read, the tool qase_tool_help explained',
+  );
+  m.registerCounter('qase_mcp_api_escape_total', 'qase_api calls by method and route template');
 }

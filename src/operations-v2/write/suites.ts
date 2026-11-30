@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation, DeleteAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 
@@ -80,7 +80,7 @@ toolRegistry.register({
     'Cost: one API call, about 0.5s.',
   schema: UpsertSchema,
   handler: upsert,
-  annotations: CreateAnnotation,
+  effect: 'upsert',
   // Core: a case needs a suite to live in, so this is part of the first write
   // any project needs, not a secondary operation.
 });
@@ -103,5 +103,6 @@ toolRegistry.register({
     'large subtree.',
   schema: DeleteSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'token-fallback',
 });

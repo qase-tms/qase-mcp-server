@@ -148,14 +148,55 @@ describe('qase_project_context — coverage reporting', () => {
     expect(result.coverage.suites).toEqual({ total: 1, loaded: 1, truncated: false });
   });
 
-  it('reports a failed collection as empty without failing the whole call', async () => {
+  it('marks a failed collection as failed, not empty, and keeps the rest', async () => {
     mockGetSuites.mockReturnValue(Promise.reject(new Error('boom')));
 
-    const result = structured(await invoke({ code: 'DEMO' }));
+    const result = await invoke({ code: 'DEMO' });
+    const data = structured(result);
 
-    expect(result.coverage.suites).toEqual({ total: 0, loaded: 0, truncated: false });
-    // The rest of the context still arrives.
-    expect(result.coverage.users.loaded).toBe(4);
+    expect(data.coverage.suites).toEqual({ total: 0, loaded: 0, truncated: false, failed: true });
+    expect(data.coverage.users.loaded).toBe(4);
+    expect(summaryText(result)).toContain('Could not load:** suites');
+  });
+
+  it('does not cache a context with a failed collection', async () => {
+    mockGetSuites.mockReturnValueOnce(Promise.reject(new Error('boom')));
+
+    await invoke({ code: 'DEMO' });
+    expect(cacheStore.size).toBe(0);
+
+    const retried = structured(await invoke({ code: 'DEMO' }));
+    expect(retried.coverage.suites.failed).toBeUndefined();
+    expect(retried.coverage.suites.loaded).toBe(3);
+  });
+});
+
+// The project itself is what the context is about. A rejected token, a project
+// the caller cannot see, a mistyped code: each used to come back as a
+// successful, empty project and was cached for five minutes.
+describe('qase_project_context — when the project cannot be read', () => {
+  const apiError = (status: number, message: string) =>
+    Promise.reject(
+      Object.assign(new Error(`Request failed with status code ${status}`), {
+        isAxiosError: true,
+        response: { status, data: { status: false, errorMessage: message } },
+      }),
+    );
+
+  it('fails on a rejected token instead of returning an empty project', async () => {
+    for (const m of [mockGetProject, mockGetSuites, mockGetMilestones, mockGetUsers]) {
+      m.mockReturnValue(apiError(401, 'Unauthenticated.'));
+    }
+
+    await expect(invoke({ code: 'DEMO' })).rejects.toThrow(/401|auth/i);
+    expect(cacheStore.size).toBe(0);
+  });
+
+  it('fails on a project that does not exist', async () => {
+    mockGetProject.mockReturnValue(apiError(404, 'Project not found'));
+
+    await expect(invoke({ code: 'NOPE' })).rejects.toThrow(/404|not found/i);
+    expect(cacheStore.size).toBe(0);
   });
 });
 

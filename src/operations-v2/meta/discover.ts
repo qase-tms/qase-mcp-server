@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { toolRegistry, ReadAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { DiscoverToolsOutput } from '../../utils/output-schemas.js';
 
 const Schema = z.object({
@@ -29,17 +29,18 @@ async function handler(args: z.infer<typeof Schema>) {
   const { query, category } = args;
   let matches = query ? toolRegistry.searchTools(query) : toolRegistry.getDefinitions();
 
-  // Filter by category based on tool annotations
+  // By declared effect, not by annotation: an overwrite is destructive too,
+  // and filtering on `destructiveHint` would list every upsert as a deletion.
   if (category && category !== 'all') {
     matches = matches.filter((t) => {
-      const ann = t.annotations;
+      const effect = toolRegistry.getEffect(t.name);
       switch (category) {
         case 'delete':
-          return ann?.destructiveHint === true;
+          return effect === 'delete';
         case 'read':
-          return ann?.readOnlyHint === true;
+          return effect === 'read';
         case 'write':
-          return !ann?.readOnlyHint && !ann?.destructiveHint;
+          return effect === 'create' || effect === 'update' || effect === 'upsert';
         case 'composite':
           return (
             t.name.startsWith('qase_ci_') ||
@@ -77,6 +78,6 @@ toolRegistry.register({
     'documentation of a tool before calling it for the first time.',
   schema: Schema,
   handler,
-  annotations: ReadAnnotation,
+  effect: 'read',
   outputSchema: DiscoverToolsOutput,
 });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
-import { toolRegistry, CreateAnnotation, DeleteAnnotation } from '../../utils/registry.js';
+import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 
@@ -75,7 +75,7 @@ toolRegistry.register({
     "the workspace provisions the project's defaults.",
   schema: CreateSchema,
   handler: create,
-  annotations: CreateAnnotation,
+  effect: 'create',
 });
 
 toolRegistry.register({
@@ -94,5 +94,6 @@ toolRegistry.register({
     'asynchronously afterwards.',
   schema: DeleteSchema,
   handler: del,
-  annotations: DeleteAnnotation,
+  effect: 'delete',
+  confirmation: 'strict',
 });

@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { IdSchema, ProjectCodeSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
 import { requireChanges } from './update-guard.js';
 
 const CONTEXT = 'custom field operation';
@@ -345,18 +346,19 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('custom_field'),
 });
 
 toolRegistry.register({
   name: 'qase_custom_field_delete',
   title: 'Delete custom field',
   description:
-    'Delete a custom field by ID. Reach is workspace-wide: it disappears from every project, with the values entered for it, and this cannot be undone. To remove it from one project only, edit `projects_codes` with qase_custom_field_upsert. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
+    'Delete a custom field by ID. Reach is workspace-wide: it disappears from every project, with the values entered for it, and this cannot be undone. To remove it from one project only, edit `projects_codes` with qase_custom_field_update. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
   help:
     'Delete a custom field by ID. The field disappears from every project it applies to, and the ' +
     'values entered for it on cases, runs or defects go with it — the reach is workspace-wide, ' +
     'not project-wide. This cannot be undone. To take a field out of one project only, use ' +
-    'qase_custom_field_upsert and remove that code from `projects_codes` instead. Deletion asks ' +
+    'qase_custom_field_update and remove that code from `projects_codes` instead. Deletion asks ' +
     'the user for confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: DeleteSchema,
   handler: del,

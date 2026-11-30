@@ -28,7 +28,7 @@ The Qase MCP Server lets AI assistants (Claude, Cursor, Codex, and any other MCP
 
 **Features:**
 
-- **40 task-oriented tools** (42 total, with `qase_discover_tools` and `qase_tool_help`) — consolidated from 83 v1 tools for lower token usage and better LLM accuracy
+- **Task-oriented tools** — separate create and update tools with honest annotations, `qase_list` for one page of any record type, plus `qase_discover_tools` and `qase_tool_help`
 - **Composite tools** — multi-step workflows in a single call: CI reporting, defect triage, regression run setup
 - **QQL support** — Qase Query Language for advanced searches across cases, runs, results, defects, and plans
 - **Project context bootstrap** — one call returns full project structure (suites, milestones, environments, users, custom fields)
@@ -36,14 +36,14 @@ The Qase MCP Server lets AI assistants (Claude, Cursor, Codex, and any other MCP
 - **Short descriptions, documentation on demand** — every tool is listed from the first request; `qase_tool_help` returns a tool's full documentation when the agent first reaches for it, and `qase_discover_tools` searches the catalogue by task
 - **Hosted or self-run** — connect to `https://mcp.qase.io/mcp` (or `https://mcp-eu.qase.io/mcp` on the EU cluster) with just your Qase login, or run the server locally with your own API token
 - **Tenant-safe caching & HTTP resilience** — two-tier cache (in-memory + optional Redis), connection pooling, retry with backoff
-- **Escape hatch** — direct REST API access for any endpoint via `qase_api`
+- **Deprecated in 3.4.0** — the generic `qase_api` call and the `*_upsert` tools still work and name their replacement in every answer; see [docs/tools.md](docs/tools.md#deprecated-tools)
 
 ## Use Cases
 
 | Scenario | Example prompt | Tool |
 | --- | --- | --- |
 | Bootstrap project context | "Show me the structure of project DEMO — suites, milestones, environments" | `qase_project_context` |
-| Create or update a test case | "Create a high-priority smoke test case in project DEMO titled 'Login with valid credentials'" | `qase_case_upsert` |
+| Create a test case | "Create a high-priority smoke test case in project DEMO titled 'Login with valid credentials'" | `qase_case_create` |
 | Report CI results | "Report these CI results for project DEMO: case 1 passed, case 2 failed with 'timeout error'" | `qase_ci_report` |
 | Triage a failed test | "Create a critical defect for the login timeout failure in run #42" | `qase_triage_defect` |
 | Search with QQL | "Find all failed test results from the last 7 days in project DEMO" | `qql_search` |

@@ -242,7 +242,7 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
         'result.status 0 = Untested, 1 = Passed, 2 = Failed, 3 = Blocked, 4 = Retest, ' +
         '5 = Skipped, 6 = Deleted, 7 = In progress, 8 = Invalid — those nine are built in and ' +
         'fixed, but any ID above them is a workspace-defined status whose meaning differs per ' +
-        'workspace, so do not map those from a table: read GET /v1/system_field via qase_api ' +
+        'workspace, so do not map those from a table: list them with qase_list (entity "system_field") ' +
         'and use the `result_status` options. automation 0 = Manual, 1 = To be automated, ' +
         '2 = Automated. Map them before reporting.',
       groupByAddsTitleSuffix:
@@ -268,7 +268,7 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
       resultStatus:
         'Built-in: "untested", "passed", "failed", "blocked", "retest", "skipped", "deleted", ' +
         '"in_progress", "invalid". A workspace can add its own statuses on top, so this list is ' +
-        'not the whole set for a given workspace — read GET /v1/system_field via qase_api and ' +
+        'not the whole set for a given workspace — list them with qase_list (entity "system_field") and ' +
         'take the `result_status` field for that (its options carry read_only: true for the ' +
         "built-ins above, false for the workspace's own). Either the title or the slug works, " +
         'case-insensitively: "not ready" and "not_ready" are the same value. ' +

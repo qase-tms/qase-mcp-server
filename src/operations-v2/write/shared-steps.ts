@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, HashSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
 import { requireChanges } from './update-guard.js';
 
 const StepContentSchema = z.object({
@@ -116,18 +117,19 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('shared_step', 'hash'),
 });
 
 toolRegistry.register({
   name: 'qase_shared_step_delete',
   title: 'Delete shared step',
   description:
-    'Delete a shared step by project code and hash. Every case referencing it loses those steps, so the reach is far wider than one record; check references first. Cannot be undone; to change content use qase_shared_step_upsert instead. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
+    'Delete a shared step by project code and hash. Every case referencing it loses those steps, so the reach is far wider than one record; check references first. Cannot be undone; to change content use qase_shared_step_update instead. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
   help:
     'Delete a shared step by project code and hash. Every case that referenced it loses those ' +
     'steps, so the deletion reaches much further than the one record named here — check what ' +
     'references it before calling. This cannot be undone. To change the content instead, use ' +
-    'qase_shared_step_upsert with the same hash. Identified by hash, not numeric ID. Deletion ' +
+    'qase_shared_step_update with the same hash. Identified by hash, not numeric ID. Deletion ' +
     'asks the user for confirmation and does not proceed without it. Cost: one API call, about ' +
     '0.4s.',
   schema: DeleteSchema,

@@ -8,6 +8,7 @@ import {
 } from '../../utils/server-context.js';
 import { noteApiCall } from '../../utils/tool-telemetry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
+import { qaseApiReplacement, UNMAPPED_ROUTE_HINT } from './api-replacements.js';
 
 /**
  * The /v1/ prefix used to live only in the description, where it was advice to
@@ -127,4 +128,11 @@ toolRegistry.register({
   schema: Schema,
   handler,
   effect: 'any',
+  deprecated: {
+    replacedBy: ['qase_list', 'qase_get'],
+    hint: (args) =>
+      (typeof args.path === 'string' &&
+        qaseApiReplacement(String(args.method ?? 'GET'), args.path)) ||
+      UNMAPPED_ROUTE_HINT,
+  },
 });

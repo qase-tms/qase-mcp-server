@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
 import { requireChanges } from './update-guard.js';
 
 const PlanFieldsSchema = z.object({
@@ -105,18 +106,19 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('plan'),
 });
 
 toolRegistry.register({
   name: 'qase_plan_delete',
   title: 'Delete test plan',
   description:
-    'Delete a test plan by project code and ID. Only the plan goes — its cases and the runs made from it stay — but anything launching it by ID breaks; this cannot be undone. To change its cases use qase_plan_upsert instead. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
+    'Delete a test plan by project code and ID. Only the plan goes — its cases and the runs made from it stay — but anything launching it by ID breaks; this cannot be undone. To change its cases use qase_plan_update instead. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
   help:
     'Delete a test plan by project code and plan ID. Only the plan is removed — the cases it ' +
     'referenced stay, and runs already created from it are untouched — but anything that launches ' +
     'this plan by ID stops working. This cannot be undone. To change which cases a plan holds, ' +
-    'use qase_plan_upsert with its `id` instead of deleting and recreating. Deletion asks the ' +
+    'use qase_plan_update with its `id` instead of deleting and recreating. Deletion asks the ' +
     'user for confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: DeleteSchema,
   handler: del,

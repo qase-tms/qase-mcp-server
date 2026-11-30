@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
 import { requireChanges } from './update-guard.js';
 
 const SuiteFieldsSchema = z.object({
@@ -128,6 +129,7 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('suite'),
   // Core: a case needs a suite to live in, so this is part of the first write
   // any project needs, not a secondary operation.
 });
@@ -141,7 +143,7 @@ toolRegistry.register({
     'Delete a test suite by project code and suite ID. WARNING: the cases inside are deleted with ' +
     'it, along with their history, and this cannot be undone. Deleting a suite with children ' +
     'takes the whole subtree and everything in it, so read the tree from qase_project_context and ' +
-    'move anything worth keeping — qase_case_upsert with a different suite_id — before calling. ' +
+    'move anything worth keeping — qase_case_update with a different suite_id — before calling. ' +
     'The `delete_cases` parameter currently has no effect: the server sends a field this endpoint ' +
     'does not accept, so cases are deleted whether it is true, false, or omitted. Verified ' +
     "against the live API. The endpoint's own mechanism for sparing them is a destination suite " +

@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
 import { requireChanges } from './update-guard.js';
 import { normalizeEnumFields } from '../../utils/case-enums.js';
 
@@ -172,17 +173,18 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('defect'),
 });
 
 toolRegistry.register({
   name: 'qase_defect_delete',
   title: 'Delete defect',
   description:
-    'Delete a defect by project code and ID; its links to results go with it and this cannot be undone. Usually resolving it through qase_defect_upsert with `id` is the right move, so the record survives. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
+    'Delete a defect by project code and ID; its links to results go with it and this cannot be undone. Usually resolving it through qase_defect_update is the right move, so the record survives. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
   help:
     'Delete a defect by project code and defect ID. The defect and its links to results ' +
     'disappear, and the failure history stops pointing anywhere. This cannot be undone. Usually ' +
-    'the right move is to resolve or reopen the defect through qase_defect_upsert with its `id` ' +
+    'the right move is to resolve or reopen the defect through qase_defect_update with its `id` ' +
     'rather than delete it, so the record of what was found survives. Deletion asks the user for ' +
     'confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: DeleteSchema,

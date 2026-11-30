@@ -13,6 +13,7 @@ Every tool's schema uses "label or numeric ID" strings for Qase's configurable e
 | Tool | Description | Key params |
 | --- | --- | --- |
 | `qase_get` | Get any Qase entity by type and ID. Supports field projection via `fields`. `code` is required for project-scoped entities (case, suite, run, result, plan, defect, milestone, environment, shared_step, shared_parameter, configuration, review); optional for global entities (user, author, attachment, custom_field). Cases and runs automatically request their external issue links (`external_issues` / `external_issue`); override with `include`. | `entity` (enum: case, suite, run, result, plan, defect, milestone, environment, shared_step, shared_parameter, configuration, attachment, author, user, custom_field, review), `code` (optional), `id` (number or hash string), `fields` (optional string array — pass `["*"]` for all), `include` (optional string) |
+| `qase_list` | One page of records of one type, newest first by default (`order: "oldest"` reverses it). Page with `offset` = the returned `next_offset` (null on the last page). Records come back with a compact field set; `fields` names others, `["*"]` returns everything. A page is capped at about 50 KB — `truncated: true` marks a cut page. `filters` accepts only what the list endpoint supports; an unknown filter is refused with the allowed list. | `entity` (case, run, result, defect, suite, milestone, plan, environment, shared_step, review, configuration — need `code`; project, user, author, attachment, custom_field, shared_parameter, system_field — workspace-wide), `code`, `filters`, `order`, `limit` (1-100, default 25), `offset`, `fields` |
 | `qase_project_context` | Get full project context in one call: project details, suites tree, milestones, environments, custom fields, and users. Cached for 5 minutes. Recommended as the first call when starting work with a project. Each collection returns its first 100 entities by default — check the `coverage` field (`{ total, loaded, truncated }` per collection) before treating a list as complete, and pass `full: true` to page through everything. | `code`, `full` (optional bool, default false) |
 
 ## QQL tools
@@ -29,49 +30,65 @@ Every tool's schema uses "label or numeric ID" strings for Qase's configurable e
 
 | Tool | Description | Key params |
 | --- | --- | --- |
-| `qase_case_upsert` | Create or update a test case. If `id` is provided, updates the existing case; if omitted, creates a new one. Enum fields (priority, severity, type, etc.) accept both labels ("high", "blocker") and numeric IDs — the server normalizes automatically. | `code`, `id` (optional), `title` (1-255 chars), `description`, `preconditions`, `postconditions`, `severity`, `priority`, `type`, `layer`, `behavior`, `automation`, `status`, `is_flaky` (all label-or-ID strings; `is_flaky` is 0=No / 1=Yes and also accepts a boolean), `suite_id`, `milestone_id`, `steps` (array, supports nesting; a step may reference a shared step via `shared` — the shared step hash — instead of `action`), `steps_type` (enum: classic, gherkin), `tags`, `attachments`, `custom_field` |
-| `qase_case_bulk_create` | Create up to 100 test cases in a single request. Use instead of calling `qase_case_upsert` repeatedly when importing or generating several cases at once. Enum fields accept labels or numeric IDs. Creates only — use `qase_case_upsert` with an `id` to update. Returns the IDs of the created cases in submission order. | `code`, `cases` (array, 1-100 — same fields as `qase_case_upsert` without `id`, including `shared` step references) |
+| `qase_case_create` | Create a test case. | `code`, `title` (1-255 chars), `description`, `preconditions`, `postconditions`, `severity`, `priority`, `type`, `layer`, `behavior`, `automation`, `status`, `is_flaky` (all label-or-ID strings; `is_flaky` is 0=No / 1=Yes and also accepts a boolean), `suite_id`, `milestone_id`, `steps` (array, supports nesting; a step may reference a shared step via `shared` — the shared step hash — instead of `action`), `steps_type` (enum: classic, gherkin), `tags`, `attachments`, `custom_field` |
+| `qase_case_update` | Change an existing test case by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `description`, `preconditions`, `postconditions`, `severity`, `priority`, `type`, `layer`, `behavior`, `automation`, `status`, `is_flaky` (all label-or-ID strings; `is_flaky` is 0=No / 1=Yes and also accepts a boolean), `suite_id`, `milestone_id`, `steps` (array, supports nesting; a step may reference a shared step via `shared` — the shared step hash — instead of `action`), `steps_type` (enum: classic, gherkin), `tags`, `attachments`, `custom_field` — all fields except `id` and `code` optional |
+| `qase_case_bulk_create` | Create up to 100 test cases in a single request. Use instead of calling `qase_case_create` repeatedly when importing or generating several cases at once. Enum fields accept labels or numeric IDs. Creates only — use `qase_case_update` to change a case. Returns the IDs of the created cases in submission order. | `code`, `cases` (array, 1-100 — same fields as `qase_case_create`, including `shared` step references) |
 | `qase_case_delete` | Delete a test case by project code and case ID. | `code`, `id` |
-| `qase_defect_upsert` | Create or update a defect. If `id` is provided, updates (including status changes and resolve). If omitted, creates a new defect. Set `status: "resolved"` to resolve an existing defect. | `code`, `id` (optional), `title` (1-255 chars), `actual_result`, `severity` (enum, see [below](#case-enum-values)), `status` (enum: open, in_progress, resolved, invalid), `tags`, `attachments`, `custom_field` |
+| `qase_defect_create` | Create a defect. | `code`, `title` (1-255 chars), `actual_result`, `severity` (enum, see [below](#case-enum-values)), `status` (enum: open, in_progress, resolved, invalid), `tags`, `attachments`, `custom_field` |
+| `qase_defect_update` | Change an existing defect by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `actual_result`, `severity` (enum, see [below](#case-enum-values)), `status` (enum: open, in_progress, resolved, invalid), `tags`, `attachments`, `custom_field` — all fields except `id` and `code` optional |
 | `qase_defect_delete` | Delete a defect by project code and defect ID. | `code`, `id` |
-| `qase_run_upsert` | Create or update a test run. If `id` is provided, updates; if omitted, creates. | `code`, `id` (optional), `title` (1-255 chars), `description`, `environment_id`, `milestone_id`, `plan_id`, `cases` (case ID array), `tags`, `is_autotest`, `start_time`/`end_time` (RFC3339), `custom_field` |
+| `qase_run_create` | Create a test run. | `code`, `title` (1-255 chars), `description`, `environment_id`, `milestone_id`, `plan_id`, `cases` (case ID array), `tags`, `is_autotest`, `start_time`/`end_time` (RFC3339), `custom_field` |
+| `qase_run_update` | Change an existing test run by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `description`, `environment_id`, `milestone_id`, `plan_id`, `cases` (case ID array), `tags`, `is_autotest`, `start_time`/`end_time` (RFC3339), `custom_field` — all fields except `id` and `code` optional |
 | `qase_run_complete` | Mark a test run as complete. | `code`, `id` |
 | `qase_run_delete` | Delete a test run. | `code`, `id` |
 | `qase_result_record` | Record one or more test results into a run. A single entry uses the single-result API, multiple entries use bulk. Each result must include a status; `case_id` is recommended. **The bulk endpoint takes at most 200 results per request**, so a longer list is refused before anything is written — split it across consecutive calls. It is refused rather than split automatically because results are append-only: a batch that failed half way could not be unwound, and the natural retry would record the first 200 a second time and leave the run with a wrong pass rate. Use `qase_ci_report` for a finished run, which does split for you. | `code`, `run_id`, `results` (array, 1-200) — each result: `case_id` (optional), `status` (enum: passed, failed, blocked, skipped, invalid), `comment`, `stacktrace`, `time_ms`, `defect` (bool), `steps` (array with `position`, `status`, `comment`, `attachments`), `attachments`, `custom_field` |
 | `qase_result_delete` | Delete a test result by run ID and result hash. | `code`, `run_id`, `hash` |
-| `qase_suite_upsert` | Create or update a test suite. If `id` is provided, updates the existing suite; if omitted, creates a new one. | `code`, `id` (optional), `title` (1-255 chars), `description`, `preconditions`, `parent_id` (for nesting) |
+| `qase_suite_create` | Create a test suite. | `code`, `title` (1-255 chars), `description`, `preconditions`, `parent_id` (for nesting) |
+| `qase_suite_update` | Change an existing test suite by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `description`, `preconditions`, `parent_id` (for nesting) — all fields except `id` and `code` optional |
 | `qase_suite_delete` | Delete a test suite. If `delete_cases` is true, removes all cases in the suite; if false or omitted, cases are moved to the parent suite. | `code`, `id`, `delete_cases` (optional bool) |
-| `qase_milestone_upsert` | Create or update a milestone. If `id` is provided, updates the existing milestone; if omitted, creates a new one. | `code`, `id` (optional), `title` (1-255 chars), `description`, `status` (enum: active, completed), `due_date` (Unix timestamp) |
+| `qase_milestone_create` | Create a milestone. | `code`, `title` (1-255 chars), `description`, `status` (enum: active, completed), `due_date` (Unix timestamp) |
+| `qase_milestone_update` | Change an existing milestone by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `description`, `status` (enum: active, completed), `due_date` (Unix timestamp) — all fields except `id` and `code` optional |
 | `qase_milestone_delete` | Delete a milestone by project code and milestone ID. | `code`, `id` |
-| `qase_plan_upsert` | Create or update a test plan. If `id` is provided, updates the existing plan; if omitted, creates a new one. | `code`, `id` (optional), `title` (1-255 chars), `description`, `cases` (case ID array) |
+| `qase_plan_create` | Create a test plan. | `code`, `title` (1-255 chars), `description`, `cases` (case ID array) |
+| `qase_plan_update` | Change an existing test plan by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `description`, `cases` (case ID array) — all fields except `id` and `code` optional |
 | `qase_plan_delete` | Delete a test plan by project code and plan ID. | `code`, `id` |
-| `qase_shared_step_upsert` | Create or update a shared step. If `hash` is provided, updates the existing shared step; if omitted, creates a new one. Shared steps are reusable steps included in multiple test cases. | `code`, `hash` (optional), `title` (1-255 chars), `steps` (array: `action`, `expected_result`, `data`, `attachments`) |
+| `qase_shared_step_create` | Create a shared step. | `code`, `title` (1-255 chars), `steps` (array: `action`, `expected_result`, `data`, `attachments`) |
+| `qase_shared_step_update` | Change an existing shared step by `hash`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `hash`, `title` (1-255 chars), `steps` (array: `action`, `expected_result`, `data`, `attachments`) — all fields except `hash` and `code` optional |
 | `qase_shared_step_delete` | Delete a shared step by project code and hash. | `code`, `hash` |
-| `qase_environment_upsert` | Create or update a test environment. If `id` is provided, updates the existing environment; if omitted, creates a new one. | `code`, `id` (optional), `title` (1-255 chars), `description`, `slug`, `host` |
+| `qase_environment_create` | Create a environment. | `code`, `title` (1-255 chars), `description`, `slug`, `host` |
+| `qase_environment_update` | Change an existing environment by `id`. Only the fields passed are sent; a call with nothing to change is refused. | `code`, `id`, `title` (1-255 chars), `description`, `slug`, `host` — all fields except `id` and `code` optional |
 | `qase_environment_delete` | Delete a test environment by project code and environment ID. | `code`, `id` |
-| `qase_attachment_upload` | Upload one or more files and get back their hashes, which every `attachments` field accepts. This is the only way to obtain such a hash — the endpoint needs `multipart/form-data`, which `qase_api` cannot send. Pass `files` to send several in a single request; hashes come back in the same order. Use `file_base64` whenever the server is not on the same machine as the file, including the hosted connector, where it is the only option. **Qase accepts at most 20 files, 32 MB per file and 128 MB per request** — a request over any of those is refused before anything is uploaded, so split it across calls. A 507 from the API means the team account is out of attachment storage. | `code`, `files` (array, 1-20 — each: `filename`, `file_base64`, `file_path`); or the single-file form: `filename`, `file_base64` (base64 content), `file_path` (absolute path, local servers only), `file` (deprecated alias accepting either) | **core** |
+| `qase_attachment_upload` | Upload one or more files and get back their hashes, which every `attachments` field accepts. This is the only way to obtain such a hash — the endpoint needs `multipart/form-data`, which no other tool sends. Pass `files` to send several in a single request; hashes come back in the same order. Use `file_base64` whenever the server is not on the same machine as the file, including the hosted connector, where it is the only option. **Qase accepts at most 20 files, 32 MB per file and 128 MB per request** — a request over any of those is refused before anything is uploaded, so split it across calls. A 507 from the API means the team account is out of attachment storage. | `code`, `files` (array, 1-20 — each: `filename`, `file_base64`, `file_path`); or the single-file form: `filename`, `file_base64` (base64 content), `file_path` (absolute path, local servers only), `file` (deprecated alias accepting either) | **core** |
 | `qase_attachment_delete` | Delete an attachment by its hash. | `hash` |
 | `qase_external_issue_link` | Link or unlink test cases and test runs to issues in an external tracker (Jira Cloud or Jira Server). A case can be linked to several issues; a run can have only one link, and attaching a new issue replaces the previous one. Detaching a run clears its link. Read linked issues back with `qase_get`. | `code`, `entity` (enum: case, run), `action` (enum: attach, detach), `type` (enum: jira-cloud, jira-server), `links` (array: `id`, `issues` — issue keys such as `PROJ-1234`) |
 
 </details>
 
-To insert a shared step into a test case, pass its hash as `shared` on a step object in `qase_case_upsert` or `qase_case_bulk_create`: `{"steps": [{"shared": "<hash>"}]}`. `action` is not required for such a step, and nesting is supported. The read side of the API reports the link as `shared_step_hash`; that spelling is accepted on write too and is translated automatically.
+To insert a shared step into a test case, pass its hash as `shared` on a step object in `qase_case_create`, `qase_case_update` or `qase_case_bulk_create`: `{"steps": [{"shared": "<hash>"}]}`. `action` is not required for such a step, and nesting is supported. The read side of the API reports the link as `shared_step_hash`; that spelling is accepted on write too and is translated automatically.
+| `qase_result_update` | Change a result already recorded in a run — status, comment, stack trace, time, step results, attachments. | `code`, `run_id`, `hash`, `status` (in_progress, passed, failed, blocked, skipped), `comment`, `stacktrace`, `time_ms`, `defect`, `steps`, `attachments` |
+| `qase_run_publicity` | Turn a run's public report link on or off; returns the URL when turned on. | `code`, `id`, `public` (boolean) |
+| `qase_project_access_grant` | Give a workspace user access to a project. | `code`, `member_id` (user ID) |
+| `qase_project_access_revoke` | Take a user's access to a project away; their records stay. | `code`, `member_id` (user ID) |
+| `qase_shared_parameter_create` | Create a shared parameter — a named set of values parameterised cases reuse. | `title`, `type` (single, group), `parameters` (array: `title`, `values`), `is_enabled_for_all_projects`, `project_codes` |
+| `qase_shared_parameter_update` | Change a shared parameter by ID; `parameters` replaces the whole set. | `id` (UUID), `title`, `parameters`, `is_enabled_for_all_projects`, `project_codes` |
+| `qase_shared_parameter_delete` | Delete a shared parameter by ID. Asks for confirmation. | `id` (UUID) |
+| `qase_configuration_group_create` | Create a configuration group (e.g. Browser) in a project. | `code`, `title` |
+| `qase_configuration_create` | Add a configuration (e.g. Chrome) to a group. | `code`, `group_id`, `title` |
 
 ### Review tools
 
 Test case review is the pull-request workflow for test cases: an author proposes a new case or a change to an existing one, reviewers approve or request changes, and merging applies the proposal. All review tools require **"Test case review" to be enabled in the project settings** — otherwise every call fails, and the error points at that setting.
 
-**Scope**: the public API covers authoring only. **Approving, requesting changes, merging, and declining have no API endpoints** — they exist only in the Qase UI (which does emit webhooks). No tool here can perform them; read the current state with `qase_review_list` or `qase_get`.
+**Scope**: the public API covers authoring only. **Approving, requesting changes, merging, and declining have no API endpoints** — they exist only in the Qase UI (which does emit webhooks). No tool here can perform them; read the current state with `qase_list` (`entity: "review"`) or `qase_get`.
 
 | Tool | Description | Key params |
 | --- | --- | --- |
-| `qase_review_create` | Open a review. With `case_id` it proposes changes to an existing case (an `edit` review — send only the fields that change); without it, a new-case draft (a `create` review — `title` required). Case fields are named and normalised exactly as in `qase_case_upsert`. Returns `{ review_id, type, case_id, status }`. | `code`, `case_id` (optional), `reviewers` (optional), plus any `qase_case_upsert` case field |
+| `qase_review_create` | Open a review. With `case_id` it proposes changes to an existing case (an `edit` review — send only the fields that change); without it, a new-case draft (a `create` review — `title` required). Case fields are named and normalised exactly as in `qase_case_create`. Returns `{ review_id, type, case_id, status }`. | `code`, `case_id` (optional), `reviewers` (optional), plus any `qase_case_create` case field |
 | `qase_review_update` | Change the proposal, reassign reviewers, or both. **Changing the proposal resets every approval already given**; updating only `reviewers` keeps them. The result reports `approvals_reset`. | `code`, `id`, `reviewers` (optional — replaces the list; `[]` removes everyone), plus any case field |
-| `qase_review_list` | List reviews with filters, reporting `total` alongside `returned`. This is how review and per-reviewer approval status are read — QQL has no `review` entity. | `code`, `status` (optional enum: open, merged, declined), `type` (optional enum: create, edit), `case_id`, `author_uuid`, `reviewer_uuid`, `search`, `limit` (max 100, default 25), `offset` |
 | `qase_review_delete` | Delete a review. Merged reviews cannot be deleted. This removes the proposal — it does **not** decline it, which is UI-only. | `code`, `id` |
 | `qase_review_bulk_create` | Open several reviews at once. The API validates the batch as a whole, so one invalid item rejects all of them; items missing a required `title` are caught locally before anything is sent. Returns a flat `review_ids` list (the API nests them as `items[].review_id`). | `code`, `reviews` (array, min 1 — same fields as `qase_review_create` without `code`) |
 
-Reviewers are **author UUIDs**, not user IDs (`qase_get { entity: "author" }` or `GET /author`). Email addresses are accepted and resolved to UUIDs. A review cannot be reviewed by its author, and the review is created by whoever owns the API token — so that person cannot appear in `reviewers`; leave the list empty and assign in the UI if needed.
+Reviewers are **author UUIDs**, not user IDs (`qase_get { entity: "author" }` or `qase_list { entity: "author" }`). Email addresses are accepted and resolved to UUIDs. A review cannot be reviewed by its author, and the review is created by whoever owns the API token — so that person cannot appear in `reviewers`; leave the list empty and assign in the UI if needed.
 
 Read a single review, including its `proposed_case`, with `qase_get { entity: "review", code, id }`.
 
@@ -85,11 +102,23 @@ Composite tools chain several underlying operations into one call, so an agent a
 | `qase_regression_run` | Set up a regression test run in one call. Accepts case selection by suite IDs, explicit case IDs, or plan ID. Creates the run and adds all matching cases. Replaces the multi-step workflow of find cases → create run → add cases. | `code`, `title` (1-255 chars), `description`, `environment_id`, `milestone_id`, `plan_id`, `suite_ids` (array), `include_cases` (array) |
 | `qase_triage_defect` | Create a defect from a test failure. `title`, `actual_result`, and `severity` are all required by the API. The API offers no way to attach runs or results to a defect — the `runs`/`results` arrays seen on a defect are populated by the test runner when a result is reported as a defect — so reference failing results in `actual_result` instead. (`run_id` and `failed_result_ids` were removed in 2.1.0: they were accepted and ignored.) | `code`, `title` (1-255 chars), `actual_result` (required), `severity` (required, enum, see [below](#case-enum-values)), `description`, `tags`, `attachments`, `custom_field` |
 
-## Escape hatch
+## Deprecated tools
 
-| Tool | Description | Key params |
-| --- | --- | --- |
-| `qase_api` | Direct Qase REST API call for endpoints not covered by other tools. Pass the HTTP method, path (starting with `/v1/`), and optional body/query. Use this when the dedicated tools do not cover your use case. **Sends JSON only** — it cannot upload files, which need `multipart/form-data`; use `qase_attachment_upload` for that. See [developers.qase.io](https://developers.qase.io) for the API reference. | `method` (enum: GET, POST, PUT, PATCH, DELETE — default GET), `path` (e.g. `/v1/project/DEMO/run`), `body` (optional object, for POST/PUT/PATCH), `query` (optional object) |
+These still work in 3.4.x. Each one is marked deprecated in the tool list and ends every answer with the call to make instead. In 4.0.0 they stop calling the API and answer only with that pointer; they are removed in the release after.
+
+| Deprecated | Use instead |
+| --- | --- |
+| `qase_case_upsert` | `qase_case_create` / `qase_case_update` |
+| `qase_defect_upsert` | `qase_defect_create` / `qase_defect_update` |
+| `qase_run_upsert` | `qase_run_create` / `qase_run_update` |
+| `qase_suite_upsert` | `qase_suite_create` / `qase_suite_update` |
+| `qase_milestone_upsert` | `qase_milestone_create` / `qase_milestone_update` |
+| `qase_plan_upsert` | `qase_plan_create` / `qase_plan_update` |
+| `qase_shared_step_upsert` | `qase_shared_step_create` / `qase_shared_step_update` |
+| `qase_environment_upsert` | `qase_environment_create` / `qase_environment_update` |
+| `qase_custom_field_upsert` | `qase_custom_field_create` / `qase_custom_field_update` |
+| `qase_review_list` | `qase_list` with `entity: "review"` (same filters) |
+| `qase_api` | the dedicated tool for the endpoint — `qase_list`, `qase_get`, a `_create` / `_update` / `_delete` tool, or one of the tools added in 3.4.0. Each `qase_api` answer names the tool for the route it was called with. |
 
 ## Meta
 
@@ -121,7 +150,7 @@ The `automation` field is the one exception with a fixed, documented mapping (tr
 
 Two tools use **fixed** (non-configurable) Zod enums instead of workspace system fields:
 
-- **Defect `severity`** (`qase_defect_upsert`, `qase_triage_defect`): `undefined`, `blocker`, `critical`, `major`, `normal`, `minor`, `trivial`.
-- **Defect `status`** (`qase_defect_upsert`): `open`, `in_progress`, `resolved`, `invalid`.
+- **Defect `severity`** (`qase_defect_create`, `qase_defect_update`, `qase_triage_defect`): `undefined`, `blocker`, `critical`, `major`, `normal`, `minor`, `trivial`.
+- **Defect `status`** (`qase_defect_create`, `qase_defect_update`): `open`, `in_progress`, `resolved`, `invalid`.
 - **Result `status`** (`qase_result_record`, `qase_ci_report`): `passed`, `failed`, `blocked`, `skipped`, `invalid` (result *steps* use the same set minus `invalid`).
-- **Milestone `status`** (`qase_milestone_upsert`): `active`, `completed`.
+- **Milestone `status`** (`qase_milestone_create`, `qase_milestone_update`): `active`, `completed`.

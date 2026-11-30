@@ -80,7 +80,7 @@ describe('qase_attachment_upload — visibility', () => {
     const description = toolRegistry.getTool('qase_attachment_upload')!.description!;
 
     expect(description).toContain('multipart/form-data');
-    expect(description).toContain('qase_api cannot send');
+    expect(description).toContain('files go through it and nothing else');
   });
 
   it('tells the caller that file_path is useless on a remote server', () => {

@@ -63,8 +63,8 @@ describe('cheaper alternatives are cross-referenced', () => {
   const pairs: Array<[string, string]> = [
     ['qase_get', 'qql_search'],
     ['qql_search', 'qase_get'],
-    ['qase_case_upsert', 'qase_case_bulk_create'],
-    ['qase_case_bulk_create', 'qase_case_upsert'],
+    ['qase_case_create', 'qase_case_bulk_create'],
+    ['qase_case_bulk_create', 'qase_case_create'],
     ['qase_project_context', 'qase_get'],
     ['qase_result_record', 'qase_ci_report'],
     ['qase_ci_report', 'qase_result_record'],

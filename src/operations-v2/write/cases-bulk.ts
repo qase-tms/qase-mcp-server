@@ -38,7 +38,7 @@ async function handler(rawArgs: unknown) {
   }
   const { code, cases } = parsed.data;
 
-  // Same enum handling as qase_case_upsert, so "high" and "blocker" work here
+  // Same enum handling as qase_case_create, so "high" and "blocker" work here
   // too. System fields are cached, so this does not fan out into N API calls.
   const normalized = await Promise.all(
     cases.map(async (testCase) => {
@@ -71,22 +71,22 @@ toolRegistry.register({
   name: 'qase_case_bulk_create',
   title: 'Bulk create test cases',
   description:
-    'Create up to 100 test cases in one request — the batch form of qase_case_upsert, and the right tool whenever more than one case is being written. Same fields and enum handling as qase_case_upsert; creates only, update through qase_case_upsert with `id`. Cost: one API call regardless of batch size — ten cases measured 1.2s against 5.6s as ten separate calls.',
+    'Create up to 100 test cases in one request — the batch form of qase_case_create, and the right tool whenever more than one case is being written. Same fields and enum handling as qase_case_create; creates only, update through qase_case_update. Cost: one API call regardless of batch size — ten cases measured 1.2s against 5.6s as ten separate calls.',
   help:
-    `Create up to ${MAX_CASES} test cases in one request — the batch form of qase_case_upsert, ` +
+    `Create up to ${MAX_CASES} test cases in one request — the batch form of qase_case_create, ` +
     'and the right tool whenever more than one case is being written. Takes a list of cases ' +
-    'with the same fields and the same enum handling as qase_case_upsert: labels ("high", ' +
+    'with the same fields and the same enum handling as qase_case_create: labels ("high", ' +
     `"blocker") or numeric IDs both work, steps classic or Gherkin. ${PARAMETERS_HELP} ` +
     'The batch is validated as ' +
     'a whole, so an invalid item means nothing is created, and each item is then reported ' +
     'individually. Returns the IDs in the order submitted. This creates only; to change an ' +
-    'existing case use qase_case_upsert with its `id`. Cost: one API call regardless of batch ' +
-    'size. Ten cases measured 1.2s here against 5.6s as ten separate qase_case_upsert calls — ' +
+    'existing case use qase_case_update with its `id`. Cost: one API call regardless of batch ' +
+    'size. Ten cases measured 1.2s here against 5.6s as ten separate qase_case_create calls — ' +
     'four times faster and one tenth of the calls. Split larger imports across several calls.',
   schema: Schema,
   handler,
   effect: 'create',
-  // Core, not discoverable: qase_case_upsert's own description sends the agent
+  // Core, not discoverable: qase_case_create's own description sends the agent
   // here for anything past a single case, and a tool the always-visible text
   // recommends has to be in the tool list the client already holds.
 });

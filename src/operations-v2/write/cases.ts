@@ -3,6 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
+import { upsertDeprecation } from './upsert-deprecation.js';
 import { requireChanges } from './update-guard.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
 import {
@@ -147,18 +148,19 @@ toolRegistry.register({
   schema: UpsertSchema,
   handler: upsert,
   effect: 'upsert',
+  deprecated: upsertDeprecation('case'),
 });
 
 toolRegistry.register({
   name: 'qase_case_delete',
   title: 'Delete test case',
   description:
-    'Delete a test case by project code and ID. Its execution history goes with it and this cannot be undone; consider marking it deprecated through qase_case_upsert instead. No bulk delete — one call each, each asking the user for confirmation. Cost: one API call, about 0.4s.',
+    'Delete a test case by project code and ID. Its execution history goes with it and this cannot be undone; consider marking it deprecated through qase_case_update instead. No bulk delete — one call each, each asking the user for confirmation. Cost: one API call, about 0.4s.',
   help:
     'Delete a test case by project code and case ID. The case goes, and so does its execution ' +
     'history — every result recorded against it stops being reachable. This cannot be undone. ' +
     'Before deleting a case that has simply become obsolete, consider marking it deprecated ' +
-    'through qase_case_upsert instead, which keeps the history intact. There is no bulk delete: ' +
+    'through qase_case_update instead, which keeps the history intact. There is no bulk delete: ' +
     'removing many cases means one call each, and each one asks for confirmation. Deletion asks ' +
     'the user for confirmation and does not proceed without it. Cost: one API call, about 0.4s.',
   schema: DeleteSchema,

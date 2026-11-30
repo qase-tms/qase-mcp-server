@@ -1,0 +1,34 @@
+src/operations-v2/read/list-entities.ts
+  s_4e036c75b3a542::t_6be7c3a7deed28 27-33,62-71,155-156
+  s_4e036c75b3a542::t_19c53f439ec9fe 1-26,34-61,72-154,157-225
+src/operations-v2/read/list.ts
+  s_4e036c75b3a542::t_3e133c27b8193c 203
+  s_4e036c75b3a542::t_253259ff266c79 1-26,30,44-153,157-158,166-196,201-202,204-231
+  s_4e036c75b3a542::t_6be7c3a7deed28 27-29,31-43,154-156,159-165,197-200
+src/operations-v2/read/list.test.ts
+  s_4e036c75b3a542::t_70f4d5dbc7becf 1-13,15,18-19,24-54,63-74,77-84,87-110,115-126,129-158,160-165,167-170,179,192-195,202,218-222,229,240-244,254-256
+  s_4e036c75b3a542::t_b381497b21a4da 159
+  s_4e036c75b3a542::t_5ee967b945db57 14,16-17,20-23,55-62,75-76,85-86,111-114,127-128,166,171-178,180-191,196-201,203-217,223-228,230-239,245-253
+src/operations-v2/index.ts
+  s_4e036c75b3a542::t_6be7c3a7deed28 4
+src/utils/output-schemas.ts
+  s_4e036c75b3a542::t_6be7c3a7deed28 155-172
+src/utils/registry.effects.test.ts
+  s_4e036c75b3a542::t_18b1434f997b0f 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "102cc08389dbe23ba4e7e5193fc95e97d6b6154a",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

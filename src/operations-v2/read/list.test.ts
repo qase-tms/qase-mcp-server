@@ -113,6 +113,18 @@ describe('qase_list past the API offset limit', () => {
     expect(api.results.getResults).toHaveBeenCalledTimes(1);
   });
 
+  // From qase-api-client 1.1.18 the result counts are "counted up to the pagination
+  // bound": at the bound the real count is unknown, so the newest page cannot be located.
+  it('refuses newest-first when the count sits at the bound and may be capped', async () => {
+    api.results = { getResults: endpoint(rows(3), 100_000) };
+    api.results.getResults.mockImplementationOnce(() =>
+      Promise.resolve({
+        data: { status: true, result: { total: 100_000, filtered: 100_000, entities: [] } },
+      }),
+    );
+    await expect(list({ entity: 'result', code: 'DEMO' })).rejects.toThrow(/100000/);
+  });
+
   it('rejects a filter key that is an Object.prototype name as unknown', async () => {
     api.cases = { getCases: endpoint(rows(1)) };
     await expect(

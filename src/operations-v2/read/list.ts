@@ -15,7 +15,7 @@ const MAX_LIMIT = 100;
 /** Past this the listing stops adding records and says where to continue. */
 const MAX_ITEMS_BYTES = 50_000;
 const TABLE_ROWS = 25;
-/** The API refuses a larger offset: "The offset may not be greater than 100000". */
+/** The API refuses a larger offset ("The offset may not be greater than 100000") and caps result counts there. */
 const API_MAX_OFFSET = 100_000;
 
 const ENTITY_NAMES = Object.keys(LIST_ENTITIES) as [string, ...string[]];
@@ -127,15 +127,17 @@ async function readPage(
   if (order === 'oldest') return fetchPage(entity, code, filters, limit, offset);
 
   const { total } = await fetchPage(entity, code, filters, 1, 0);
-  const end = Math.max(0, total - offset);
-  if (end === 0) return { total, items: [] };
-  const start = Math.max(0, end - limit);
-  if (start > API_MAX_OFFSET) {
+  // Past the bound the API neither pages nor counts exactly (results are
+  // "counted up to the pagination bound"), so the end of the list is unknown.
+  if (total >= API_MAX_OFFSET) {
     throw new ToolExecutionError(
-      `The newest ${name}s sit past offset ${API_MAX_OFFSET}, the furthest the Qase API pages (${total} records match). ` +
+      `At least ${total} ${name}s match — past ${API_MAX_OFFSET}, the furthest the Qase API pages and counts, so the newest cannot be located. ` +
         'Narrow them with filters — a run, a status, a time range — or use qql_search, which sorts by date.',
     );
   }
+  const end = Math.max(0, total - offset);
+  if (end === 0) return { total, items: [] };
+  const start = Math.max(0, end - limit);
   const slice = await fetchPage(entity, code, filters, end - start, start);
   return { total, items: [...slice.items].reverse() };
 }

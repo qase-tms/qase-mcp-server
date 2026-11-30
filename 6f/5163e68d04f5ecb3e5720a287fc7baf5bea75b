@@ -1,0 +1,28 @@
+src/transports/streamableHttp.ts
+  s_4e036c75b3a542::t_d9bd4afd3008ba 11,308-314
+src/transports/streamableHttp.elicitation.test.ts
+  s_4e036c75b3a542::t_bef0e87110ed99 228-230
+src/utils/protocol-telemetry.test.ts
+  s_4e036c75b3a542::t_5d4181def720ae 8-9,97-147
+  s_4e036c75b3a542::t_73a265c88b4c96 148-149
+src/utils/protocol-telemetry.ts
+  s_4e036c75b3a542::t_d9bd4afd3008ba 18,66-84,98,103-106,109-112,170-174
+CHANGELOG.md
+  s_4e036c75b3a542::t_d7bdc407df1148 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6f5163e68d04f5ecb3e5720a287fc7baf5bea75b",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

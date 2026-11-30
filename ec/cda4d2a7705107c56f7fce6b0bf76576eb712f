@@ -1,0 +1,42 @@
+src/operations-v2/meta/discover.test.ts
+  s_4e036c75b3a542::t_4fceeac8f1b9f6 103
+  s_4e036c75b3a542::t_506571100d13dc 116-142
+src/operations-v2/meta/discover.ts
+  s_4e036c75b3a542::t_4fceeac8f1b9f6 62,67-69
+  s_4e036c75b3a542::t_06b029875ee2ab 70-71
+src/utils/deprecation.ts
+  s_4e036c75b3a542::t_b09f82271e592f 23
+  s_4e036c75b3a542::t_e1957666e8a8ca 1-22,24-32
+src/utils/deprecation.test.ts
+  s_4e036c75b3a542::t_4fceeac8f1b9f6 7-8
+  s_4e036c75b3a542::t_0c554f6c476f22 1-6,9-42
+src/transports/streamableHttp.elicitation.test.ts
+  s_4e036c75b3a542::t_4fceeac8f1b9f6 254-256
+  s_4e036c75b3a542::t_506571100d13dc 282-322
+src/server.ts
+  s_4e036c75b3a542::t_0a7f7ee72750c4 9,52-82
+  s_4e036c75b3a542::t_e1957666e8a8ca 275-277
+  s_4e036c75b3a542::t_9711bc8c7411c1 83-84
+src/operations-v2/meta/tool-help.ts
+  s_4e036c75b3a542::t_4fceeac8f1b9f6 11,32-41
+src/operations-v2/meta/tool-help.test.ts
+  s_4e036c75b3a542::t_4fceeac8f1b9f6 46-48,66-70
+  s_4e036c75b3a542::t_0c554f6c476f22 11-12,32-45,49-52
+  s_4e036c75b3a542::t_96903b0f08e343 53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eccda4d2a7705107c56f7fce6b0bf76576eb712f",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

@@ -251,7 +251,9 @@ describe('the destructive gate for a 2025-era client', () => {
 
     const text = getMetrics().renderPrometheus();
     expect(text).not.toContain('no_such_tool_xyz');
-    expect(text).toMatch(/qase_mcp_tool_calls_total\{[^}]*outcome="unknown_tool"[^}]*tool="unknown"/);
+    expect(text).toMatch(
+      /qase_mcp_tool_calls_total\{[^}]*outcome="unknown_tool"[^}]*tool="unknown"/,
+    );
   });
 
   it('refuses the token for a different case', async () => {
@@ -275,5 +277,46 @@ describe('the destructive gate for a 2025-era client', () => {
     await callDelete(client);
 
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('a deprecated tool', () => {
+  beforeAll(async () => {
+    const { toolRegistry } = await import('../utils/registry.js');
+    const { z } = await import('zod');
+    toolRegistry.register({
+      name: 'qase_test_old_tool',
+      title: 'Old',
+      description: 'Old. Cost: none.',
+      schema: z.object({ id: z.number().optional() }),
+      handler: async () => ({ ok: true }),
+      effect: 'read',
+      deprecated: { replacedBy: ['qase_get'], hint: (a) => `qase_get {"id":${String(a.id)}}` },
+    });
+  });
+
+  afterAll(async () => {
+    const { toolRegistry } = await import('../utils/registry.js');
+    toolRegistry.unregister('qase_test_old_tool');
+  });
+
+  it('still answers, and ends the answer with the call to make instead', async () => {
+    const client = await connect(false);
+    const r = (await client.callTool({ name: 'qase_test_old_tool', arguments: { id: 7 } })) as {
+      isError?: boolean;
+      content: Array<{ type: string; text: string }>;
+      structuredContent?: Record<string, unknown>;
+      _meta?: Record<string, unknown>;
+    };
+
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent).toEqual({ ok: true });
+    expect(r.content.at(-1)!.text).toBe(
+      'qase_test_old_tool is deprecated and stops working in 4.0.0. Next time call: qase_get {"id":7}',
+    );
+    expect(r._meta?.['io.qase/deprecated']).toEqual({
+      replaced_by: ['qase_get'],
+      hint: 'qase_get {"id":7}',
+    });
   });
 });

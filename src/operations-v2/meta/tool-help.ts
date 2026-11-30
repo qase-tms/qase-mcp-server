@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { toolRegistry } from '../../utils/registry.js';
+import { toolRegistry, deprecationPrefix } from '../../utils/registry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
 import { noteDetail } from '../../utils/tool-telemetry.js';
 
@@ -29,7 +29,16 @@ async function handler(rawArgs: Record<string, unknown>) {
   }
   // Which tools agents need help with is which descriptions fall short.
   noteDetail(tool);
-  return { tool, title: definition.title, description: definition.description, help };
+  const deprecated = toolRegistry.getDeprecation(tool);
+  if (!deprecated)
+    return { tool, title: definition.title, description: definition.description, help };
+  return {
+    tool,
+    title: definition.title,
+    description: definition.description,
+    help: `${deprecationPrefix(deprecated)} ${help}`,
+    deprecated: { replaced_by: deprecated.replacedBy },
+  };
 }
 
 toolRegistry.register({

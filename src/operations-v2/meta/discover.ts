@@ -59,8 +59,14 @@ async function handler(args: z.infer<typeof Schema>) {
       name: t.name,
       description: t.description,
       destructive: t.annotations?.destructiveHint ?? false,
+      ...deprecationOf(t.name),
     })),
   };
+}
+
+function deprecationOf(name: string) {
+  const deprecated = toolRegistry.getDeprecation(name);
+  return deprecated ? { deprecated: true, replaced_by: deprecated.replacedBy } : {};
 }
 
 toolRegistry.register({

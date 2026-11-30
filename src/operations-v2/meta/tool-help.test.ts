@@ -8,7 +8,8 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { toolRegistry } from '../../utils/registry.js';
+import { toolRegistry, DEPRECATION_META_KEY } from '../../utils/registry.js';
+import { z } from 'zod';
 import '../index.js';
 
 const call = async (args: Record<string, unknown>) =>
@@ -28,6 +29,29 @@ describe('qase_tool_help', () => {
     expect(r.help as string).toContain('32 MB');
   });
 
+  it('says a deprecated tool is deprecated and what replaces it', async () => {
+    toolRegistry.register({
+      name: 'qase_test_old_help',
+      title: 'Old',
+      description: 'Old thing. Cost: none.',
+      help: 'Long help for the old thing.',
+      schema: z.object({}),
+      handler: async () => ({}),
+      effect: 'read',
+      deprecated: { replacedBy: ['qase_get'], hint: () => 'qase_get {}' },
+    });
+    try {
+      const r = await call({ tool: 'qase_test_old_help' });
+      expect(r.deprecated).toEqual({ replaced_by: ['qase_get'] });
+      expect(r.help as string).toMatch(
+        /^DEPRECATED — use qase_get instead; it stops working in 4\.0\.0\. Long help/,
+      );
+      expect(DEPRECATION_META_KEY).toBe('io.qase/deprecated');
+    } finally {
+      toolRegistry.unregister('qase_test_old_help');
+    }
+  });
+
   it('names the available tools when asked about one that does not exist', async () => {
     await expect(call({ tool: 'qase_nope' })).rejects.toThrow(/qase_attachment_upload/);
   });
@@ -39,7 +63,11 @@ describe('every tool', () => {
       .getDefinitions()
       // The help tool is its own documentation; everything else must say more in help.
       .filter((t) => t.name !== 'qase_tool_help')
-      .map((t) => ({ name: t.name, help: toolRegistry.getHelp(t.name), description: t.description ?? '' }))
+      .map((t) => ({
+        name: t.name,
+        help: toolRegistry.getHelp(t.name),
+        description: t.description ?? '',
+      }))
       .filter((t) => !t.help || t.help.length <= t.description.length)
       .map((t) => t.name);
 

@@ -39,6 +39,12 @@ export interface ListEntity {
 const str = z.string();
 const num = z.number().int();
 const bool = z.boolean();
+/** The API takes a comma-separated string; agents pass a number or an array just as often. */
+const ids = (what: string) =>
+  z
+    .union([z.string(), num, z.array(num).min(1)])
+    .transform((v) => (Array.isArray(v) ? v.join(',') : String(v)))
+    .describe(`a ${what} id, or several as an array or a comma-separated string`);
 
 /** One page out of the API's `{ total, filtered, entities }` envelope. */
 async function page(request: Promise<{ data: { result?: any } }>): Promise<Page> {
@@ -128,8 +134,8 @@ export const LIST_ENTITIES = {
     paginated: true,
     filters: {
       status: str,
-      run: str,
-      case_id: str,
+      run: ids('run'),
+      case_id: ids('case'),
       member: str,
       api: bool,
       from_end_time: str,

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ResultCreate, ResultStep, ResultStepStatus } from 'qase-api-v2-client';
 import { ToolExecutionError } from '../../utils/errors.js';
+import type { ResultCreate as ResultCreateV1 } from 'qase-api-client';
 import { isRouteMissing, type QaseApiClient } from '../../client/index.js';
 
 const STEP_STATUSES = ['passed', 'failed', 'blocked', 'skipped', 'in_progress', 'invalid'] as const;
@@ -195,7 +196,7 @@ export async function loadCustomFieldTitles(
 }
 
 /** The v1 body for a v2 model, for a host that serves no API v2. */
-export function toV1Result(model: ResultCreate): Record<string, unknown> {
+export function toV1Result(model: ResultCreate): ResultCreateV1 {
   const caseId = model.testops_ids?.[0];
   if (caseId === undefined) {
     throw new ToolExecutionError(
@@ -203,7 +204,7 @@ export function toV1Result(model: ResultCreate): Record<string, unknown> {
       'Pass case_id for every result.',
     );
   }
-  const out: Record<string, unknown> = {
+  const out: ResultCreateV1 = {
     case_id: caseId,
     status: model.execution.status,
     defect: model.defect ?? false,
@@ -214,7 +215,12 @@ export function toV1Result(model: ResultCreate): Record<string, unknown> {
   if (model.attachments?.length) out.attachments = model.attachments;
   if (model.steps?.length) {
     out.steps = model.steps.map((s, i) => {
-      const step: Record<string, unknown> = { position: i + 1, status: s.execution?.status };
+      const step: NonNullable<ResultCreateV1['steps']>[number] = {
+        position: i + 1,
+        status: s.execution?.status as unknown as NonNullable<
+          ResultCreateV1['steps']
+        >[number]['status'],
+      };
       if (s.execution?.comment !== undefined) step.comment = s.execution.comment;
       if (s.execution?.attachments?.length) step.attachments = s.execution.attachments;
       return step;
@@ -244,9 +250,9 @@ export async function sendResults(
   }
   const v1 = models.map(toV1Result);
   if (v1.length === 1) {
-    const { data } = await client.results.createResult(code, runId, v1[0] as any);
+    const { data } = await client.results.createResult(code, runId, v1[0]);
     return { single: (data.result ?? {}) as { case_id?: number; hash?: string } };
   }
-  await client.results.createResultBulk(code, runId, { results: v1 as any });
+  await client.results.createResultBulk(code, runId, { results: v1 });
   return {};
 }

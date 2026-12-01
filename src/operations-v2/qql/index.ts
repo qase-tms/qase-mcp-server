@@ -10,6 +10,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { QqlExamples } from '../../utils/qql-helpers.js';
+import { qqlErrorHint } from './hints.js';
 import { QqlSearchOutput } from '../../utils/output-schemas.js';
 import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
 
@@ -133,7 +134,9 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
       return richResult([summaryBlock(lines.join('\n')), dataBlock(structured)], structured);
     },
     (error) => {
-      throw createToolError(error, 'search operation');
+      const toolError = createToolError(error, 'search operation');
+      toolError.suggestion = qqlErrorHint(query, error) ?? toolError.suggestion;
+      throw toolError;
     },
   );
 }

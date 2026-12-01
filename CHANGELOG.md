@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.5]
+
+### Fixed
+
+- **API errors name the field they refused.** On a 400 the Qase API puts the field in `errorFields`, on a 422 in `errors`, and the top-level message alone ("Data is invalid.", "The selected field value is invalid") does not say which. Every tool's error now carries them, e.g. `Data is invalid. cases.0: The cases.0 must be an integer.`
+- **`qase_list` result filters `from_end_time` / `to_end_time` take the usual date forms.** The API accepts only `YYYY-MM-DD HH:MM:SS` in UTC; a date, `YYYY-MM-DD HH:MM`, ISO 8601 with a zone and unix seconds are now converted, and anything else is refused with the format.
+- **`qql_help` called without a topic returns the overview** instead of an error.
+- **`qase_get` explains a missing argument.** Without `code` it shows a call with the code and points to `qase_list {entity: "project"}`; without `id` it says so instead of the client library's message.
+
 ## [3.4.4]
 
 ### Fixed

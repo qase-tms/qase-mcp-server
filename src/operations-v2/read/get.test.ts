@@ -131,3 +131,23 @@ describe('qase_get — workspace-wide records', () => {
     expect(mockGetSharedParameter).toHaveBeenCalledWith('u1');
   });
 });
+
+describe('qase_get — missing arguments', () => {
+  it('shows how to pass the project code and where to find it', async () => {
+    await expect(invoke({ entity: 'run', id: 400 })).rejects.toThrow(
+      /Project code is required for entity type "run"/,
+    );
+    const error = await (invoke({ entity: 'run', id: 400 }) as Promise<unknown>).catch(
+      (e: { toUserMessage(): string }) => e,
+    );
+    expect((error as { toUserMessage(): string }).toUserMessage()).toMatch(
+      /code: "DEMO".*qase_list \{entity: "project"\}/s,
+    );
+    expect(mockGetRun).not.toHaveBeenCalled();
+  });
+
+  it('says id is required instead of the client library message', async () => {
+    await expect(invoke({ entity: 'case', code: 'DEMO' })).rejects.toThrow(/^id is required/);
+    expect(mockGetCase).not.toHaveBeenCalled();
+  });
+});

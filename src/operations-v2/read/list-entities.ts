@@ -46,6 +46,41 @@ const ids = (what: string) =>
     .transform((v) => (Array.isArray(v) ? v.join(',') : String(v)))
     .describe(`a ${what} id, or several as an array or a comma-separated string`);
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "Y-m-d H:i:s" in UTC — the only form the result list takes, and the zone it reads it in. */
+function apiDateTime(d: Date): string {
+  return (
+    `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ` +
+    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`
+  );
+}
+
+/** A point in time as agents write it: unix seconds, a date, a date-time, or ISO 8601. */
+function toApiDateTime(v: string | number): string | undefined {
+  if (typeof v === 'number' || /^\d{9,11}$/.test(v)) {
+    const d = new Date(Number(v) * 1000);
+    return Number.isNaN(d.getTime()) ? undefined : apiDateTime(d);
+  }
+  const plain = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(v);
+  if (plain) {
+    const [, day, h = '00', m = '00', sec = '00'] = plain;
+    return `${day} ${h}:${m}:${sec}`;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(v)) return undefined;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? undefined : apiDateTime(d);
+}
+
+const endTime = z
+  .union([z.string(), num])
+  .transform((v, ctx) => {
+    const out = toApiDateTime(v);
+    if (out === undefined) ctx.addIssue({ code: 'custom', message: 'unreadable date' });
+    return out ?? '';
+  })
+  .describe('a UTC time as "YYYY-MM-DD HH:MM:SS"; a date, ISO 8601 or unix seconds are converted');
+
 /** One page out of the API's `{ total, filtered, entities }` envelope. */
 async function page(request: Promise<{ data: { result?: any } }>): Promise<Page> {
   const result = (await request).data.result ?? {};
@@ -138,8 +173,8 @@ export const LIST_ENTITIES = {
       case_id: ids('case'),
       member: str,
       api: bool,
-      from_end_time: str,
-      to_end_time: str,
+      from_end_time: endTime,
+      to_end_time: endTime,
     },
     defaultFields: ['hash', 'run_id', 'case_id', 'status', 'end_time', 'time_spent_ms'],
     fetch: (c, code, f, limit, offset) =>

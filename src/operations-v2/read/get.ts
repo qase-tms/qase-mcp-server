@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
-import { toResultAsync, createToolError } from '../../utils/errors.js';
+import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema, HashSchema } from '../../utils/validation.js';
 import { projectFields } from '../../utils/response-shape.js';
 import { noteDetail } from '../../utils/tool-telemetry.js';
@@ -94,7 +94,17 @@ async function handler(args: z.infer<typeof Schema>) {
   const { entity, code, id, fields: fieldList, include } = args;
 
   if (ENTITIES_REQUIRING_CODE.has(entity) && !code) {
-    throw createToolError(`Project code is required for entity type "${entity}"`, 'get operation');
+    throw new ToolExecutionError(
+      `Project code is required for entity type "${entity}"`,
+      `Pass it with the id, e.g. {entity: "${entity}", code: "DEMO", id: ${JSON.stringify(id ?? 1)}}. ` +
+        'List the projects with qase_list {entity: "project"}.',
+    );
+  }
+  // Raw arguments are not validated, and the client library's own message is cryptic.
+  if (id === undefined || id === null || id === '') {
+    throw new ToolExecutionError(
+      'id is required: the number of the record, or the hash for a result.',
+    );
   }
 
   const client = getApiClient();

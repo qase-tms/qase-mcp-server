@@ -313,9 +313,11 @@ describe('qql_help — topic is required', () => {
     expect(textOf(content)).toContain('Qase Query Language');
   });
 
-  it('rejects a missing topic with the list of valid ones', async () => {
-    // Handlers get raw MCP arguments, so `required` is not enforced at runtime.
-    await expect(help()).rejects.toThrow(/Pass one of:.*aggregation/s);
+  it('serves the overview when no topic is given', async () => {
+    // Agents often call it bare; an error there cost a round trip for nothing.
+    const { topic, content } = await help();
+    expect(topic).toBe('overview');
+    expect(textOf(content)).toContain('Qase Query Language');
   });
 
   it('rejects an unknown topic by name', async () => {

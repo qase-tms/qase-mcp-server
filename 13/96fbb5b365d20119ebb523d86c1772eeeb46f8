@@ -1,0 +1,25 @@
+src/client/index.ts
+  s_4e036c75b3a542::t_bb56ed6fbfa40a 238-252
+  s_4e036c75b3a542::t_0acdc3ef457759 237
+src/operations-v2/write/results-v2.test.ts
+  s_4e036c75b3a542::t_b5cf7663153a3d 224,227-229,232,234-236
+  s_4e036c75b3a542::t_7a844e00d4ce8e 13-14,17,192-223,225-226,230-231,233,237-323
+src/operations-v2/write/results-v2.ts
+  s_4e036c75b3a542::t_bb56ed6fbfa40a 12,174-252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1396fbb5b365d20119ebb523d86c1772eeeb46f8",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

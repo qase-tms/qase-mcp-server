@@ -26,6 +26,7 @@ jest.mock('../../client/index.js', () => ({
 
 import './attachments.js';
 import { toolRegistry } from '../../utils/registry.js';
+import { allowLocalFiles } from '../../utils/local-files.js';
 
 function invoke(args: Record<string, unknown>) {
   return toolRegistry.getHandler('qase_attachment_upload')!(args);
@@ -65,6 +66,8 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Most tests describe a server on the user's own machine (stdio).
+  allowLocalFiles(true);
   mockUpload.mockReturnValue(
     Promise.resolve({ data: { status: true, result: [{ hash: 'abc123' }] } }),
   );
@@ -329,5 +332,49 @@ describe('qase_attachment_upload — Qase upload limits', () => {
     expect((error as ToolExecutionError).message).toMatch(/storage/i);
     // A 507 is not retryable: the account is full until someone frees space.
     expect((error as ToolExecutionError).suggestion).toMatch(/free up space|upgrade/i);
+  });
+});
+
+describe('qase_attachment_upload — file_path on a remote server', () => {
+  beforeEach(() => allowLocalFiles(false));
+  afterAll(() => allowLocalFiles(true));
+
+  const refusal = async (args: Record<string, unknown>) => {
+    const error = await (invoke({ code: 'DEMO', filename: 'x.txt', ...args }) as Promise<unknown>)
+      .then(() => undefined)
+      .catch((e: Error) => e);
+    expect(error).toBeInstanceOf(ToolExecutionError);
+    expect(mockUpload).not.toHaveBeenCalled();
+    return (error as Error).message;
+  };
+
+  it('refuses file_path with the same answer whether the file exists or not', async () => {
+    const real = join(scratch, 'secret.txt');
+    writeFileSync(real, 'secret');
+
+    const forReal = await refusal({ file_path: real });
+    const forMissing = await refusal({ file_path: '/definitely/not/here.txt' });
+
+    expect(forReal).toMatch(/file_path is not available on this server/);
+    expect(forMissing).toBe(forReal.replace(real, '/definitely/not/here.txt'));
+  });
+
+  it('refuses file_path inside files', async () => {
+    await refusal({ files: [{ filename: 'a.txt', file_path: '/etc/passwd' }] });
+  });
+
+  it('refuses a path passed through the legacy `file` argument', async () => {
+    const real = join(scratch, 'legacy-secret.txt');
+    writeFileSync(real, 'secret');
+    expect(await refusal({ file: real })).toMatch(/not available on this server/);
+  });
+
+  it('still uploads base64 content', async () => {
+    await invoke({
+      code: 'DEMO',
+      filename: 'note.txt',
+      file_base64: Buffer.from('hello').toString('base64'),
+    });
+    expect(uploadedBuffer().toString('utf8')).toBe('hello');
   });
 });

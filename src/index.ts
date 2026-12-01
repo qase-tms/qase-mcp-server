@@ -19,6 +19,7 @@ import { VERSION } from './version.js';
 import { setupSSETransport } from './transports/sse.js';
 import { setupStreamableHttpTransport } from './transports/streamableHttp.js';
 import { getRequestStateCodec } from './utils/request-state.js';
+import { allowLocalFiles } from './utils/local-files.js';
 
 /**
  * Parse command line arguments
@@ -110,6 +111,8 @@ async function main() {
         // transport was connected by hand, and exits when the client closes the
         // pipe. Closing on the termination signals is new: it ends the pinned
         // instance rather than leaving it to process death.
+        // Only here is the server's disk the user's own disk.
+        allowLocalFiles(true);
         const handle = serveStdio(() => createServer());
 
         for (const signal of ['SIGINT', 'SIGTERM'] as const) {

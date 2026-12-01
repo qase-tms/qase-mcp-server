@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createReadStream, existsSync, statSync } from 'fs';
+import { localFilesAllowed } from '../../utils/local-files.js';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
@@ -122,6 +123,13 @@ function assertFileFits(bytes: number, filename: string): void {
 }
 
 function readLocalFile(path: string, filename: string): FileSource {
+  if (!localFilesAllowed()) {
+    throw new ToolExecutionError(
+      `file_path is not available on this server: it runs on a remote machine and cannot ` +
+        `see "${path}".`,
+      'Read the file yourself and pass its bytes as file_base64, with filename.',
+    );
+  }
   if (!existsSync(path)) {
     throw new ToolExecutionError(
       `No file at "${path}" on the machine running this server.`,
@@ -167,7 +175,9 @@ function resolveSource(entry: FileEntry): FileSource {
 
   if (file) {
     // Legacy single-argument form: decide by what the value actually is.
-    if (file.startsWith('/') && existsSync(file)) return readLocalFile(file, filename);
+    if (file.startsWith('/') && (!localFilesAllowed() || existsSync(file))) {
+      return readLocalFile(file, filename);
+    }
 
     // Not base64 → treat as literal content rather than decoding it into noise.
     const buffer = Buffer.from(file, isBase64(file) ? 'base64' : 'utf8');

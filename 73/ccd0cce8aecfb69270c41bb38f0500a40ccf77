@@ -1,0 +1,25 @@
+src/client/v2-client.test.ts
+  s_4e036c75b3a542::t_b4e21656d3dd35 1-80
+src/client/index.ts
+  s_4e036c75b3a542::t_b124a0c7bb484b 33-37,93-94,201-209
+package.json
+  s_4e036c75b3a542::t_740604b5258abc 81
+package-lock.json
+  s_4e036c75b3a542::t_0319c272476120 23,7150-7162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73ccd0cce8aecfb69270c41bb38f0500a40ccf77",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

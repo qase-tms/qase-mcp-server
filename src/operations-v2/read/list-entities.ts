@@ -8,6 +8,7 @@
 
 import { z } from 'zod';
 import type { getApiClient } from '../../client/index.js';
+import { withV1Fallback } from '../../client/v2-fallback.js';
 
 type Client = ReturnType<typeof getApiClient>;
 type Filters = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -339,7 +340,12 @@ export const LIST_ENTITIES = {
     },
     defaultFields: ['id', 'title', 'entity', 'type', 'is_required', 'projects_codes'],
     fetch: (c, _code, f, limit, offset) =>
-      page(c.customFields.getCustomFields(f.entity, f.type, limit, offset)),
+      page(
+        withV1Fallback<{ data: { result?: any } }>(
+          () => c.customFieldsV2.getCustomFieldsV2(f.entity, f.type, limit, offset),
+          () => c.customFields.getCustomFields(f.entity, f.type, limit, offset),
+        ),
+      ),
   },
   shared_parameter: {
     scope: 'global',

@@ -10,7 +10,8 @@ import { z } from 'zod';
 import type { ResultCreate, ResultStep, ResultStepStatus } from 'qase-api-v2-client';
 import { ToolExecutionError } from '../../utils/errors.js';
 import type { ResultCreate as ResultCreateV1 } from 'qase-api-client';
-import { isRouteMissing, type QaseApiClient } from '../../client/index.js';
+import type { QaseApiClient } from '../../client/index.js';
+import { isRouteMissing } from '../../client/v2-fallback.js';
 
 const STEP_STATUSES = ['passed', 'failed', 'blocked', 'skipped', 'in_progress', 'invalid'] as const;
 

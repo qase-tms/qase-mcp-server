@@ -14,7 +14,7 @@ import {
   loadCustomFieldTitles,
   type ResultInput,
 } from './results-v2.js';
-import { isRouteMissing } from '../../client/index.js';
+import { isRouteMissing } from '../../client/v2-fallback.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const none = new Map<string, string>();

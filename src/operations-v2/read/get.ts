@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
+import { withV1Fallback } from '../../client/v2-fallback.js';
 import { ProjectCodeSchema, IdSchema, HashSchema } from '../../utils/validation.js';
 import { projectFields } from '../../utils/response-shape.js';
 import { noteDetail } from '../../utils/tool-telemetry.js';
@@ -86,7 +87,11 @@ const FETCHERS: Record<
   attachment: (c, _code, id) => c.attachments.getAttachment(id),
   author: (c, _code, id) => c.authors.getAuthor(id),
   user: (c, _code, id) => c.users.getUser(id),
-  custom_field: (c, _code, id) => c.customFields.getCustomField(id),
+  custom_field: (c, _code, id) =>
+    withV1Fallback(
+      () => c.customFieldsV2.getCustomFieldV2(id),
+      () => c.customFields.getCustomField(id),
+    ),
   review: (c, code, id) => c.reviews.getReview(code, id),
 };
 

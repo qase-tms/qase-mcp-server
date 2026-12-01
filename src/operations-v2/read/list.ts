@@ -55,13 +55,27 @@ const Schema = z.object({
 
 type Args = z.infer<typeof Schema>;
 
-function entityOf(name: unknown): ListEntity {
-  if (typeof name !== 'string' || !Object.hasOwn(LIST_ENTITIES, name)) {
-    throw new ToolExecutionError(
-      `Unknown entity "${String(name)}". Listable: ${ENTITY_NAMES.join(', ')}`,
-    );
+/** The entity's own name; agents often write the plural ("suites"). */
+function entityName(raw: unknown): string {
+  if (typeof raw === 'string') {
+    if (Object.hasOwn(LIST_ENTITIES, raw)) return raw;
+    const singular = raw.replace(/s$/, '');
+    if (Object.hasOwn(LIST_ENTITIES, singular)) return singular;
   }
+  throw new ToolExecutionError(
+    `Unknown entity "${String(raw)}". Listable: ${ENTITY_NAMES.join(', ')}`,
+  );
+}
+
+function entityOf(name: string): ListEntity {
   return LIST_ENTITIES[name as keyof typeof LIST_ENTITIES];
+}
+
+/** What a filter takes, for the error that refuses a value. */
+function expected(schema: z.ZodType): string {
+  if (schema.description) return schema.description;
+  if (schema instanceof z.ZodEnum) return `one of ${schema.options.join(', ')}`;
+  return `a ${schema.def.type === 'number' ? 'whole number' : schema.def.type}`;
 }
 
 /** Checked here, not by the schema: tools/call hands the handler raw arguments. */
@@ -71,6 +85,7 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
     throw new ToolExecutionError('filters must be an object of filter name to value');
   }
   const allowed = Object.keys(entity.filters);
+  const checked: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(filters)) {
     const schema = Object.hasOwn(entity.filters, key) ? entity.filters[key] : undefined;
     if (!schema) {
@@ -79,13 +94,16 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
         'For conditions the list endpoint cannot express, use qql_search.',
       );
     }
-    if (!schema.safeParse(value).success) {
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) {
       throw new ToolExecutionError(
-        `Invalid value for filter "${key}" on ${name}: ${JSON.stringify(value)}`,
+        `Invalid value for filter "${key}" on ${name}: ${JSON.stringify(value)}. ` +
+          `Expected: ${expected(schema)}`,
       );
     }
+    checked[key] = parsed.data;
   }
-  return filters as Record<string, unknown>;
+  return checked;
 }
 
 /** Checked here, not by the schema, like the filters. */
@@ -206,8 +224,8 @@ function summary(name: string, total: number, items: unknown[], offset: number):
 }
 
 async function handler(args: Args) {
-  const name = String(args.entity);
-  const entity = entityOf(args.entity);
+  const name = entityName(args.entity);
+  const entity = entityOf(name);
   if (entity.scope === 'project' && !args.code) {
     throw new ToolExecutionError(`Project code is required to list ${name} records`);
   }

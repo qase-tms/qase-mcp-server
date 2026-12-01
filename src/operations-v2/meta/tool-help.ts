@@ -17,7 +17,8 @@ const Schema = z.object({
 });
 
 async function handler(rawArgs: Record<string, unknown>) {
-  const { tool } = Schema.parse(rawArgs);
+  // Some clients show tools as mcp__<server>__<name> and the agent copies that.
+  const tool = Schema.parse(rawArgs).tool.replace(/^mcp__.+?__/, '');
   const definition = toolRegistry.getTool(tool);
   const help = toolRegistry.getHelp(tool);
   if (!definition || !help) {

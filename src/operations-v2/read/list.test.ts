@@ -409,3 +409,43 @@ describe('qase_list include', () => {
     expect(api.suites.getSuites).not.toHaveBeenCalled();
   });
 });
+
+describe('qase_list id filters on results', () => {
+  // Agents pass a run id as a number; the API takes a comma-separated string (seen in prod logs).
+  it.each([
+    [363, '363'],
+    ['363', '363'],
+    [[361, 362], '361,362'],
+  ])('sends run %j as %j', async (given, sent) => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({ entity: 'result', code: 'DEMO', order: 'oldest', filters: { run: given } });
+    expect(api.results.getResults.mock.calls[0][2]).toBe(sent);
+  });
+
+  it('sends case_id given as a number as a string', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({ entity: 'result', code: 'DEMO', order: 'oldest', filters: { case_id: 7 } });
+    expect(api.results.getResults.mock.calls[0][3]).toBe('7');
+  });
+
+  it('says what a filter takes when the value is wrong', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await expect(
+      list({ entity: 'result', code: 'DEMO', filters: { run: { id: 1 } } }),
+    ).rejects.toThrow(/filter "run" on result: \{"id":1\}\. Expected: .*id/);
+  });
+});
+
+describe('qase_list entity names', () => {
+  it.each([
+    ['suites', 'suite'],
+    ['environments', 'environment'],
+    ['cases', 'case'],
+  ])('accepts the plural %s for %s', async (plural) => {
+    api.suites = { getSuites: endpoint(rows(1)) };
+    api.environment = { getEnvironments: endpoint(rows(1)) };
+    api.cases = { getCases: endpoint(rows(1)) };
+    const r = await list({ entity: plural, code: 'DEMO', order: 'oldest' });
+    expect(r.structuredContent.items).toHaveLength(1);
+  });
+});

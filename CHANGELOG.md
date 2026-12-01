@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.2]
+
+### Fixed
+
+- **`qase_list` result filters `run` and `case_id` take numbers.** `filters: {run: 363}` was refused: the API takes a comma-separated string, and agents pass a number or an array just as often. A number, an array of ids or a string are all accepted now.
+- **A refused filter value says what the filter takes**, e.g. `Expected: a run id, or several as an array or a comma-separated string`, instead of only echoing the value.
+- **`qase_list` accepts the plural entity name** (`"suites"`, `"environments"`) as well as the singular.
+- **`qase_tool_help` finds a tool named with a client prefix** such as `mcp__qase__qase_run_update`, as some clients show tool names.
+
 ## [3.4.1]
 
 ### Fixed

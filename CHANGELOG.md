@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.4]
+
+### Fixed
+
+- **`qase_attachment_upload` on a remote server answers `file_path` clearly.** A remote server, the hosted connector included, cannot see the caller's files, so a path never pointed at the file the agent meant. It is now refused up front with a pointer to `file_base64`, in `files` and through the legacy `file` argument too. Over stdio `file_path` works as before.
+
 ## [3.4.3]
 
 ### Fixed

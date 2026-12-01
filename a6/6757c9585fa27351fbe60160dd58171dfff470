@@ -1,0 +1,34 @@
+CHANGELOG.md
+  s_4e036c75b3a542::t_e4acbe7634e13e 8-13
+server.json
+  s_4e036c75b3a542::t_e4acbe7634e13e 18,23
+src/operations-v2/write/attachments.test.ts
+  s_4e036c75b3a542::t_c991d109a9e469 29,69-70,337-382
+  s_4e036c75b3a542::t_bd2fa57efbdae1 383
+src/utils/local-files.ts
+  s_4e036c75b3a542::t_dd6c917e0ec2d1 1-17
+src/index.ts
+  s_4e036c75b3a542::t_688e875b1a2ce8 22,114-115
+src/operations-v2/write/attachments.ts
+  s_4e036c75b3a542::t_688e875b1a2ce8 3,126-133,179-181
+package.json
+  s_4e036c75b3a542::t_e4acbe7634e13e 3
+package-lock.json
+  s_4e036c75b3a542::t_c2a8af848f6374 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a66757c9585fa27351fbe60160dd58171dfff470",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

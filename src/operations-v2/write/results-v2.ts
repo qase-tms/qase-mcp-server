@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ResultCreate, ResultStep, ResultStepStatus } from 'qase-api-v2-client';
 import { ToolExecutionError } from '../../utils/errors.js';
+import { isRouteMissing, type QaseApiClient } from '../../client/index.js';
 
 const STEP_STATUSES = ['passed', 'failed', 'blocked', 'skipped', 'in_progress', 'invalid'] as const;
 
@@ -169,4 +170,83 @@ export function toResultCreate(
     model.relations = { suite: { data: input.suite.map((title) => ({ title })) } };
   }
   return model;
+}
+
+/** Every workspace custom field, ID → title, for the legacy `custom_field` argument. */
+export async function loadCustomFieldTitles(
+  client: Pick<QaseApiClient, 'customFieldsV2'>,
+  pageSize = 100,
+): Promise<Map<string, string>> {
+  const titles = new Map<string, string>();
+  for (let offset = 0; ; offset += pageSize) {
+    const { data } = await client.customFieldsV2.getCustomFieldsV2(
+      undefined,
+      undefined,
+      pageSize,
+      offset,
+    );
+    const entities = data.result?.entities ?? [];
+    for (const f of entities) {
+      if (f.id !== undefined && f.title) titles.set(String(f.id), f.title);
+    }
+    if (!entities.length || offset + entities.length >= (data.result?.total ?? 0)) break;
+  }
+  return titles;
+}
+
+/** The v1 body for a v2 model, for a host that serves no API v2. */
+export function toV1Result(model: ResultCreate): Record<string, unknown> {
+  const caseId = model.testops_ids?.[0];
+  if (caseId === undefined) {
+    throw new ToolExecutionError(
+      'This Qase host has no API v2, and a result without case_id needs it.',
+      'Pass case_id for every result.',
+    );
+  }
+  const out: Record<string, unknown> = {
+    case_id: caseId,
+    status: model.execution.status,
+    defect: model.defect ?? false,
+  };
+  if (model.message != null) out.comment = model.message;
+  if (model.execution.stacktrace != null) out.stacktrace = model.execution.stacktrace;
+  if (model.execution.duration != null) out.time_ms = model.execution.duration;
+  if (model.attachments?.length) out.attachments = model.attachments;
+  if (model.steps?.length) {
+    out.steps = model.steps.map((s, i) => {
+      const step: Record<string, unknown> = { position: i + 1, status: s.execution?.status };
+      if (s.execution?.comment !== undefined) step.comment = s.execution.comment;
+      if (s.execution?.attachments?.length) step.attachments = s.execution.attachments;
+      return step;
+    });
+  }
+  return out;
+}
+
+type ResultClient = Pick<QaseApiClient, 'resultsV2' | 'results'>;
+
+/** One model to the single endpoint, several to bulk; v1 only when the host lacks v2. */
+export async function sendResults(
+  client: ResultClient,
+  code: string,
+  runId: number,
+  models: ResultCreate[],
+): Promise<{ single?: { case_id?: number | null; hash?: string } }> {
+  try {
+    if (models.length === 1) {
+      const { data } = await client.resultsV2.createResultV2(code, runId, models[0]);
+      return { single: data.result ?? {} };
+    }
+    await client.resultsV2.createResultsV2(code, runId, { results: models });
+    return {};
+  } catch (error) {
+    if (!isRouteMissing(error)) throw error;
+  }
+  const v1 = models.map(toV1Result);
+  if (v1.length === 1) {
+    const { data } = await client.results.createResult(code, runId, v1[0] as any);
+    return { single: (data.result ?? {}) as { case_id?: number; hash?: string } };
+  }
+  await client.results.createResultBulk(code, runId, { results: v1 as any });
+  return {};
 }

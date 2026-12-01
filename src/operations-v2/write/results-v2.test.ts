@@ -10,8 +10,11 @@ import {
   toResultCreate,
   checkResults,
   needsCustomFieldTitles,
+  sendResults,
+  loadCustomFieldTitles,
   type ResultInput,
 } from './results-v2.js';
+import { isRouteMissing } from '../../client/index.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const none = new Map<string, string>();
@@ -184,5 +187,137 @@ describe('needsCustomFieldTitles', () => {
   it('is true only when a result uses custom_field', () => {
     expect(needsCustomFieldTitles([input({})])).toBe(false);
     expect(needsCustomFieldTitles([input({ custom_field: { '1': 'x' } })])).toBe(true);
+  });
+});
+
+describe('isRouteMissing', () => {
+  const err = (status: number, data: unknown) =>
+    Object.assign(new Error('x'), { isAxiosError: true, response: { status, data } });
+
+  it('is true for the route-miss 404', () => {
+    expect(
+      isRouteMissing(
+        err(404, { message: 'The route api/v2/DEVX/run/1/result could not be found.' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('is false for a run that does not exist', () => {
+    expect(isRouteMissing(err(404, { status: false, errorMessage: 'Run not found' }))).toBe(false);
+  });
+
+  it('is false for other statuses', () => {
+    expect(isRouteMissing(err(400, { message: 'The route x could not be found.' }))).toBe(false);
+  });
+});
+
+describe('sendResults', () => {
+  const routeMissing = () =>
+    Promise.reject(
+      Object.assign(new Error('404'), {
+        isAxiosError: true,
+        response: { status: 404, data: { message: 'The route api/v2/X could not be found.' } },
+      }),
+    );
+  const client = () => ({
+    resultsV2: {
+      createResultV2: jest.fn((..._args: unknown[]) =>
+        Promise.resolve({ data: { result: { case_id: 10, hash: 'h' } } }),
+      ),
+      createResultsV2: jest.fn((..._args: unknown[]) =>
+        Promise.resolve({ data: { status: true } }),
+      ),
+    },
+    results: {
+      createResult: jest.fn((..._args: unknown[]) =>
+        Promise.resolve({ data: { result: { case_id: 10, hash: 'v1' } } }),
+      ),
+      createResultBulk: jest.fn((..._args: unknown[]) =>
+        Promise.resolve({ data: { status: true } }),
+      ),
+    },
+  });
+  const model = (r: Partial<ResultInput> = {}) =>
+    toResultCreate(input({ case_id: 10, ...r }), none);
+
+  it('uses the single endpoint for one result', async () => {
+    const c = client();
+    const out = await sendResults(c as any, 'DEMO', 5, [model()]);
+    expect(c.resultsV2.createResultV2).toHaveBeenCalledWith(
+      'DEMO',
+      5,
+      expect.objectContaining({ title: 'Login works' }),
+    );
+    expect(out).toEqual({ single: { case_id: 10, hash: 'h' } });
+  });
+
+  it('uses the bulk endpoint for several', async () => {
+    const c = client();
+    await sendResults(c as any, 'DEMO', 5, [model(), model()]);
+    expect(c.resultsV2.createResultsV2).toHaveBeenCalledWith('DEMO', 5, {
+      results: [expect.any(Object), expect.any(Object)],
+    });
+  });
+
+  it('falls back to v1 when the v2 route is missing', async () => {
+    const c = client();
+    c.resultsV2.createResultsV2.mockImplementation(routeMissing as any);
+    await sendResults(c as any, 'DEMO', 5, [
+      model({
+        time_ms: 50,
+        comment: 'c',
+        steps: [{ action: 'A', status: 'failed', comment: 's' }],
+      }),
+      model(),
+    ]);
+    const body = (c.results.createResultBulk.mock.calls[0] as any[])[2];
+    expect(body.results[0]).toEqual({
+      case_id: 10,
+      status: 'passed',
+      comment: 'c',
+      time_ms: 50,
+      defect: false,
+      steps: [{ position: 1, status: 'failed', comment: 's' }],
+    });
+  });
+
+  it('does not fall back when the run is not found', async () => {
+    const c = client();
+    c.resultsV2.createResultV2.mockImplementation((() =>
+      Promise.reject(
+        Object.assign(new Error('404'), {
+          isAxiosError: true,
+          response: { status: 404, data: { status: false, errorMessage: 'Run not found' } },
+        }),
+      )) as any);
+    await expect(sendResults(c as any, 'DEMO', 5, [model()])).rejects.toThrow('404');
+    expect(c.results.createResult).not.toHaveBeenCalled();
+  });
+
+  it('refuses a result without a case on a host without v2', async () => {
+    const c = client();
+    c.resultsV2.createResultV2.mockImplementation(routeMissing as any);
+    await expect(
+      sendResults(c as any, 'DEMO', 5, [toResultCreate(input({}), none)]),
+    ).rejects.toThrow(/no API v2.*case_id/);
+  });
+});
+
+describe('loadCustomFieldTitles', () => {
+  it('pages through every custom field', async () => {
+    const page = (ids: number[], total: number) =>
+      Promise.resolve({
+        data: { result: { total, entities: ids.map((id) => ({ id, title: `f${id}` })) } },
+      });
+    const getCustomFieldsV2 = jest
+      .fn()
+      .mockReturnValueOnce(page([1, 2], 3))
+      .mockReturnValueOnce(page([3], 3));
+    const titles = await loadCustomFieldTitles({ customFieldsV2: { getCustomFieldsV2 } } as any, 2);
+    expect([...titles]).toEqual([
+      ['1', 'f1'],
+      ['2', 'f2'],
+      ['3', 'f3'],
+    ]);
   });
 });

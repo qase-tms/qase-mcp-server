@@ -1,0 +1,24 @@
+src/operations-v2/composites/ci-report.test.ts
+  s_4e036c75b3a542::t_eb0ccca69f4843 24-26,30-32,34,46-50,54-56,69-71,146,152,166-168,194-239
+  s_4e036c75b3a542::t_ade14f2b4c5d03 240
+src/operations-v2/composites/ci-report.ts
+  s_4e036c75b3a542::t_d384a5bd1aca21 8-15,39,70-77,83-96,98-105,122-124,129,189,191
+  s_4e036c75b3a542::t_032674b1c49306 204
+  s_4e036c75b3a542::t_1581d5215c081a 209-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7625888e04a68346ca1fba965eb917d2ab51404",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

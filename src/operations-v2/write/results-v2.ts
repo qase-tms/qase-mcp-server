@@ -1,0 +1,172 @@
+/**
+ * Results through Qase API v2, the way the Qase reporters send them
+ * (qase-javascript-commons ResultTransformer): the caller names the test, a
+ * case is linked through testops_ids, steps carry their own action, and every
+ * result has an idempotency id.
+ */
+
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { ResultCreate, ResultStep, ResultStepStatus } from 'qase-api-v2-client';
+import { ToolExecutionError } from '../../utils/errors.js';
+
+const STEP_STATUSES = ['passed', 'failed', 'blocked', 'skipped', 'in_progress', 'invalid'] as const;
+
+export type StepInput = {
+  action: string;
+  expected_result?: string;
+  input_data?: string;
+  status: (typeof STEP_STATUSES)[number];
+  comment?: string;
+  attachments?: string[];
+  steps?: StepInput[];
+};
+
+export const StepInputSchema: z.ZodType<StepInput> = z.lazy(() =>
+  z.object({
+    action: z.string().min(1).describe('What the step did'),
+    expected_result: z.string().optional(),
+    input_data: z.string().optional(),
+    status: z.enum(STEP_STATUSES),
+    comment: z.string().optional(),
+    attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
+    steps: z.array(StepInputSchema).optional().describe('Nested steps, same shape'),
+  }),
+);
+
+export const ResultInputSchema = z.object({
+  title: z
+    .string()
+    .min(1)
+    .max(255)
+    .describe(
+      "The test's name — required. For an existing case pass its title (qase_get); with the " +
+        "project's auto-update on, the case takes this title.",
+    ),
+  case_id: z.number().int().positive().optional().describe('Case the result belongs to'),
+  status: z
+    .string()
+    .min(1)
+    .describe(
+      'Result status slug: passed, failed, blocked, skipped, invalid, or one the workspace added ' +
+        '(qase_list entity "system_field", field result_status)',
+    ),
+  comment: z.string().optional(),
+  stacktrace: z.string().optional(),
+  time_ms: z.number().int().min(0).optional().describe('Duration in milliseconds'),
+  defect: z.boolean().optional().describe('File a defect for a failed result'),
+  attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
+  steps: z.array(StepInputSchema).optional(),
+  fields: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      'Case fields by name: description, preconditions, postconditions, layer, severity, ' +
+        'priority, behavior, type, muted, is_flaky, tags (comma-separated), or a custom field by ' +
+        'its title, with option slugs comma-separated',
+    ),
+  custom_field: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe('Custom field values keyed by custom field ID; sent by title'),
+  params: z.record(z.string(), z.string()).optional().describe('Parameter name to value'),
+  param_groups: z
+    .array(z.array(z.string()))
+    .optional()
+    .describe('Groups of parameter names, two or more per group'),
+  suite: z
+    .array(z.string())
+    .optional()
+    .describe('Suite path from the root, for a case created from this result'),
+  id: z.string().optional().describe('Idempotency key; generated when omitted'),
+});
+
+export type ResultInput = z.infer<typeof ResultInputSchema>;
+
+export function needsCustomFieldTitles(inputs: ResultInput[]): boolean {
+  return inputs.some((r) => r.custom_field && Object.keys(r.custom_field).length > 0);
+}
+
+/** Refusals the API would answer with a 500 or by dropping the whole batch. */
+export function checkResults(inputs: ResultInput[], customFieldTitles: Map<string, string>): void {
+  inputs.forEach((r, i) => {
+    const where = `results.${i}`;
+    for (const key of Object.keys(r.fields ?? {})) {
+      // The API takes a numeric name for a custom field ID and fails with a 500.
+      if (/^\d+$/.test(key)) {
+        throw new ToolExecutionError(
+          `${where}.fields: "${key}" looks like a custom field ID; name a custom field by its title.`,
+          'Pass the ID in custom_field instead, or the title in fields (qase_list entity "custom_field").',
+        );
+      }
+    }
+    for (const id of Object.keys(r.custom_field ?? {})) {
+      if (!customFieldTitles.has(id)) {
+        throw new ToolExecutionError(
+          `${where}.custom_field: no custom field with ID ${id} in this workspace.`,
+          'List them with qase_list {entity: "custom_field"}.',
+        );
+      }
+    }
+    for (const group of r.param_groups ?? []) {
+      if (group.length < 2) {
+        throw new ToolExecutionError(
+          `${where}.param_groups: a group needs at least two parameter names, got ${JSON.stringify(group)}.`,
+          'A single parameter belongs in params alone.',
+        );
+      }
+    }
+  });
+}
+
+function toStep(step: StepInput): ResultStep {
+  const data: ResultStep['data'] = { action: step.action };
+  if (step.expected_result !== undefined) data.expected_result = step.expected_result;
+  if (step.input_data !== undefined) data.input_data = step.input_data;
+
+  // v2 has no "invalid" step status and rejects the whole result on it.
+  const status = (step.status === 'invalid' ? 'failed' : step.status) as ResultStepStatus;
+  const execution: NonNullable<ResultStep['execution']> = { status };
+  if (step.comment !== undefined) execution.comment = step.comment;
+  if (step.attachments !== undefined) execution.attachments = step.attachments;
+
+  const out: ResultStep = { data, execution };
+  if (step.steps?.length) out.steps = step.steps.map(toStep);
+  return out;
+}
+
+export function toResultCreate(
+  input: ResultInput,
+  customFieldTitles: Map<string, string>,
+): ResultCreate {
+  const execution: ResultCreate['execution'] = { status: input.status };
+  if (input.time_ms !== undefined) execution.duration = input.time_ms;
+  if (input.stacktrace !== undefined) execution.stacktrace = input.stacktrace;
+
+  const model: ResultCreate = {
+    id: input.id ?? randomUUID(),
+    title: input.title,
+    execution,
+    defect: input.defect ?? false,
+  };
+  if (input.case_id !== undefined) model.testops_ids = [input.case_id];
+  if (input.comment !== undefined) model.message = input.comment;
+  if (input.attachments !== undefined) model.attachments = input.attachments;
+  if (input.steps?.length) model.steps = input.steps.map(toStep);
+
+  const legacy = Object.fromEntries(
+    Object.entries(input.custom_field ?? {}).map(([id, value]) => [
+      customFieldTitles.get(id) ?? id,
+      value,
+    ]),
+  );
+  const fields = { ...legacy, ...input.fields };
+  if (Object.keys(fields).length) model.fields = fields;
+
+  if (input.params !== undefined) model.params = input.params;
+  if (input.param_groups !== undefined) model.param_groups = input.param_groups;
+  if (input.suite?.length) {
+    model.relations = { suite: { data: input.suite.map((title) => ({ title })) } };
+  }
+  return model;
+}

@@ -78,6 +78,7 @@
     "lru-cache": "^11.3.5",
     "neverthrow": "^8.2.0",
     "qase-api-client": "^1.1.18",
+    "qase-api-v2-client": "^1.0.13",
     "zod": "^4.6.6"
   },
   "devDependencies": {

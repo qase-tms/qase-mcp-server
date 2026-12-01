@@ -200,7 +200,8 @@ const prompts: PromptDef[] = [
       },
       {
         name: 'results_json',
-        description: 'JSON array of results: [{"case_id": 1, "status": "passed"}, ...]',
+        description:
+          'JSON array of results, each with the test name: [{"title": "Login works", "case_id": 1, "status": "passed"}, ...]',
         required: true,
       },
     ],

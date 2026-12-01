@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.3]
+
+### Fixed
+
+- **A rejected `qql_search` query says how to fix it.** The Qase API names the problem ("unavailable attribute: run_id") but not the fix, and about 6% of queries failed on guessed field names. The error now carries a hint: the right field (`runId`, `caseId`, `started`/`ended` on a run), that a case has no suite id field and how to list cases by suite with `qase_list`, that `suite` and `milestone` on a case take the title, the accepted values of a status, which units `now()` takes, that suites are not searchable with QQL, the GROUP BY rule for aggregates, and how to narrow a query that is too complex. An unknown field also lists the entity's fields.
+
 ## [3.4.2]
 
 ### Fixed

@@ -306,17 +306,16 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
     },
   };
 
-  // Handlers receive raw MCP arguments, so the schema's `required` is not
-  // enforced at runtime — reject a missing or unknown topic with the list of
-  // valid ones rather than returning undefined content.
-  if (!topic || !(topic in help)) {
-    const named = topic ? ` "${topic}"` : '';
+  // Required in the schema, but raw arguments are not validated and agents often
+  // call it bare: answer with the overview rather than an error.
+  const chosen = topic ?? 'overview';
+  if (!(chosen in help)) {
     throw new ToolExecutionError(
-      `Unknown help topic${named}. Pass one of: ${HELP_TOPICS.join(', ')}.`,
+      `Unknown help topic "${chosen}". Pass one of: ${HELP_TOPICS.join(', ')}.`,
     );
   }
 
-  return { topic, content: help[topic] };
+  return { topic: chosen, content: help[chosen] };
 }
 
 // ============================================================================

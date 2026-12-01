@@ -49,6 +49,35 @@ describe('Error Utilities', () => {
       expect(formatted).not.toContain(token.slice(0, 8));
     });
 
+    // Shapes the Qase API returned on a live workspace (2026-12-01).
+    it('names the field a 400 refused, from errorFields', () => {
+      const error = {
+        response: {
+          status: 400,
+          data: {
+            status: false,
+            errorMessage: 'Data is invalid.',
+            errorFields: [{ field: 'cases.0', error: 'The cases.0 must be an integer.' }],
+          },
+        },
+        message: 'Request failed',
+        isAxiosError: true,
+      } as AxiosError;
+      expect(formatApiError(error)).toBe(
+        'Invalid request: Data is invalid. cases.0: The cases.0 must be an integer.',
+      );
+    });
+
+    it('names the field a 422 refused, from errors', () => {
+      const msg = 'The selected field value is invalid. Allowed values: 0, 1, 2, 3.';
+      const error = {
+        response: { status: 422, data: { message: msg, errors: { severity: [msg] } } },
+        message: 'Request failed',
+        isAxiosError: true,
+      } as AxiosError;
+      expect(formatApiError(error)).toBe(`Validation error: ${msg} severity: ${msg}`);
+    });
+
     it('should format forbidden error (403)', () => {
       const error = {
         response: {
@@ -419,7 +448,10 @@ describe('Error Utilities', () => {
     });
 
     it('should create error with message and suggestion', () => {
-      const error = new ToolExecutionError('Project not found', 'Use list_projects to check existing projects');
+      const error = new ToolExecutionError(
+        'Project not found',
+        'Use list_projects to check existing projects',
+      );
       expect(error.message).toBe('Project not found');
       expect(error.suggestion).toBe('Use list_projects to check existing projects');
     });

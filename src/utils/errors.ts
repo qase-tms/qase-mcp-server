@@ -118,6 +118,25 @@ function isPlanRestriction(data: unknown, message: string): boolean {
 }
 
 /**
+ * The API names the refused field separately — `errorFields` on a 400, `errors`
+ * on a 422 — and the top-level message alone ("Data is invalid.") does not.
+ */
+function withFieldErrors(message: string, data: any): string {
+  const details: string[] = [];
+  if (Array.isArray(data?.errorFields)) {
+    for (const f of data.errorFields) {
+      if (f?.field && f?.error) details.push(`${f.field}: ${f.error}`);
+    }
+  } else if (data?.errors && typeof data.errors === 'object') {
+    for (const [field, errors] of Object.entries(data.errors)) {
+      const text = Array.isArray(errors) ? errors.join(' ') : String(errors);
+      details.push(`${field}: ${text}`);
+    }
+  }
+  return details.length ? `${message} ${details.join('; ')}` : message;
+}
+
+/**
  * Format API error into a user-friendly message
  *
  * @param error - The error to format
@@ -129,7 +148,10 @@ export function formatApiError(error: unknown): string {
   if (axiosError.isAxiosError || error instanceof AxiosError) {
     const status = axiosError.response?.status;
     const data = axiosError.response?.data as any;
-    const message = data?.errorMessage || data?.message || axiosError.message;
+    const message = withFieldErrors(
+      data?.errorMessage || data?.message || axiosError.message,
+      data,
+    );
 
     // Format based on HTTP status code
     switch (status) {

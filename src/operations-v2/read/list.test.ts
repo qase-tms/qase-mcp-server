@@ -449,3 +449,33 @@ describe('qase_list entity names', () => {
     expect(r.structuredContent.items).toHaveLength(1);
   });
 });
+
+describe('qase_list result end-time filters', () => {
+  // The API takes only "Y-m-d H:i:s", read as UTC (checked live on 2026-12-01).
+  it.each([
+    ['2026-11-27 06:21:00', '2026-11-27 06:21:00'],
+    ['2026-11-27 06:21', '2026-11-27 06:21:00'],
+    ['2026-11-27', '2026-11-27 00:00:00'],
+    ['2026-11-27T06:21:00Z', '2026-11-27 06:21:00'],
+    ['2026-11-27T09:21:00+03:00', '2026-11-27 06:21:00'],
+    [1796083200, '2026-12-01 00:00:00'],
+    ['1796083200', '2026-12-01 00:00:00'],
+  ])('sends from_end_time %j as %j', async (given, sent) => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({
+      entity: 'result',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { from_end_time: given, to_end_time: given },
+    });
+    const call = api.results.getResults.mock.calls[0];
+    expect([call[6], call[7]]).toEqual([sent, sent]);
+  });
+
+  it('refuses a date it cannot read and says the format', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await expect(
+      list({ entity: 'result', code: 'DEMO', filters: { from_end_time: 'yesterday' } }),
+    ).rejects.toThrow(/Expected: .*YYYY-MM-DD HH:MM:SS/);
+  });
+});

@@ -21,11 +21,17 @@ const mockCreateRun = jest.fn();
 const mockCreateResultBulk = jest.fn();
 const mockCompleteRun = jest.fn();
 
+const mockCreateResult = jest.fn();
+
+// Results go through API v2.
 jest.mock('../../client/index.js', () => ({
   getApiClient: () => ({
     runs: { createRun: mockCreateRun, completeRun: mockCompleteRun },
-    results: { createResultBulk: mockCreateResultBulk },
+    resultsV2: { createResultsV2: mockCreateResultBulk, createResultV2: mockCreateResult },
+    results: {},
+    customFieldsV2: { getCustomFieldsV2: jest.fn() },
   }),
+  isRouteMissing: () => false,
 }));
 
 import './ci-report.js';
@@ -37,11 +43,17 @@ function invoke(args: Record<string, unknown>) {
 }
 
 const passing = (count: number) =>
-  Array.from({ length: count }, (_, i) => ({ case_id: i + 1, status: 'passed' }));
+  Array.from({ length: count }, (_, i) => ({
+    title: `Test ${i + 1}`,
+    case_id: i + 1,
+    status: 'passed',
+  }));
 
 /** Every result the tool actually sent, in the order it sent them. */
 const recorded = () =>
-  mockCreateResultBulk.mock.calls.flatMap((call) => call[2].results as { case_id: number }[]);
+  mockCreateResultBulk.mock.calls
+    .flatMap((call) => call[2].results as { testops_ids: number[] }[])
+    .map((r) => ({ case_id: r.testops_ids[0] }));
 
 const batchSizes = () =>
   mockCreateResultBulk.mock.calls.map((call) => (call[2].results as unknown[]).length);
@@ -54,6 +66,9 @@ beforeEach(() => {
     .mockImplementation(() => Promise.resolve({ data: { result: { id: 77 } } }));
   mockCreateResultBulk.mockReset().mockImplementation(() => Promise.resolve({ data: {} }));
   mockCompleteRun.mockReset().mockImplementation(() => Promise.resolve({ data: {} }));
+  mockCreateResult
+    .mockReset()
+    .mockImplementation(() => Promise.resolve({ data: { result: { hash: 'h' } } }));
 });
 
 describe('qase_ci_report — splitting a large batch', () => {
@@ -128,17 +143,13 @@ describe('qase_ci_report — a batch that fails half way', () => {
   });
 
   it('stops at the failed batch instead of sending the rest', async () => {
-    await expect(
-      invoke({ code: 'DEMO', title: 'CI #1', results: passing(500) }),
-    ).rejects.toThrow();
+    await expect(invoke({ code: 'DEMO', title: 'CI #1', results: passing(500) })).rejects.toThrow();
 
     expect(batchSizes()).toEqual([200, 200]);
   });
 
   it('does not complete a run whose results are incomplete', async () => {
-    await expect(
-      invoke({ code: 'DEMO', title: 'CI #1', results: passing(500) }),
-    ).rejects.toThrow();
+    await expect(invoke({ code: 'DEMO', title: 'CI #1', results: passing(500) })).rejects.toThrow();
 
     expect(mockCompleteRun).not.toHaveBeenCalled();
   });
@@ -152,9 +163,9 @@ describe('qase_ci_report — bounding one tool call', () => {
   });
 
   it('refuses more than 2000 without creating a run', async () => {
-    await expect(
-      invoke({ code: 'DEMO', title: 'CI #1', results: passing(2001) }),
-    ).rejects.toThrow(/2000/);
+    await expect(invoke({ code: 'DEMO', title: 'CI #1', results: passing(2001) })).rejects.toThrow(
+      /2000/,
+    );
 
     expect(mockCreateRun).not.toHaveBeenCalled();
     expect(mockCreateResultBulk).not.toHaveBeenCalled();
@@ -178,5 +189,52 @@ describe('qase_ci_report — defaults', () => {
     await invoke({ code: 'DEMO', title: 'CI #1', results: passing(2) });
 
     expect(mockCreateRun.mock.calls[0][1]).toMatchObject({ is_autotest: true });
+  });
+});
+
+describe('qase_ci_report — API v2 shape', () => {
+  it('refuses a result without title before creating a run', async () => {
+    await expect(
+      invoke({ code: 'DEMO', title: 'CI #1', results: [{ case_id: 1, status: 'passed' }] }),
+    ).rejects.toThrow(/title is required/);
+    expect(mockCreateRun).not.toHaveBeenCalled();
+  });
+
+  it('creates the run without cases when no result has a case_id', async () => {
+    await invoke({
+      code: 'DEMO',
+      title: 'CI #1',
+      results: [
+        { title: 'New test A', status: 'passed' },
+        { title: 'New test B', status: 'failed' },
+      ],
+    });
+    expect(mockCreateRun.mock.calls[0][1]).not.toHaveProperty('cases');
+  });
+
+  it('opens the run on the distinct cases it reports', async () => {
+    await invoke({
+      code: 'DEMO',
+      title: 'CI #1',
+      results: [
+        { title: 'A', case_id: 3, status: 'passed' },
+        { title: 'A again', case_id: 3, status: 'failed' },
+        { title: 'B', status: 'passed' },
+      ],
+    });
+    expect(mockCreateRun.mock.calls[0][1].cases).toEqual([3]);
+  });
+
+  it('lists failed results by title in the summary', async () => {
+    const result = await invoke({
+      code: 'DEMO',
+      title: 'CI #1',
+      results: [
+        { title: 'Checkout total', case_id: 9, status: 'failed', comment: 'off by one' },
+        { title: 'New flaky test', status: 'failed' },
+      ],
+    });
+    expect(summaryText(result)).toMatch(/Checkout total \(#9\) — off by one/);
+    expect(summaryText(result)).toMatch(/New flaky test/);
   });
 });

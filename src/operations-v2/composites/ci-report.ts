@@ -5,6 +5,14 @@ import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { CiReportOutput } from '../../utils/output-schemas.js';
 import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
+import {
+  ResultInputSchema,
+  checkResults,
+  needsCustomFieldTitles,
+  loadCustomFieldTitles,
+  toResultCreate,
+  sendResults,
+} from '../write/results-v2.js';
 
 const CONTEXT = 'CI report';
 
@@ -18,16 +26,6 @@ const RESULTS_PER_CALL = 200;
  */
 const MAX_RESULTS = 2000;
 
-const CaseResultSchema = z.object({
-  case_id: z.number().int().positive(),
-  status: z.enum(['passed', 'failed', 'blocked', 'skipped', 'invalid']),
-  comment: z.string().optional(),
-  time_ms: z.number().int().min(0).optional(),
-  stacktrace: z.string().optional(),
-  defect: z.boolean().optional(),
-  attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
-});
-
 const Schema = z.object({
   code: ProjectCodeSchema,
   title: z.string().min(1).max(255).describe('Run title (e.g., "CI Build #1234")'),
@@ -38,7 +36,7 @@ const Schema = z.object({
     .optional()
     .describe('ID of the environment the build ran against'),
   results: z
-    .array(CaseResultSchema)
+    .array(ResultInputSchema)
     .min(1)
     .max(
       MAX_RESULTS,
@@ -69,18 +67,42 @@ async function handler(rawArgs: unknown) {
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`)
       .join('; ');
-    throw createToolError(`Invalid arguments — ${details}`, CONTEXT);
+    const noTitle = parsed.error.issues.some((i) => i.path.at(-1) === 'title' && i.path.length > 1);
+    throw createToolError(
+      `Invalid arguments — ${details}` +
+        (noTitle
+          ? ". title is required for every result: the test's name; for an existing case take it from qase_get"
+          : ''),
+      CONTEXT,
+    );
   }
 
   const client = getApiClient();
   const { code, title, environment_id, results, complete, is_autotest } = parsed.data;
 
+  // Everything that can refuse the report does so before a run exists.
+  let fieldTitles = new Map<string, string>();
+  if (needsCustomFieldTitles(results)) {
+    const loaded = await toResultAsync(loadCustomFieldTitles(client));
+    fieldTitles = loaded.match(
+      (t) => t,
+      (e) => {
+        throw createToolError(e, CONTEXT);
+      },
+    );
+  }
+  checkResults(results, fieldTitles);
+  const models = results.map((r) => toResultCreate(r, fieldTitles));
+
   // Step 1: Create run
-  const runPayload: any = {
-    title,
-    is_autotest,
-    cases: results.map((r) => r.case_id),
-  };
+  const cases = [...new Set(results.flatMap((r) => (r.case_id === undefined ? [] : [r.case_id])))];
+  const runPayload: {
+    title: string;
+    is_autotest: boolean;
+    cases?: number[];
+    environment_id?: number;
+  } = { title, is_autotest };
+  if (cases.length) runPayload.cases = cases;
   if (environment_id) runPayload.environment_id = environment_id;
 
   const runRes = await toResultAsync(client.runs.createRun(code, runPayload));
@@ -97,16 +119,14 @@ async function handler(rawArgs: unknown) {
   // batch is split here rather than refused because a finished suite of more
   // than RESULTS_PER_CALL tests is the ordinary case, and refusing it would
   // send the agent back to the three-call sequence this tool replaces.
-  const batches: (typeof results)[] = [];
-  for (let i = 0; i < results.length; i += RESULTS_PER_CALL) {
-    batches.push(results.slice(i, i + RESULTS_PER_CALL));
+  const batches: (typeof models)[] = [];
+  for (let i = 0; i < models.length; i += RESULTS_PER_CALL) {
+    batches.push(models.slice(i, i + RESULTS_PER_CALL));
   }
 
   let recorded = 0;
   for (const batch of batches) {
-    const bulkRes = await toResultAsync(
-      client.results.createResultBulk(code, runId, { results: batch as any }),
-    );
+    const bulkRes = await toResultAsync(sendResults(client, code, runId, batch));
     bulkRes.match(
       () => {
         recorded += batch.length;
@@ -166,8 +186,9 @@ async function handler(rawArgs: unknown) {
   if (failed > 0) {
     lines.push('', '**Failed cases:**');
     for (const r of results.filter((r) => r.status === 'failed')) {
+      const caseRef = r.case_id === undefined ? '' : ` (#${r.case_id})`;
       const comment = r.comment ? ` — ${r.comment}` : '';
-      lines.push(`- Case #${r.case_id}${comment}`);
+      lines.push(`- ${r.title}${caseRef}${comment}`);
     }
   }
 
@@ -180,13 +201,17 @@ toolRegistry.register({
   name: 'qase_ci_report',
   title: 'Report CI results',
   description:
-    'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs a numeric `case_id` and a status; batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
+    'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs `title` (the name of the test) and a status slug, and `case_id` to link a case; batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
   help:
     'Report a whole CI run in one call: creates the run, records every result, and completes it. ' +
     'This is the tool for a pipeline that has just finished — it replaces qase_run_create, then ' +
     'qase_result_record, then qase_run_complete, and leaves no half-open run behind if the agent ' +
-    'stops early. Each result needs a numeric `case_id` plus a status, and may carry duration, ' +
-    'comment, stacktrace and attachment hashes. Use qase_result_record instead when the run ' +
+    'stops early. Results take the same shape as in qase_result_record: `title` (the name of the ' +
+    'test, required; for an existing case take it from qase_get), a status slug, `case_id` to ' +
+    'link a case, and optionally duration, comment, stacktrace, steps, fields, params and ' +
+    'attachment hashes. A result without `case_id` finds or creates a case by title when the ' +
+    'project auto-creates cases from results. The run is opened on the cases the results name. ' +
+    'Use qase_result_record instead when the run ' +
     'already exists and results arrive in stages; use qase_run_create when you need the run left ' +
     `open. A batch larger than ${RESULTS_PER_CALL} is split across requests for you, up to ` +
     `${MAX_RESULTS} results in one report. Cost: one tool call covering three API operations, ` +

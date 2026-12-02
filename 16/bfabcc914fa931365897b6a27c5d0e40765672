@@ -1,0 +1,33 @@
+src/operations-v2/write/results-v2.ts
+  s_4e036c75b3a542::t_41b8039be8b858 46-48,69-72,117-136
+  s_4e036c75b3a542::t_a8623b04ac0817 137-139
+src/utils/case-enums.ts
+  s_4e036c75b3a542::t_41b8039be8b858 180,184,189-190,192,194-206,208-213
+src/operations-v2/composites/ci-report.ts
+  s_4e036c75b3a542::t_41b8039be8b858 4,14,77,85-94
+src/operations-v2/write/results.ts
+  s_4e036c75b3a542::t_41b8039be8b858 4,13,70,78-87
+  s_4e036c75b3a542::t_263922b6436576 130,137
+src/operations-v2/write/results-v2.test.ts
+  s_4e036c75b3a542::t_fc1978d1353c99 16,401-440
+  s_4e036c75b3a542::t_124157267bcf85 441
+src/operations-v2/write/results.test.ts
+  s_4e036c75b3a542::t_fc1978d1353c99 34-36,168-188
+  s_4e036c75b3a542::t_eef122e51b2aed 33,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "16bfabcc914fa931365897b6a27c5d0e40765672",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "unknown"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

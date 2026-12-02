@@ -30,6 +30,11 @@ import {
   SharedParametersApi,
   ReviewsApi,
 } from 'qase-api-client';
+import {
+  Configuration as ConfigurationV2,
+  ResultsApi as ResultsApiV2,
+  CustomFieldsApi as CustomFieldsApiV2,
+} from 'qase-api-v2-client';
 import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
 import { createKeepAliveAgent, attachRetry, attachInflightDedupe } from '../http/index.js';
 import { isJwt } from '../auth/token-type.js';
@@ -85,6 +90,8 @@ class QaseApiClient {
   readonly users: UsersApi;
   readonly sharedParameters: SharedParametersApi;
   readonly reviews: ReviewsApi;
+  readonly resultsV2: ResultsApiV2;
+  readonly customFieldsV2: CustomFieldsApiV2;
 
   private readonly token: string;
   private readonly host: string;
@@ -191,6 +198,15 @@ class QaseApiClient {
     this.users = new UsersApi(cfg, basePath, this.axiosInstance);
     this.sharedParameters = new SharedParametersApi(cfg, basePath, this.axiosInstance);
     this.reviews = new ReviewsApi(cfg, basePath, this.axiosInstance);
+
+    // Same axios instance, so v2 calls share auth, User-Agent, retries and headers.
+    const basePathV2 = `${config.host}/v2`;
+    const cfgV2 = new ConfigurationV2({
+      ...(jwtToken ? {} : { apiKey: config.token }),
+      basePath: basePathV2,
+    });
+    this.resultsV2 = new ResultsApiV2(cfgV2, basePathV2, this.axiosInstance);
+    this.customFieldsV2 = new CustomFieldsApiV2(cfgV2, basePathV2, this.axiosInstance);
   }
 
   /**
@@ -349,3 +365,4 @@ export function resetClientInstance(): void {
 }
 
 export { QaseApiClient };
+export { isRouteMissing } from './v2-fallback.js';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
+import { withV1Fallback } from '../../client/v2-fallback.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
@@ -253,7 +254,10 @@ async function handler(args: z.infer<typeof Schema>) {
         client.environment.getEnvironments(code, undefined, undefined, limit, offset),
       ),
       collect((limit, offset) =>
-        client.customFields.getCustomFields(undefined, undefined, limit, offset),
+        withV1Fallback<any>(
+          () => client.customFieldsV2.getCustomFieldsV2(undefined, undefined, limit, offset),
+          () => client.customFields.getCustomFields(undefined, undefined, limit, offset),
+        ),
       ),
       // Previously called with no limit at all, so the API's own (smaller)
       // default silently applied.

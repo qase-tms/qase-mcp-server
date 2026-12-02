@@ -16,6 +16,7 @@ const mockGetSuites = jest.fn();
 const mockGetMilestones = jest.fn();
 const mockGetEnvironments = jest.fn();
 const mockGetCustomFields = jest.fn();
+const mockGetCustomFieldsV1 = jest.fn();
 const mockGetUsers = jest.fn();
 
 jest.mock('../../client/index.js', () => ({
@@ -24,7 +25,8 @@ jest.mock('../../client/index.js', () => ({
     suites: { getSuites: mockGetSuites },
     milestones: { getMilestones: mockGetMilestones },
     environment: { getEnvironments: mockGetEnvironments },
-    customFields: { getCustomFields: mockGetCustomFields },
+    customFieldsV2: { getCustomFieldsV2: mockGetCustomFields },
+    customFields: { getCustomFields: mockGetCustomFieldsV1 },
     users: { getUsers: mockGetUsers },
   }),
 }));
@@ -99,9 +101,7 @@ describe('qase_project_context — coverage reporting', () => {
 
     expect(result.coverage.suites).toEqual({ total: 3, loaded: 3, truncated: false });
     expect(result.coverage.users).toEqual({ total: 4, loaded: 4, truncated: false });
-    expect(
-      Object.values(result.coverage).every((c: any) => c.truncated === false),
-    ).toBe(true);
+    expect(Object.values(result.coverage).every((c: any) => c.truncated === false)).toBe(true);
   });
 
   it('flags truncation instead of silently dropping entities', async () => {
@@ -292,5 +292,36 @@ describe('qase_project_context — custom fields', () => {
     const result = structured(await invoke({ code: 'DEMO' }));
 
     expect(result.coverage.custom_fields.truncated).toBe(true);
+  });
+});
+
+describe('qase_project_context — custom fields through API v2', () => {
+  it('falls back to v1 when /v2 is missing', async () => {
+    mockGetCustomFields.mockImplementation(() =>
+      Promise.reject(
+        Object.assign(new Error('404'), {
+          isAxiosError: true,
+          response: {
+            status: 404,
+            data: { message: 'The route api/v2/custom_field could not be found.' },
+          },
+        }),
+      ),
+    );
+    mockGetCustomFieldsV1.mockImplementation(() =>
+      Promise.resolve({
+        data: {
+          status: true,
+          result: {
+            total: 1,
+            entities: [{ id: 9, title: 'V1', is_enabled_for_all_projects: true }],
+          },
+        },
+      }),
+    );
+
+    const result = structured(await invoke({ code: 'DEMO' }));
+
+    expect(result.custom_fields.entities.map((f: any) => f.id)).toEqual([9]);
   });
 });

@@ -15,6 +15,8 @@ const mockGetCase = jest.fn();
 const mockGetRun = jest.fn();
 const mockGetSuite = jest.fn();
 const mockGetSharedParameter = jest.fn();
+const mockGetCustomFieldV2 = jest.fn();
+const mockGetCustomFieldV1 = jest.fn();
 
 jest.mock('../../client/index.js', () => ({
   getApiClient: () => ({
@@ -22,6 +24,8 @@ jest.mock('../../client/index.js', () => ({
     runs: { getRun: mockGetRun },
     suites: { getSuite: mockGetSuite },
     sharedParameters: { getSharedParameter: mockGetSharedParameter },
+    customFieldsV2: { getCustomFieldV2: mockGetCustomFieldV2 },
+    customFields: { getCustomField: mockGetCustomFieldV1 },
   }),
 }));
 
@@ -149,5 +153,31 @@ describe('qase_get — missing arguments', () => {
   it('says id is required instead of the client library message', async () => {
     await expect(invoke({ entity: 'case', code: 'DEMO' })).rejects.toThrow(/^id is required/);
     expect(mockGetCase).not.toHaveBeenCalled();
+  });
+});
+
+describe('qase_get — custom fields through API v2', () => {
+  it('reads a custom field through v2', async () => {
+    mockGetCustomFieldV2.mockReset().mockImplementation(ok({ id: 1, value: [{ id: 3 }] }));
+    const r: any = await invoke({ entity: 'custom_field', id: 1 });
+    expect(mockGetCustomFieldV2).toHaveBeenCalledWith(1);
+    expect(JSON.stringify(r)).toContain('"value":[{"id":3}]');
+  });
+
+  it('falls back to v1 when /v2 is missing', async () => {
+    mockGetCustomFieldV2.mockReset().mockImplementation(() =>
+      Promise.reject(
+        Object.assign(new Error('404'), {
+          isAxiosError: true,
+          response: {
+            status: 404,
+            data: { message: 'The route api/v2/custom_field/1 could not be found.' },
+          },
+        }),
+      ),
+    );
+    mockGetCustomFieldV1.mockReset().mockImplementation(ok({ id: 1, value: '[]' }));
+    await invoke({ entity: 'custom_field', id: 1 });
+    expect(mockGetCustomFieldV1).toHaveBeenCalledWith(1);
   });
 });

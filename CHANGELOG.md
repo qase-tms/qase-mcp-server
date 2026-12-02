@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0]
+
+### Changed
+
+- **Results are written through Qase API v2**, the way the Qase reporters send them. `qase_result_record` and `qase_ci_report` now take the reporter shape, which changes their input:
+  - `title` is **required** for every result — the test's name. For an existing case pass its title (`qase_get`). **New behaviour:** in a project with "update test cases from results" turned on, the case now takes the title, steps and case fields sent with the result, as it does for the Qase reporters. Through v1 these tools sent only the case ID, so results never changed a case. Pass the case's own title and steps to leave it as it is.
+  - `status` is a result status of the workspace: passed, failed, blocked, skipped, invalid, or one the workspace added. A title such as "Not ready" is sent as its slug `not_ready`; an unknown status is refused before anything is written, with the list of valid ones. It was a fixed list.
+  - Steps carry their own `action` (plus `expected_result`, `input_data`, a status, comment, attachments and nested steps). The `position`-only step form is gone.
+  - `case_id` is optional in `qase_ci_report` too: a result without it finds or creates a case by title when the project auto-creates cases from results, and `suite` gives its suite path. The run is opened on the cases the results name.
+  - New: `fields` (case fields by name; custom fields by title, option slugs comma-separated), `params`, `param_groups`, `suite` and `id`. Every result gets an idempotency `id` unless one is passed. `custom_field` still takes values keyed by custom field ID; they are sent by title.
+  - A self-hosted Qase without API v2 gets the same results through v1.
+- **Custom fields are read through API v2** in `qase_get`, `qase_list` and `qase_project_context`. A field's options (`value`) come back as an array, with snake_case keys, instead of a JSON string.
+
+- **`qase_list` takes `run_id` as a filter on results**, as an alias of `run`: it is the name of the field on a result, and agents reach for it.
+
+### Unchanged
+
+- `qase_result_update`, `qase_result_delete` and custom field create, update and delete stay on API v1, which has no v2 counterpart.
+
 ## [3.4.5]
 
 ### Fixed

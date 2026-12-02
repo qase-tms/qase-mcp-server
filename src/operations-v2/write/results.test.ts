@@ -18,11 +18,35 @@ setTestEnv();
 
 const mockCreateResult = jest.fn();
 const mockCreateResultBulk = jest.fn();
+const mockGetCustomFields = jest.fn();
 
+// Results are written through API v2; the v1 names stay for the v1 fallback.
 jest.mock('../../client/index.js', () => ({
   getApiClient: () => ({
-    results: { createResult: mockCreateResult, createResultBulk: mockCreateResultBulk },
+    resultsV2: { createResultV2: mockCreateResult, createResultsV2: mockCreateResultBulk },
+    results: {},
+    systemFields: {
+      getSystemFields: () =>
+        Promise.resolve({
+          data: {
+            result: [
+              {
+                slug: 'priority',
+                options: [{ id: 1, slug: 'high', title: 'High' }],
+              },
+              {
+                slug: 'result_status',
+                options: ['passed', 'failed', 'blocked', 'skipped', 'invalid', 'not_ready'].map(
+                  (slug, id) => ({ id: id + 1, slug, title: slug.replace('_', ' ') }),
+                ),
+              },
+            ],
+          },
+        }),
+    },
+    customFieldsV2: { getCustomFieldsV2: mockGetCustomFields },
   }),
+  isRouteMissing: () => false,
 }));
 
 import './results.js';
@@ -34,7 +58,11 @@ function invoke(args: Record<string, unknown>) {
 }
 
 const passing = (count: number) =>
-  Array.from({ length: count }, (_, i) => ({ case_id: i + 1, status: 'passed' }));
+  Array.from({ length: count }, (_, i) => ({
+    title: `Test ${i + 1}`,
+    case_id: i + 1,
+    status: 'passed',
+  }));
 
 const sentResults = () => mockCreateResultBulk.mock.calls[0][2].results as unknown[];
 
@@ -43,6 +71,11 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(() => Promise.resolve({ data: { result: { hash: 'abc' } } }));
   mockCreateResultBulk.mockReset().mockImplementation(() => Promise.resolve({ data: {} }));
+  mockGetCustomFields
+    .mockReset()
+    .mockImplementation(() =>
+      Promise.resolve({ data: { result: { total: 1, entities: [{ id: 58, title: 'Browser' }] } } }),
+    );
 });
 
 describe('qase_result_record — batch ceiling', () => {
@@ -90,10 +123,67 @@ describe('qase_result_record — validation', () => {
     expect(mockCreateResultBulk).not.toHaveBeenCalled();
   });
 
-  it('rejects a result with an unknown status', async () => {
+  it('refuses a result without title before calling the API', async () => {
     await expect(
-      invoke({ code: 'DEMO', run_id: 7, results: [{ case_id: 1, status: 'flaky' }] }),
-    ).rejects.toThrow(/status/i);
+      invoke({ code: 'DEMO', run_id: 7, results: [{ case_id: 1, status: 'passed' }] }),
+    ).rejects.toThrow(/title is required/);
     expect(mockCreateResult).not.toHaveBeenCalled();
+  });
+
+  it('sends a custom status slug as is', async () => {
+    await invoke({
+      code: 'DEMO',
+      run_id: 7,
+      results: [{ title: 'T', case_id: 1, status: 'not_ready' }],
+    });
+    expect(mockCreateResult.mock.calls[0][2]).toMatchObject({
+      title: 'T',
+      testops_ids: [1],
+      execution: { status: 'not_ready' },
+    });
+  });
+
+  it('loads custom field titles only when custom_field is used', async () => {
+    await invoke({ code: 'DEMO', run_id: 7, results: passing(1) });
+    expect(mockGetCustomFields).not.toHaveBeenCalled();
+
+    await invoke({
+      code: 'DEMO',
+      run_id: 7,
+      results: [{ title: 'T', status: 'passed', custom_field: { '58': 'chrome' } }],
+    });
+    expect(mockGetCustomFields).toHaveBeenCalledTimes(1);
+    expect(mockCreateResult.mock.calls[1][2].fields).toEqual({ Browser: 'chrome' });
+  });
+});
+
+describe('qase_result_record — statuses', () => {
+  it('refuses an unknown status before calling the API', async () => {
+    await expect(
+      invoke({ code: 'DEMO', run_id: 7, results: [{ title: 'T', status: 'pass' }] }),
+    ).rejects.toThrow(/not a result status.*passed/);
+    expect(mockCreateResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('qase_result_record — review of the benchmark', () => {
+  it('tells the agent to read a case title with qase_get, not qql_search', async () => {
+    const error = await (
+      invoke({
+        code: 'DEMO',
+        run_id: 7,
+        results: [{ case_id: 1, status: 'passed' }],
+      }) as Promise<unknown>
+    ).catch((e: Error) => e);
+    expect((error as Error).message).toMatch(/qase_get.*not qql_search/);
+  });
+
+  it('sends a system field title in fields as its slug', async () => {
+    await invoke({
+      code: 'DEMO',
+      run_id: 7,
+      results: [{ title: 'T', case_id: 1, status: 'passed', fields: { priority: 'High' } }],
+    });
+    expect(mockCreateResult.mock.calls[0][2].fields).toEqual({ priority: 'high' });
   });
 });

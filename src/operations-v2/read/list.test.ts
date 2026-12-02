@@ -308,13 +308,13 @@ describe('qase_list workspace records and unpaged lists', () => {
     await list({ entity: 'author', order: 'oldest', filters: { search: 'ann', type: 'user' } });
     expect(api.authors.getAuthors).toHaveBeenCalledWith('ann', 'user', 25, 0);
 
-    api.customFields = { getCustomFields: endpoint(rows(1)) };
+    api.customFieldsV2 = { getCustomFieldsV2: endpoint(rows(1)) };
     await list({
       entity: 'custom_field',
       order: 'oldest',
       filters: { entity: 'case', type: 'string' },
     });
-    expect(api.customFields.getCustomFields).toHaveBeenCalledWith('case', 'string', 25, 0);
+    expect(api.customFieldsV2.getCustomFieldsV2).toHaveBeenCalledWith('case', 'string', 25, 0);
   });
 
   it('shared_parameter passes code as a project filter', async () => {
@@ -477,5 +477,50 @@ describe('qase_list result end-time filters', () => {
     await expect(
       list({ entity: 'result', code: 'DEMO', filters: { from_end_time: 'yesterday' } }),
     ).rejects.toThrow(/Expected: .*YYYY-MM-DD HH:MM:SS/);
+  });
+});
+
+describe('qase_list custom fields through API v2', () => {
+  const routeMissing = () =>
+    Promise.reject(
+      Object.assign(new Error('404'), {
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: { message: 'The route api/v2/custom_field could not be found.' },
+        },
+      }),
+    );
+
+  it('returns value as an array of options', async () => {
+    const options = [{ id: 3, title: 'Val 1', slug: 'new' }];
+    api.customFieldsV2 = {
+      getCustomFieldsV2: endpoint([{ id: 1, title: 'Selectbox', value: options }]),
+    };
+    const r = await list({ entity: 'custom_field', order: 'oldest', fields: ['*'] });
+    expect(r.structuredContent.items[0].value).toEqual(options);
+  });
+
+  it('falls back to v1 when /v2 is missing', async () => {
+    api.customFieldsV2 = { getCustomFieldsV2: jest.fn(routeMissing) };
+    api.customFields = { getCustomFields: endpoint(rows(2)) };
+    const r = await list({ entity: 'custom_field', order: 'oldest' });
+    expect(r.structuredContent.count).toBe(2);
+  });
+});
+
+describe('qase_list filter aliases', () => {
+  // Agents write run_id (the field name on a result) where the list filter is `run`.
+  it('takes run_id on results as run', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({ entity: 'result', code: 'DEMO', order: 'oldest', filters: { run_id: 42 } });
+    expect(api.results.getResults.mock.calls[0][2]).toBe('42');
+  });
+
+  it('refuses run_id together with run', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await expect(
+      list({ entity: 'result', code: 'DEMO', filters: { run_id: 1, run: 2 } }),
+    ).rejects.toThrow(/run_id.*run/);
   });
 });

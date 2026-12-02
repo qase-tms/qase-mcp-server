@@ -4,6 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { changesOf } from './update-guard.js';
+import { ResultInputSchema, invalidArguments, prepareResults, sendResults } from './results-v2.js';
 
 const CONTEXT = 'result operation';
 
@@ -23,23 +24,11 @@ const ResultStepSchema = z.object({
   attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
 });
 
-const SingleResultSchema = z.object({
-  case_id: z.number().int().positive().optional(),
-  status: z.enum(['passed', 'failed', 'blocked', 'skipped', 'invalid']),
-  comment: z.string().optional(),
-  stacktrace: z.string().optional(),
-  time_ms: z.number().int().min(0).optional(),
-  defect: z.boolean().optional(),
-  steps: z.array(ResultStepSchema).optional(),
-  attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
-  custom_field: z.record(z.string(), z.any()).optional(),
-});
-
 const RecordSchema = z.object({
   code: ProjectCodeSchema,
   run_id: IdSchema.describe('Run ID to record results into'),
   results: z
-    .array(SingleResultSchema)
+    .array(ResultInputSchema)
     .min(1)
     .max(
       MAX_RESULTS,
@@ -57,35 +46,17 @@ const DeleteSchema = z.object({
 
 async function record(rawArgs: unknown) {
   // Tool handlers get raw MCP arguments — the registry only turns the schema
-  // into JSON Schema for the protocol, so nothing has checked them yet. An
-  // oversized batch has to fail here to fail at all.
+  // into JSON Schema for the protocol, so an oversized batch has to fail here.
   const parsed = RecordSchema.safeParse(rawArgs);
-  if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`)
-      .join('; ');
-    throw createToolError(`Invalid arguments — ${details}`, CONTEXT);
-  }
+  if (!parsed.success) throw invalidArguments(parsed.error.issues, CONTEXT);
 
   const client = getApiClient();
-  const { code, run_id, results } = parsed.data;
+  const { code, run_id } = parsed.data;
+  const { results, models } = await prepareResults(client, parsed.data.results, CONTEXT);
 
-  if (results.length === 1) {
-    const single = results[0];
-    const res = await toResultAsync(client.results.createResult(code, run_id, single as any));
-    return res.match(
-      (r) => r.data.result,
-      (e) => {
-        throw createToolError(e, CONTEXT);
-      },
-    );
-  }
-
-  const res = await toResultAsync(
-    client.results.createResultBulk(code, run_id, { results: results as any }),
-  );
+  const res = await toResultAsync(sendResults(client, code, run_id, models));
   return res.match(
-    () => ({ success: true, count: results.length }),
+    (sent) => (results.length === 1 ? sent.single : { success: true, count: results.length }),
     (e) => {
       throw createToolError(e, CONTEXT);
     },
@@ -109,20 +80,31 @@ toolRegistry.register({
   name: 'qase_result_record',
   title: 'Record test results',
   description:
-    'Record up to 200 results into an existing run — status, duration, comment, stacktrace, attachments — in one call, not one per test. Status is a label only: passed, failed, blocked, skipped, invalid. If the run does not exist yet and the job is finished, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.',
+    "Record up to 200 results into an existing run in one call, not one per test. Each result needs `title` (the test's name; for an existing case read it with qase_get — qql_search misses cases created minutes ago) and a status; `case_id` links it to a case. In a project that updates cases from results, the case takes this title, steps and fields. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
   help:
-    `Record up to ${MAX_RESULTS} results into an existing run. A case says what should be tested; ` +
-    'a result says what happened when it ran — status, duration, comment, stacktrace, ' +
-    'attachments — so a result always needs a run to live in. Pass several results in one call ' +
-    'rather than calling once per test: the tool takes a list and sends them together. ' +
+    `Record up to ${MAX_RESULTS} results into an existing run, through Qase API v2 as the Qase ` +
+    'reporters do. A case says what should be tested; a result says what happened when it ran. ' +
+    'Pass several results in one call rather than calling once per test. ' +
     `${MAX_RESULTS} is the ceiling for one call, and a longer list is refused before anything is ` +
-    'written — split it into consecutive calls rather than dropping the tail. If the run does ' +
-    'not exist yet and this is a finished CI job, qase_ci_report is the single call that creates ' +
-    'the run, records the results and completes it, and it splits a larger batch for you. ' +
-    'Status is a label, one of "passed", "failed", ' +
-    '"blocked", "skipped" or "invalid" — unlike the case enums, numeric IDs are not accepted ' +
-    'here. Cost: one API call for the whole list, about 0.5s for a small ' +
-    'batch, growing with payload rather than with the number of results.',
+    'written — split it into consecutive calls. Every result needs `title`, the name of the test: ' +
+    'for an existing case pass its title, read with qase_get (qql_search misses cases created minutes ago). With the project setting that ' +
+    'updates cases from results turned on, the case takes the title, steps and fields sent here; ' +
+    "that is the project's choice, not this tool's. Without `case_id` the result finds or creates a " +
+    'case by title when the project auto-creates cases from results; `suite` gives its suite path. ' +
+    '`status` is a result status of the workspace — passed, failed, blocked, skipped, invalid, or ' +
+    'one the workspace added (qase_list entity "system_field", field result_status); a title such ' +
+    'as "Not ready" is sent as its slug, and an unknown status is refused before anything is ' +
+    'written. `time_ms` is the duration. With `defect: true` on a failed result Qase files the ' +
+    'defect itself, so do not also call qase_triage_defect. Steps carry ' +
+    'their own `action` and a status (passed, failed, blocked, skipped, in_progress; invalid is ' +
+    'sent as failed), and may nest. `fields` sets case fields by name — description, ' +
+    'preconditions, postconditions, layer, severity, priority, behavior, type, muted, is_flaky, ' +
+    'tags (comma-separated) — or a custom field by its title, with option slugs comma-separated; ' +
+    '`custom_field` takes the same values keyed by custom field ID. `params` and `param_groups` ' +
+    '(two or more names per group) record the parameters. Each result gets an idempotency `id` ' +
+    'unless you pass one, so the same id is never recorded twice. If the run does not exist yet ' +
+    'and this is a finished CI job, qase_ci_report creates, records and completes it in one call. ' +
+    'Cost: one API call for the whole list, about 0.5s for a small batch.',
   schema: RecordSchema,
   handler: record,
   effect: 'create',

@@ -8,6 +8,7 @@
 
 import { z } from 'zod';
 import type { getApiClient } from '../../client/index.js';
+import { withV1Fallback } from '../../client/v2-fallback.js';
 
 type Client = ReturnType<typeof getApiClient>;
 type Filters = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -26,6 +27,8 @@ export interface ListEntity {
   paginated: boolean;
   /** Related records the list endpoint can embed, for `include`. */
   include?: string[];
+  /** Names agents use for a filter → the filter's own name. */
+  aliases?: Record<string, string>;
   fetch(
     client: Client,
     code: string | undefined,
@@ -176,6 +179,8 @@ export const LIST_ENTITIES = {
       from_end_time: endTime,
       to_end_time: endTime,
     },
+    // A result's own field is run_id; the list filter is run.
+    aliases: { run_id: 'run' },
     defaultFields: ['hash', 'run_id', 'case_id', 'status', 'end_time', 'time_spent_ms'],
     fetch: (c, code, f, limit, offset) =>
       page(
@@ -339,7 +344,12 @@ export const LIST_ENTITIES = {
     },
     defaultFields: ['id', 'title', 'entity', 'type', 'is_required', 'projects_codes'],
     fetch: (c, _code, f, limit, offset) =>
-      page(c.customFields.getCustomFields(f.entity, f.type, limit, offset)),
+      page(
+        withV1Fallback<{ data: { result?: any } }>(
+          () => c.customFieldsV2.getCustomFieldsV2(f.entity, f.type, limit, offset),
+          () => c.customFields.getCustomFields(f.entity, f.type, limit, offset),
+        ),
+      ),
   },
   shared_parameter: {
     scope: 'global',

@@ -176,3 +176,39 @@ export async function resetCaseEnumCacheForTest(): Promise<void> {
   const cache = await getCache();
   await cache.delete(systemFieldsKey());
 }
+
+function dictionaryKey(): string {
+  return buildCacheKey({
+    host: process.env.QASE_API_DOMAIN || 'api.qase.io',
+    tenantId: hashToken(getEffectiveToken()),
+    resource: 'system_field_slugs',
+  });
+}
+
+/**
+ * Every system field with options: field slug → (option slug or title,
+ * lower-cased → option slug). The v2 result API takes only option slugs.
+ */
+export async function getSystemFieldSlugs(): Promise<Map<string, Map<string, string>>> {
+  const cache = await getCache();
+  const key = dictionaryKey();
+  let entries = await cache.get<Array<[string, Array<[string, string]>]>>(key);
+  if (!entries) {
+    const response = await getApiClient().systemFields.getSystemFields();
+    entries = (response.data.result as SystemFieldResponse[]).map((field) => {
+      const options: Array<[string, string]> = [];
+      for (const opt of field.options ?? []) {
+        options.push([opt.slug.toLowerCase(), opt.slug]);
+        if (opt.title) options.push([opt.title.toLowerCase(), opt.slug]);
+      }
+      return [field.slug, options];
+    });
+    await cache.set(key, entries, SYSTEM_FIELDS_TTL_MS);
+  }
+  return new Map(entries.map(([field, options]) => [field, new Map(options)]));
+}
+
+/** The workspace's result statuses, slug or title (lower-cased) → slug. */
+export async function getResultStatusSlugs(): Promise<Map<string, string>> {
+  return (await getSystemFieldSlugs()).get('result_status') ?? new Map();
+}

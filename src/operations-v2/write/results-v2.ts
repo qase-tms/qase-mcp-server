@@ -43,8 +43,9 @@ export const ResultInputSchema = z.object({
     .min(1)
     .max(255)
     .describe(
-      "The test's name — required. For an existing case pass its title (qase_get); with the " +
-        "project's auto-update on, the case takes this title.",
+      "The test's name — required. For an existing case pass its title, read with qase_get " +
+        '(not qql_search, which misses cases created minutes ago); in a project that updates ' +
+        'cases from results, the case takes this title.',
     ),
   case_id: z.number().int().positive().optional().describe('Case the result belongs to'),
   status: z
@@ -65,8 +66,10 @@ export const ResultInputSchema = z.object({
     .optional()
     .describe(
       'Case fields by name: description, preconditions, postconditions, layer, severity, ' +
-        'priority, behavior, type, muted, is_flaky, tags (comma-separated), or a custom field by ' +
-        'its title, with option slugs comma-separated',
+        'priority, behavior, type, muted, is_flaky, tags (comma-separated), or a case custom ' +
+        'field by its title, option slugs comma-separated. Stored with the result; system fields ' +
+        'also update the case where the project updates cases from results, custom fields never ' +
+        'do (qase_case_update sets them on the case)',
     ),
   custom_field: z
     .record(z.string(), z.string())
@@ -108,6 +111,29 @@ export function normalizeStatuses(
       );
     }
     return slug === r.status ? r : { ...r, status: slug };
+  });
+}
+
+/** The case fields in `fields` that v2 checks against the option slugs. */
+const DICTIONARY_FIELDS = ['priority', 'severity', 'layer', 'type', 'behavior'];
+
+/**
+ * Agents write option titles ("High"), v2 takes only slugs ("high"). A value
+ * that matches no option is left for the API to reject with its own message.
+ */
+export function normalizeFieldValues(
+  inputs: ResultInput[],
+  dictionary: Map<string, Map<string, string>>,
+): ResultInput[] {
+  return inputs.map((r) => {
+    if (!r.fields) return r;
+    let fields = r.fields;
+    for (const name of DICTIONARY_FIELDS) {
+      const value = r.fields[name];
+      const slug = value === undefined ? undefined : dictionary.get(name)?.get(value.toLowerCase());
+      if (slug !== undefined && slug !== value) fields = { ...fields, [name]: slug };
+    }
+    return fields === r.fields ? r : { ...r, fields };
   });
 }
 

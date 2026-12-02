@@ -13,6 +13,7 @@ import {
   sendResults,
   loadCustomFieldTitles,
   normalizeStatuses,
+  normalizeFieldValues,
   type ResultInput,
 } from './results-v2.js';
 import { isRouteMissing } from '../../client/v2-fallback.js';
@@ -395,5 +396,46 @@ describe('review fixes — custom field titles', () => {
     } as any);
     expect(getCustomFields.mock.calls[0][0]).toBe('case');
     expect(titles.get('5')).toBe('Browser');
+  });
+});
+
+describe('normalizeFieldValues', () => {
+  const dict = new Map([
+    [
+      'priority',
+      new Map([
+        ['high', 'high'],
+        ['not set', 'undefined'],
+      ]),
+    ],
+    ['severity', new Map([['critical', 'critical']])],
+    [
+      'layer',
+      new Map([
+        ['api', 'api'],
+        ['e2e', 'e2e'],
+      ]),
+    ],
+  ]);
+
+  it('sends a system field title as its slug', () => {
+    const [r] = normalizeFieldValues(
+      [input({ fields: { priority: 'High', severity: 'Critical', layer: 'API' } })],
+      dict,
+    );
+    expect(r.fields).toEqual({ priority: 'high', severity: 'critical', layer: 'api' });
+  });
+
+  it('leaves custom fields and unknown values as they are', () => {
+    const [r] = normalizeFieldValues(
+      [input({ fields: { priority: 'Urgent', Browser: 'Chrome' } })],
+      dict,
+    );
+    expect(r.fields).toEqual({ priority: 'Urgent', Browser: 'Chrome' });
+  });
+
+  it('leaves a result without fields alone', () => {
+    const r = input({});
+    expect(normalizeFieldValues([r], dict)[0]).toBe(r);
   });
 });

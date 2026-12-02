@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
-import { getResultStatusSlugs } from '../../utils/case-enums.js';
+import { getSystemFieldSlugs } from '../../utils/case-enums.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { CiReportOutput } from '../../utils/output-schemas.js';
@@ -11,6 +11,7 @@ import {
   checkResults,
   needsCustomFieldTitles,
   normalizeStatuses,
+  normalizeFieldValues,
   loadCustomFieldTitles,
   toResultCreate,
   sendResults,
@@ -73,7 +74,7 @@ async function handler(rawArgs: unknown) {
     throw createToolError(
       `Invalid arguments — ${details}` +
         (noTitle
-          ? ". title is required for every result: the test's name; for an existing case take it from qase_get"
+          ? ". title is required for every result: the test's name; for an existing case read it with qase_get, not qql_search, which misses cases created minutes ago"
           : ''),
       CONTEXT,
     );
@@ -81,15 +82,16 @@ async function handler(rawArgs: unknown) {
 
   const client = getApiClient();
   const { code, title, environment_id, complete, is_autotest } = parsed.data;
-  const slugs = await toResultAsync(getResultStatusSlugs());
-  const results = normalizeStatuses(
-    parsed.data.results,
-    slugs.match(
-      (m) => m,
-      (e) => {
-        throw createToolError(e, CONTEXT);
-      },
-    ),
+  const loaded = await toResultAsync(getSystemFieldSlugs());
+  const dictionary = loaded.match(
+    (m) => m,
+    (e) => {
+      throw createToolError(e, CONTEXT);
+    },
+  );
+  const results = normalizeFieldValues(
+    normalizeStatuses(parsed.data.results, dictionary.get('result_status') ?? new Map()),
+    dictionary,
   );
 
   // Everything that can refuse the report does so before a run exists.

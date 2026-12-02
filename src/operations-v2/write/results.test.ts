@@ -31,6 +31,10 @@ jest.mock('../../client/index.js', () => ({
           data: {
             result: [
               {
+                slug: 'priority',
+                options: [{ id: 1, slug: 'high', title: 'High' }],
+              },
+              {
                 slug: 'result_status',
                 options: ['passed', 'failed', 'blocked', 'skipped', 'invalid', 'not_ready'].map(
                   (slug, id) => ({ id: id + 1, slug, title: slug.replace('_', ' ') }),
@@ -159,5 +163,27 @@ describe('qase_result_record — statuses', () => {
       invoke({ code: 'DEMO', run_id: 7, results: [{ title: 'T', status: 'pass' }] }),
     ).rejects.toThrow(/not a result status.*passed/);
     expect(mockCreateResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('qase_result_record — review of the benchmark', () => {
+  it('tells the agent to read a case title with qase_get, not qql_search', async () => {
+    const error = await (
+      invoke({
+        code: 'DEMO',
+        run_id: 7,
+        results: [{ case_id: 1, status: 'passed' }],
+      }) as Promise<unknown>
+    ).catch((e: Error) => e);
+    expect((error as Error).message).toMatch(/qase_get.*not qql_search/);
+  });
+
+  it('sends a system field title in fields as its slug', async () => {
+    await invoke({
+      code: 'DEMO',
+      run_id: 7,
+      results: [{ title: 'T', case_id: 1, status: 'passed', fields: { priority: 'High' } }],
+    });
+    expect(mockCreateResult.mock.calls[0][2].fields).toEqual({ priority: 'high' });
   });
 });

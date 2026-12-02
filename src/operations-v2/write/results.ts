@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
-import { getResultStatusSlugs } from '../../utils/case-enums.js';
+import { getSystemFieldSlugs } from '../../utils/case-enums.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { changesOf } from './update-guard.js';
@@ -10,6 +10,7 @@ import {
   checkResults,
   needsCustomFieldTitles,
   normalizeStatuses,
+  normalizeFieldValues,
   loadCustomFieldTitles,
   toResultCreate,
   sendResults,
@@ -66,7 +67,7 @@ async function record(rawArgs: unknown) {
     throw createToolError(
       `Invalid arguments — ${details}` +
         (noTitle
-          ? ". title is required for every result: the test's name; for an existing case take it from qase_get"
+          ? ". title is required for every result: the test's name; for an existing case read it with qase_get, not qql_search, which misses cases created minutes ago"
           : ''),
       CONTEXT,
     );
@@ -74,15 +75,16 @@ async function record(rawArgs: unknown) {
 
   const client = getApiClient();
   const { code, run_id } = parsed.data;
-  const slugs = await toResultAsync(getResultStatusSlugs());
-  const results = normalizeStatuses(
-    parsed.data.results,
-    slugs.match(
-      (m) => m,
-      (e) => {
-        throw createToolError(e, CONTEXT);
-      },
-    ),
+  const loaded = await toResultAsync(getSystemFieldSlugs());
+  const dictionary = loaded.match(
+    (m) => m,
+    (e) => {
+      throw createToolError(e, CONTEXT);
+    },
+  );
+  const results = normalizeFieldValues(
+    normalizeStatuses(parsed.data.results, dictionary.get('result_status') ?? new Map()),
+    dictionary,
   );
 
   let titles = new Map<string, string>();
@@ -125,14 +127,14 @@ toolRegistry.register({
   name: 'qase_result_record',
   title: 'Record test results',
   description:
-    "Record up to 200 results into an existing run in one call, not one per test. Each result needs `title` (the test's name; for an existing case take it from qase_get) and a status; `case_id` links it to a case. In a project that updates cases from results, the case takes this title, steps and fields. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
+    "Record up to 200 results into an existing run in one call, not one per test. Each result needs `title` (the test's name; for an existing case read it with qase_get — qql_search misses cases created minutes ago) and a status; `case_id` links it to a case. In a project that updates cases from results, the case takes this title, steps and fields. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
   help:
     `Record up to ${MAX_RESULTS} results into an existing run, through Qase API v2 as the Qase ` +
     'reporters do. A case says what should be tested; a result says what happened when it ran. ' +
     'Pass several results in one call rather than calling once per test. ' +
     `${MAX_RESULTS} is the ceiling for one call, and a longer list is refused before anything is ` +
     'written — split it into consecutive calls. Every result needs `title`, the name of the test: ' +
-    'for an existing case pass its title (read it with qase_get). With the project setting that ' +
+    'for an existing case pass its title, read with qase_get (qql_search misses cases created minutes ago). With the project setting that ' +
     'updates cases from results turned on, the case takes the title, steps and fields sent here; ' +
     "that is the project's choice, not this tool's. Without `case_id` the result finds or creates a " +
     'case by title when the project auto-creates cases from results; `suite` gives its suite path. ' +

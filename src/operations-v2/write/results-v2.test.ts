@@ -12,6 +12,7 @@ import {
   needsCustomFieldTitles,
   sendResults,
   loadCustomFieldTitles,
+  normalizeStatuses,
   type ResultInput,
 } from './results-v2.js';
 import { isRouteMissing } from '../../client/v2-fallback.js';
@@ -319,5 +320,80 @@ describe('loadCustomFieldTitles', () => {
       ['2', 'f2'],
       ['3', 'f3'],
     ]);
+  });
+});
+
+describe('review fixes — pre-flight checks', () => {
+  const slugs = new Map([
+    ['passed', 'passed'],
+    ['failed', 'failed'],
+    ['not_ready', 'not_ready'],
+    ['not ready', 'not_ready'],
+  ]);
+
+  it('maps a status title to its slug, ignoring case', () => {
+    const [a, b] = normalizeStatuses(
+      [input({ status: 'Passed' }), input({ status: 'Not ready' })],
+      slugs,
+    );
+    expect([a.status, b.status]).toEqual(['passed', 'not_ready']);
+  });
+
+  it('refuses an unknown status and lists the valid slugs', () => {
+    expect(() => normalizeStatuses([input({ status: 'pass' })], slugs)).toThrow(
+      /results\.0\.status: "pass".*passed, failed, not_ready/,
+    );
+  });
+
+  it('refuses param_groups without params', () => {
+    expect(() => checkResults([input({ param_groups: [['browser', 'os']] })], none)).toThrow(
+      /param_groups needs params/,
+    );
+  });
+
+  it('refuses a group naming a parameter params does not have', () => {
+    expect(() =>
+      checkResults(
+        [input({ params: { browser: 'chrome' }, param_groups: [['browser', 'os']] })],
+        none,
+      ),
+    ).toThrow(/"os"/);
+  });
+
+  it('refuses an empty parameter name', () => {
+    expect(() => checkResults([input({ params: { '': 'x' } })], none)).toThrow(/empty name/);
+  });
+});
+
+describe('review fixes — custom field titles', () => {
+  const routeMissing = () =>
+    Promise.reject(
+      Object.assign(new Error('404'), {
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: { message: 'The route api/v2/custom_field could not be found.' },
+        },
+      }),
+    );
+
+  it('loads only case custom fields, which is all v2 resolves names against', async () => {
+    const getCustomFieldsV2 = jest.fn((..._a: unknown[]) =>
+      Promise.resolve({ data: { result: { total: 0, entities: [] } } }),
+    );
+    await loadCustomFieldTitles({ customFieldsV2: { getCustomFieldsV2 } } as any);
+    expect(getCustomFieldsV2.mock.calls[0][0]).toBe('case');
+  });
+
+  it('falls back to v1 when /v2 is missing', async () => {
+    const getCustomFields = jest.fn((..._a: unknown[]) =>
+      Promise.resolve({ data: { result: { total: 1, entities: [{ id: 5, title: 'Browser' }] } } }),
+    );
+    const titles = await loadCustomFieldTitles({
+      customFieldsV2: { getCustomFieldsV2: jest.fn(routeMissing) },
+      customFields: { getCustomFields },
+    } as any);
+    expect(getCustomFields.mock.calls[0][0]).toBe('case');
+    expect(titles.get('5')).toBe('Browser');
   });
 });

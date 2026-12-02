@@ -25,6 +25,21 @@ jest.mock('../../client/index.js', () => ({
   getApiClient: () => ({
     resultsV2: { createResultV2: mockCreateResult, createResultsV2: mockCreateResultBulk },
     results: {},
+    systemFields: {
+      getSystemFields: () =>
+        Promise.resolve({
+          data: {
+            result: [
+              {
+                slug: 'result_status',
+                options: ['passed', 'failed', 'blocked', 'skipped', 'invalid', 'not_ready'].map(
+                  (slug, id) => ({ id: id + 1, slug, title: slug.replace('_', ' ') }),
+                ),
+              },
+            ],
+          },
+        }),
+    },
     customFieldsV2: { getCustomFieldsV2: mockGetCustomFields },
   }),
   isRouteMissing: () => false,
@@ -135,5 +150,14 @@ describe('qase_result_record — validation', () => {
     });
     expect(mockGetCustomFields).toHaveBeenCalledTimes(1);
     expect(mockCreateResult.mock.calls[1][2].fields).toEqual({ Browser: 'chrome' });
+  });
+});
+
+describe('qase_result_record — statuses', () => {
+  it('refuses an unknown status before calling the API', async () => {
+    await expect(
+      invoke({ code: 'DEMO', run_id: 7, results: [{ title: 'T', status: 'pass' }] }),
+    ).rejects.toThrow(/not a result status.*passed/);
+    expect(mockCreateResult).not.toHaveBeenCalled();
   });
 });

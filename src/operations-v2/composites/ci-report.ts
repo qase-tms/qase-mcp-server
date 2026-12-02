@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
+import { getResultStatusSlugs } from '../../utils/case-enums.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { CiReportOutput } from '../../utils/output-schemas.js';
@@ -9,6 +10,7 @@ import {
   ResultInputSchema,
   checkResults,
   needsCustomFieldTitles,
+  normalizeStatuses,
   loadCustomFieldTitles,
   toResultCreate,
   sendResults,
@@ -78,7 +80,17 @@ async function handler(rawArgs: unknown) {
   }
 
   const client = getApiClient();
-  const { code, title, environment_id, results, complete, is_autotest } = parsed.data;
+  const { code, title, environment_id, complete, is_autotest } = parsed.data;
+  const slugs = await toResultAsync(getResultStatusSlugs());
+  const results = normalizeStatuses(
+    parsed.data.results,
+    slugs.match(
+      (m) => m,
+      (e) => {
+        throw createToolError(e, CONTEXT);
+      },
+    ),
+  );
 
   // Everything that can refuse the report does so before a run exists.
   let fieldTitles = new Map<string, string>();
@@ -161,12 +173,16 @@ async function handler(rawArgs: unknown) {
     );
   }
 
-  const passed = results.filter((r) => r.status === 'passed').length;
-  const failed = results.filter((r) => r.status === 'failed').length;
-  const blocked = results.filter((r) => r.status === 'blocked').length;
-  const skipped = results.filter((r) => r.status === 'skipped').length;
+  const count = (status: string) => results.filter((r) => r.status === status).length;
+  const passed = count('passed');
+  const failed = count('failed') + count('invalid');
+  const blocked = count('blocked');
+  const skipped = count('skipped');
+  const other = results.length - passed - failed - blocked - skipped;
 
-  const statusIcon = failed > 0 ? '🔴' : '🟢';
+  let statusIcon = '🟢';
+  if (failed > 0) statusIcon = '🔴';
+  else if (blocked > 0 || other > 0) statusIcon = '🟡';
   const lines = [
     `## ${statusIcon} CI Report: ${title}`,
     '',
@@ -177,15 +193,15 @@ async function handler(rawArgs: unknown) {
       (batches.length > 1 ? ` (recorded in ${batches.length} requests)` : ''),
     '',
     markdownTable(
-      ['Passed', 'Failed', 'Blocked', 'Skipped'],
-      [[String(passed), String(failed), String(blocked), String(skipped)]],
-      ['r', 'r', 'r', 'r'],
+      ['Passed', 'Failed', 'Blocked', 'Skipped', 'Other'],
+      [[String(passed), String(failed), String(blocked), String(skipped), String(other)]],
+      ['r', 'r', 'r', 'r', 'r'],
     ),
   ];
 
   if (failed > 0) {
     lines.push('', '**Failed cases:**');
-    for (const r of results.filter((r) => r.status === 'failed')) {
+    for (const r of results.filter((r) => r.status === 'failed' || r.status === 'invalid')) {
       const caseRef = r.case_id === undefined ? '' : ` (#${r.case_id})`;
       const comment = r.comment ? ` — ${r.comment}` : '';
       lines.push(`- ${r.title}${caseRef}${comment}`);
@@ -201,13 +217,13 @@ toolRegistry.register({
   name: 'qase_ci_report',
   title: 'Report CI results',
   description:
-    'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs `title` (the name of the test) and a status slug, and `case_id` to link a case; batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
+    'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs `title` (the name of the test) and a status, and `case_id` to link a case (a project that updates cases from results gives the case this title); batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
   help:
     'Report a whole CI run in one call: creates the run, records every result, and completes it. ' +
     'This is the tool for a pipeline that has just finished — it replaces qase_run_create, then ' +
     'qase_result_record, then qase_run_complete, and leaves no half-open run behind if the agent ' +
     'stops early. Results take the same shape as in qase_result_record: `title` (the name of the ' +
-    'test, required; for an existing case take it from qase_get), a status slug, `case_id` to ' +
+    'test, required; for an existing case take it from qase_get), a status, `case_id` to ' +
     'link a case, and optionally duration, comment, stacktrace, steps, fields, params and ' +
     'attachment hashes. A result without `case_id` finds or creates a case by title when the ' +
     'project auto-creates cases from results. The run is opened on the cases the results name. ' +

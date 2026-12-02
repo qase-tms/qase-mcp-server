@@ -176,3 +176,34 @@ export async function resetCaseEnumCacheForTest(): Promise<void> {
   const cache = await getCache();
   await cache.delete(systemFieldsKey());
 }
+
+function resultStatusKey(): string {
+  return buildCacheKey({
+    host: process.env.QASE_API_DOMAIN || 'api.qase.io',
+    tenantId: hashToken(getEffectiveToken()),
+    resource: 'result_status_slugs',
+  });
+}
+
+/**
+ * The workspace's result statuses, slug or title (lower-cased) → slug. The
+ * result APIs take only the slug and reject a whole batch on an unknown one.
+ */
+export async function getResultStatusSlugs(): Promise<Map<string, string>> {
+  const cache = await getCache();
+  const key = resultStatusKey();
+  const cached = await cache.get<Array<[string, string]>>(key);
+  if (cached) return new Map(cached);
+
+  const response = await getApiClient().systemFields.getSystemFields();
+  const field = (response.data.result as SystemFieldResponse[]).find(
+    (f) => f.slug === 'result_status',
+  );
+  const entries: Array<[string, string]> = [];
+  for (const opt of field?.options ?? []) {
+    entries.push([opt.slug.toLowerCase(), opt.slug]);
+    if (opt.title) entries.push([opt.title.toLowerCase(), opt.slug]);
+  }
+  await cache.set(key, entries, SYSTEM_FIELDS_TTL_MS);
+  return new Map(entries);
+}

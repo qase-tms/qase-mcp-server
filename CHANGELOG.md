@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Results are written through Qase API v2**, the way the Qase reporters send them. `qase_result_record` and `qase_ci_report` now take the reporter shape, which changes their input:
-  - `title` is **required** for every result — the test's name. For an existing case pass its title (`qase_get`). With the project setting that updates cases from results turned on, the case takes the title, steps and fields sent here; that is the project's choice, as it was with v1.
-  - `status` is a result status **slug**: passed, failed, blocked, skipped, invalid, or one the workspace added (`not_ready`, not "Not ready"). It was a fixed list.
+  - `title` is **required** for every result — the test's name. For an existing case pass its title (`qase_get`). **New behaviour:** in a project with "update test cases from results" turned on, the case now takes the title, steps and case fields sent with the result, as it does for the Qase reporters. Through v1 these tools sent only the case ID, so results never changed a case. Pass the case's own title and steps to leave it as it is.
+  - `status` is a result status of the workspace: passed, failed, blocked, skipped, invalid, or one the workspace added. A title such as "Not ready" is sent as its slug `not_ready`; an unknown status is refused before anything is written, with the list of valid ones. It was a fixed list.
   - Steps carry their own `action` (plus `expected_result`, `input_data`, a status, comment, attachments and nested steps). The `position`-only step form is gone.
   - `case_id` is optional in `qase_ci_report` too: a result without it finds or creates a case by title when the project auto-creates cases from results, and `suite` gives its suite path. The run is opened on the cases the results name.
   - New: `fields` (case fields by name; custom fields by title, option slugs comma-separated), `params`, `param_groups`, `suite` and `id`. Every result gets an idempotency `id` unless one is passed. `custom_field` still takes values keyed by custom field ID; they are sent by title.

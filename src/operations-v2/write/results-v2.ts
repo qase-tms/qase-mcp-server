@@ -11,7 +11,7 @@ import type { ResultCreate, ResultStep, ResultStepStatus } from 'qase-api-v2-cli
 import { ToolExecutionError } from '../../utils/errors.js';
 import type { ResultCreate as ResultCreateV1 } from 'qase-api-client';
 import type { QaseApiClient } from '../../client/index.js';
-import { isRouteMissing } from '../../client/v2-fallback.js';
+import { isRouteMissing, withV1Fallback } from '../../client/v2-fallback.js';
 
 const STEP_STATUSES = ['passed', 'failed', 'blocked', 'skipped', 'in_progress', 'invalid'] as const;
 
@@ -51,7 +51,7 @@ export const ResultInputSchema = z.object({
     .string()
     .min(1)
     .describe(
-      'Result status slug: passed, failed, blocked, skipped, invalid, or one the workspace added ' +
+      'Result status, slug or title: passed, failed, blocked, skipped, invalid, or one the workspace added ' +
         '(qase_list entity "system_field", field result_status)',
     ),
   comment: z.string().optional(),
@@ -90,6 +90,27 @@ export function needsCustomFieldTitles(inputs: ResultInput[]): boolean {
   return inputs.some((r) => r.custom_field && Object.keys(r.custom_field).length > 0);
 }
 
+/**
+ * The API checks the status against the workspace's slugs and rejects the whole
+ * batch on one miss; checked here so qase_ci_report refuses before a run exists.
+ * `slugs` maps a slug or an option title, lower-cased, to the slug.
+ */
+export function normalizeStatuses(
+  inputs: ResultInput[],
+  slugs: Map<string, string>,
+): ResultInput[] {
+  return inputs.map((r, i) => {
+    const slug = slugs.get(r.status.trim().toLowerCase());
+    if (!slug) {
+      const valid = [...new Set(slugs.values())].join(', ');
+      throw new ToolExecutionError(
+        `results.${i}.status: "${r.status}" is not a result status of this workspace. Use one of: ${valid}.`,
+      );
+    }
+    return slug === r.status ? r : { ...r, status: slug };
+  });
+}
+
 /** Refusals the API would answer with a 500 or by dropping the whole batch. */
 export function checkResults(inputs: ResultInput[], customFieldTitles: Map<string, string>): void {
   inputs.forEach((r, i) => {
@@ -111,7 +132,22 @@ export function checkResults(inputs: ResultInput[], customFieldTitles: Map<strin
         );
       }
     }
+    const params = r.params ?? {};
+    if (Object.keys(params).some((name) => name.trim() === '')) {
+      throw new ToolExecutionError(`${where}.params: a parameter has an empty name.`);
+    }
+    if (r.param_groups?.length && !r.params) {
+      throw new ToolExecutionError(
+        `${where}.param_groups needs params: give each grouped parameter its value in params.`,
+      );
+    }
     for (const group of r.param_groups ?? []) {
+      const missing = group.find((name) => !Object.hasOwn(params, name));
+      if (missing !== undefined) {
+        throw new ToolExecutionError(
+          `${where}.param_groups names "${missing}", which params does not have.`,
+        );
+      }
       if (group.length < 2) {
         throw new ToolExecutionError(
           `${where}.param_groups: a group needs at least two parameter names, got ${JSON.stringify(group)}.`,
@@ -174,18 +210,21 @@ export function toResultCreate(
   return model;
 }
 
-/** Every workspace custom field, ID → title, for the legacy `custom_field` argument. */
+/**
+ * Case custom fields, ID → title, for the legacy `custom_field` argument. Only
+ * case fields: v2 resolves a name in `fields` against them alone.
+ */
 export async function loadCustomFieldTitles(
-  client: Pick<QaseApiClient, 'customFieldsV2'>,
+  client: Pick<QaseApiClient, 'customFieldsV2' | 'customFields'>,
   pageSize = 100,
 ): Promise<Map<string, string>> {
   const titles = new Map<string, string>();
   for (let offset = 0; ; offset += pageSize) {
-    const { data } = await client.customFieldsV2.getCustomFieldsV2(
-      undefined,
-      undefined,
-      pageSize,
-      offset,
+    const { data } = await withV1Fallback<{
+      data: { result?: { total?: number; entities?: Array<{ id?: number; title?: string }> } };
+    }>(
+      () => client.customFieldsV2.getCustomFieldsV2('case', undefined, pageSize, offset),
+      () => client.customFields.getCustomFields('case', undefined, pageSize, offset),
     );
     const entities = data.result?.entities ?? [];
     for (const f of entities) {

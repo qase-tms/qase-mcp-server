@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
+import { getResultStatusSlugs } from '../../utils/case-enums.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { changesOf } from './update-guard.js';
@@ -8,6 +9,7 @@ import {
   ResultInputSchema,
   checkResults,
   needsCustomFieldTitles,
+  normalizeStatuses,
   loadCustomFieldTitles,
   toResultCreate,
   sendResults,
@@ -71,7 +73,17 @@ async function record(rawArgs: unknown) {
   }
 
   const client = getApiClient();
-  const { code, run_id, results } = parsed.data;
+  const { code, run_id } = parsed.data;
+  const slugs = await toResultAsync(getResultStatusSlugs());
+  const results = normalizeStatuses(
+    parsed.data.results,
+    slugs.match(
+      (m) => m,
+      (e) => {
+        throw createToolError(e, CONTEXT);
+      },
+    ),
+  );
 
   let titles = new Map<string, string>();
   if (needsCustomFieldTitles(results)) {
@@ -113,7 +125,7 @@ toolRegistry.register({
   name: 'qase_result_record',
   title: 'Record test results',
   description:
-    "Record up to 200 results into an existing run in one call, not one per test. Each result needs `title` (the test's name; for an existing case take it from qase_get) and a status slug; `case_id` links it to a case. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
+    "Record up to 200 results into an existing run in one call, not one per test. Each result needs `title` (the test's name; for an existing case take it from qase_get) and a status; `case_id` links it to a case. In a project that updates cases from results, the case takes this title, steps and fields. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
   help:
     `Record up to ${MAX_RESULTS} results into an existing run, through Qase API v2 as the Qase ` +
     'reporters do. A case says what should be tested; a result says what happened when it ran. ' +
@@ -124,9 +136,10 @@ toolRegistry.register({
     'updates cases from results turned on, the case takes the title, steps and fields sent here; ' +
     "that is the project's choice, not this tool's. Without `case_id` the result finds or creates a " +
     'case by title when the project auto-creates cases from results; `suite` gives its suite path. ' +
-    '`status` is a result status slug — passed, failed, blocked, skipped, invalid, or one the ' +
-    'workspace added (qase_list entity "system_field", field result_status); a title such as ' +
-    '"Not ready" is refused, its slug "not_ready" is not. `time_ms` is the duration. Steps carry ' +
+    '`status` is a result status of the workspace — passed, failed, blocked, skipped, invalid, or ' +
+    'one the workspace added (qase_list entity "system_field", field result_status); a title such ' +
+    'as "Not ready" is sent as its slug, and an unknown status is refused before anything is ' +
+    'written. `time_ms` is the duration. Steps carry ' +
     'their own `action` and a status (passed, failed, blocked, skipped, in_progress; invalid is ' +
     'sent as failed), and may nest. `fields` sets case fields by name — description, ' +
     'preconditions, postconditions, layer, severity, priority, behavior, type, muted, is_flaky, ' +

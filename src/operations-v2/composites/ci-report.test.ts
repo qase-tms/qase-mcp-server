@@ -29,6 +29,21 @@ jest.mock('../../client/index.js', () => ({
     runs: { createRun: mockCreateRun, completeRun: mockCompleteRun },
     resultsV2: { createResultsV2: mockCreateResultBulk, createResultV2: mockCreateResult },
     results: {},
+    systemFields: {
+      getSystemFields: () =>
+        Promise.resolve({
+          data: {
+            result: [
+              {
+                slug: 'result_status',
+                options: ['passed', 'failed', 'blocked', 'skipped', 'invalid', 'not_ready'].map(
+                  (slug, id) => ({ id: id + 1, slug, title: slug.replace('_', ' ') }),
+                ),
+              },
+            ],
+          },
+        }),
+    },
     customFieldsV2: { getCustomFieldsV2: jest.fn() },
   }),
   isRouteMissing: () => false,
@@ -236,5 +251,44 @@ describe('qase_ci_report — API v2 shape', () => {
     });
     expect(summaryText(result)).toMatch(/Checkout total \(#9\) — off by one/);
     expect(summaryText(result)).toMatch(/New flaky test/);
+  });
+});
+
+describe('qase_ci_report — statuses checked before the run exists', () => {
+  it('refuses an unknown status without creating a run', async () => {
+    await expect(
+      invoke({ code: 'DEMO', title: 'CI #1', results: [{ title: 'A', status: 'pass' }] }),
+    ).rejects.toThrow(/"pass" is not a result status/);
+    expect(mockCreateRun).not.toHaveBeenCalled();
+  });
+
+  it('sends a status title as its slug', async () => {
+    await invoke({
+      code: 'DEMO',
+      title: 'CI #1',
+      results: [
+        { title: 'A', status: 'Passed' },
+        { title: 'B', status: 'Not ready' },
+      ],
+    });
+    const sent = mockCreateResultBulk.mock.calls[0][2].results as {
+      execution: { status: string };
+    }[];
+    expect(sent.map((r) => r.execution.status)).toEqual(['passed', 'not_ready']);
+  });
+
+  it('counts statuses outside the four columns as Other and does not show green for invalid', async () => {
+    const result = await invoke({
+      code: 'DEMO',
+      title: 'CI #1',
+      results: [
+        { title: 'A', status: 'passed' },
+        { title: 'B', status: 'not_ready' },
+        { title: 'C', status: 'invalid' },
+      ],
+    });
+    const text = summaryText(result);
+    expect(text).toMatch(/Other/);
+    expect(text).not.toMatch(/🟢/);
   });
 });

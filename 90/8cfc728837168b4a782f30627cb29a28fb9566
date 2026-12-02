@@ -1,0 +1,19 @@
+src/operations-v2/qql/autocorrect.ts
+  s_4e036c75b3a542::t_134ceeaaa810d2 76,84,91-97,125-127,133-135,146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "908cfc728837168b4a782f30627cb29a28fb9566",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

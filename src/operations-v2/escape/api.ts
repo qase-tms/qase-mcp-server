@@ -41,8 +41,15 @@ const PathSchema = z
 /** The same removals the dedicated tools keep strict: a whole project, a workspace-wide field. */
 const STRICT_DELETE = /^\/v\d+\/(project|custom_field)\//;
 
+const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+type HttpMethod = (typeof HTTP_METHODS)[number];
+
+function isHttpMethod(value: string | undefined): value is HttpMethod {
+  return (HTTP_METHODS as readonly string[]).includes(value ?? '');
+}
+
 const Schema = z.object({
-  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('GET').describe('HTTP method'),
+  method: z.enum(HTTP_METHODS).default('GET').describe('HTTP method'),
   path: PathSchema.describe(
     'API path starting with a version segment (e.g., "/v1/project/DEMO/run")',
   ),
@@ -59,9 +66,17 @@ const Schema = z.object({
 async function handler(args: z.infer<typeof Schema>) {
   const client = getApiClient();
   const { body, query } = args;
-  // The schema's default never reaches the handler; without this the call is a GET anyway
-  // (axios's default) but its telemetry and confirmation see no method at all.
-  const method = args.method ?? 'GET';
+  // Raw arguments reach the handler, and axios sends any casing of a method
+  // name, so `delete` would skip the DELETE confirmation below unless the
+  // method is normalized here. A missing one is a GET, axios's default.
+  const requested: unknown = args.method ?? 'GET';
+  const method = typeof requested === 'string' ? requested.toUpperCase() : undefined;
+  if (!isHttpMethod(method)) {
+    throw new ToolExecutionError(
+      `Invalid method for qase_api: ${JSON.stringify(requested)}`,
+      'Pass one of GET, POST, PUT, PATCH or DELETE.',
+    );
+  }
 
   // Checked here and not left to the schema: see PathSchema. This runs before
   // the confirmation gate, so a malformed path is refused without prompting.

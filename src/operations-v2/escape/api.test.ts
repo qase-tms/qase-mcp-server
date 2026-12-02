@@ -131,6 +131,44 @@ describe('paths that could leave the Qase host', () => {
   });
 });
 
+describe('a method that is not upper case', () => {
+  // axios sends `delete` as DELETE, so the gate has to see the method the request will use.
+  it.each(['delete', 'Delete'])('treats %s as a DELETE and asks for confirmation', async (method) => {
+    await invoke({ method, path: '/v1/project/DEMO' });
+
+    expect(mockConfirm).toHaveBeenCalledTimes(1);
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/v1/project/DEMO',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
+  it('does not delete a lower-case DELETE the user declined', async () => {
+    mockConfirm.mockResolvedValue({ allowed: false, reason: 'declined' });
+
+    await invoke({ method: 'delete', path: '/v1/suite/DEMO/1' });
+
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends a lower-case get as a GET without asking', async () => {
+    await invoke({ method: 'get', path: '/v1/project' });
+
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(mockRequest).toHaveBeenCalledWith('/v1/project', expect.objectContaining({ method: 'GET' }));
+  });
+
+  it.each([['PURGE'], [' DELETE '], [42]])(
+    'refuses %p before asking or calling the API',
+    async (method) => {
+      await expect(invoke({ method, path: '/v1/project/DEMO' })).rejects.toThrow(ToolExecutionError);
+
+      expect(mockConfirm).not.toHaveBeenCalled();
+      expect(mockRequest).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('DELETE', () => {
   it('asks for confirmation before deleting, naming the path', async () => {
     await invoke({ method: 'DELETE', path: '/v1/project/DEMO' });

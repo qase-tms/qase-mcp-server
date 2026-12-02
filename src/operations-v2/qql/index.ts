@@ -11,6 +11,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { QqlExamples } from '../../utils/qql-helpers.js';
 import { qqlErrorHint } from './hints.js';
+import { correctFields, correctSuiteIds, queryShape, uniqueSuiteTitle } from './autocorrect.js';
 import { QqlSearchOutput } from '../../utils/output-schemas.js';
 import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
 
@@ -97,7 +98,11 @@ const GetQqlHelpSchema = z.object({
  */
 async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   const client = getApiClient();
-  const { query, limit, offset } = args;
+  const { limit, offset } = args;
+  const fields = correctFields(args.query);
+  const suites = await correctSuiteIds(fields.query, uniqueSuiteTitle(client));
+  const query = suites.query;
+  const corrections = [...fields.corrections, ...suites.corrections];
 
   const result = await toResultAsync(client.search.search(query, limit || 10, offset || 0));
 
@@ -108,6 +113,10 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
       const entities: any[] = r?.entities ?? [];
 
       const lines = [`Found **${total}** results (showing ${entities.length})`];
+      if (corrections.length) {
+        lines.push('', `Corrected the query before sending it: ${query}`);
+        for (const c of corrections) lines.push(`- ${c}`);
+      }
       if (entities.length > 0) {
         // Check if entities have status_text or status for table view
         const hasStatus = entities.some((e: any) => e.status_text || e.status !== undefined);
@@ -129,11 +138,17 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
         }
       }
 
-      const structured = { total, entities };
+      const structured = {
+        total,
+        entities,
+        ...(corrections.length ? { corrected_query: query, corrections } : {}),
+      };
 
       return richResult([summaryBlock(lines.join('\n')), dataBlock(structured)], structured);
     },
     (error) => {
+      // The query itself can hold user data; its shape shows what failed without it.
+      console.error(`[QQL] rejected query shape: ${queryShape(query)}`);
       const toolError = createToolError(error, 'search operation');
       toolError.suggestion = qqlErrorHint(query, error) ?? toolError.suggestion;
       throw toolError;
@@ -333,7 +348,11 @@ toolRegistry.register({
     'by ID" — "cases without automation", "results that failed this week", "open blockers across ' +
     'projects" — and the right way to fetch many records at once instead of looping over ' +
     'qase_get. Call qql_help first for the syntax, the fields available per entity, and the enum ' +
-    'values; a query naming an unknown attribute is rejected outright. Use qase_get instead when ' +
+    'values; a query naming an unknown attribute is rejected outright. A few unambiguous ' +
+    'mistakes are corrected before sending — run_id or run.id on a result becomes runId, tag ' +
+    'becomes tags, tags ~ becomes tags =, and a suite id on a case becomes the suite title when ' +
+    'no other suite shares it — and the response names each correction and the query it ran. ' +
+    'Use qase_get instead when ' +
     'you already know the entity and its ID and want just that one. Cost: one API call. 0.5-0.9s ' +
     'for pages up to 50 records; a page of 100 measured 0.9-2.8s depending on how much each ' +
     'record carries. Prefer one search over N single fetches: the same ten records cost 1.2s here ' +

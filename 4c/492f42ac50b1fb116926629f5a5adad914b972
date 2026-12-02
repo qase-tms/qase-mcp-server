@@ -1,0 +1,40 @@
+server.json
+  s_4e036c75b3a542::t_e47797ab719249 18,23
+src/utils/output-schemas.ts
+  s_4e036c75b3a542::t_bf5dbebfb23d61 45-53
+CHANGELOG.md
+  s_4e036c75b3a542::t_e47797ab719249 8-19
+src/operations-v2/qql/index.ts
+  s_4e036c75b3a542::t_bf5dbebfb23d61 14,101-105,116-119,141-145,150-151
+  s_4e036c75b3a542::t_e47797ab719249 351-355
+docs/tools.md
+  s_4e036c75b3a542::t_e47797ab719249 23
+src/operations-v2/qql/autocorrect.ts
+  s_4e036c75b3a542::t_2e1d73816c52f3 1-172
+  s_4e036c75b3a542::t_7445b47ca975ba 173-175
+src/operations-v2/qql/autocorrect.test.ts
+  s_4e036c75b3a542::t_0fe42006d0f42a 87
+  s_4e036c75b3a542::t_f1a2de125d461a 181-197
+  s_4e036c75b3a542::t_2e312634027aee 1-86,88-180,198-204
+  s_4e036c75b3a542::t_53b604685368a9 205-217
+package.json
+  s_4e036c75b3a542::t_e47797ab719249 3
+package-lock.json
+  s_4e036c75b3a542::t_5a731a9e6aafd8 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4c492f42ac50b1fb116926629f5a5adad914b972",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

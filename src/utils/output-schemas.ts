@@ -42,6 +42,15 @@ export const QqlSearchOutput: OutputSchema = {
   properties: {
     total: { type: 'integer', description: 'Total matching entities' },
     entities: { type: 'array', description: 'Matching entities', items: { type: 'object' } },
+    corrected_query: {
+      type: 'string',
+      description: 'The query actually sent, when it had to be corrected',
+    },
+    corrections: {
+      type: 'array',
+      description: 'What was corrected and why',
+      items: { type: 'string' },
+    },
   },
   required: ['total', 'entities'],
 };

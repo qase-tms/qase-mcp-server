@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.2]
+
+### Fixed
+
+- `qql_search` corrects mistakes whose meaning is unambiguous before sending the query, instead of letting the API reject it:
+  - wrong field names: `run_id`/`run.id` → `runId` and `case_id` → `caseId` on a result, `suite_id`/`suiteId` → `suite` on a result, `case_id` → `id` on a case, `startTime`/`start_time` → `started` and `end_time` → `ended` on a run, `tag` → `tags` everywhere;
+  - `tags ~ "x"` → `tags = "x"` (and `!~` → `!=`): tags match whole values only;
+  - a suite id on a case (`suite = 70`, `suite_id = 70`, `suiteTree = 70`, `suite in (…)`) → the suite's title, when no other suite in the project has the same title. Otherwise the query is sent as written and the hint explains the fix.
+
+  The response carries `corrected_query` and `corrections`, so the agent sees what ran and learns the right form.
+- A rejected query is logged by its shape only (values replaced), so the remaining failures can be studied without logging user data.
+
 ## [3.5.1]
 
 ### Fixed

@@ -73,7 +73,7 @@ export function correctFields(query: string): Corrected {
     const name = m[1];
     const to = aliases?.[normalise(name)];
     if (!to || to === name) continue;
-    edits.push({ at: m.index!, length: name.length, text: to });
+    edits.push({ at: m.index, length: name.length, text: to });
     corrections.push(`\`${name}\` → \`${to}\`: ${entity} has no \`${name}\` field.`);
   }
 
@@ -81,12 +81,19 @@ export function correctFields(query: string): Corrected {
   for (const m of masked.matchAll(/(?<![\w.])tags\s*(!?~)/g)) {
     const op = m[1];
     const to = op === '~' ? '=' : '!=';
-    edits.push({ at: m.index! + m[0].length - op.length, length: op.length, text: to });
+    edits.push({ at: m.index + m[0].length - op.length, length: op.length, text: to });
     corrections.push(`\`tags ${op}\` → \`tags ${to}\`: tags match whole values only.`);
   }
 
   return { query: splice(query, edits), corrections };
 }
+
+/** Names agents use for a case's suite, normalised, and the title field each means. */
+const SUITE_FIELDS: Record<string, string> = {
+  suite: 'suite',
+  suiteid: 'suite',
+  suitetree: 'suiteTree',
+};
 
 /** A title as a QQL string, or undefined when it holds both kinds of quote. */
 function quote(title: string): string | undefined {
@@ -115,15 +122,17 @@ export async function correctSuiteIds(
   const project = code?.[1] ?? code?.[2];
   if (!project) return { query, corrections: [] };
 
-  const clause =
-    /(?<![\w.])(suite(?:[_.]?id)?|suite_?tree)\s*(=|!=|\bnot\s+in\b|\bin\b)\s*(\d+|\(\s*\d+(?:\s*,\s*\d+)*\s*\))/gi;
+  // Any field compared to numbers; which fields count is decided below, which
+  // keeps the pattern simple.
+  const clause = /(?<![\w.])([\w.]+)\s*(!?=|not\s+in\b|in\b)\s*(\d+|\([\d\s,]+\))/gi;
   const edits: Array<{ at: number; length: number; text: string }> = [];
   const corrections: string[] = [];
 
   for (const m of masked.matchAll(clause)) {
     const [whole, name, op, value] = m;
-    const field = /tree/i.test(name) ? 'suiteTree' : 'suite';
-    const ids = value.match(/\d+/g)!.map(Number);
+    const field = SUITE_FIELDS[normalise(name)];
+    const ids = (value.match(/\d+/g) ?? []).map(Number);
+    if (!field || ids.length === 0) continue;
     const titles = await Promise.all(
       ids.map(async (id) => {
         const title = await lookup(project, id).catch(() => undefined);
@@ -134,7 +143,7 @@ export async function correctSuiteIds(
 
     const list = value.startsWith('(') ? `(${titles.join(', ')})` : titles[0]!;
     const text = `${field} ${op} ${list}`;
-    edits.push({ at: m.index!, length: whole.length, text });
+    edits.push({ at: m.index, length: whole.length, text });
     corrections.push(
       `\`${whole}\` → \`${text}\`: on a case \`${field}\` matches the suite title, not its id.`,
     );

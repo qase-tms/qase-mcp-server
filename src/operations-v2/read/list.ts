@@ -86,7 +86,16 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
   }
   const allowed = Object.keys(entity.filters);
   const checked: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(filters)) {
+  const aliases = entity.aliases ?? {};
+  const given: Record<string, unknown> = {};
+  for (const [raw, value] of Object.entries(filters)) {
+    const key = Object.hasOwn(aliases, raw) ? aliases[raw] : raw;
+    if (key !== raw && Object.hasOwn(filters, key)) {
+      throw new ToolExecutionError(`Pass either ${raw} or ${key} for ${name}, not both.`);
+    }
+    given[key] = value;
+  }
+  for (const [key, value] of Object.entries(given)) {
     const schema = Object.hasOwn(entity.filters, key) ? entity.filters[key] : undefined;
     if (!schema) {
       throw new ToolExecutionError(

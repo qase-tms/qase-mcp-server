@@ -439,3 +439,10 @@ describe('normalizeFieldValues', () => {
     expect(normalizeFieldValues([r], dict)[0]).toBe(r);
   });
 });
+
+describe('defect flag description', () => {
+  it('says Qase files the defect itself', () => {
+    const description = (ResultInputSchema.shape.defect as { description?: string }).description;
+    expect(description).toMatch(/Qase files the defect itself.*qase_triage_defect/);
+  });
+});

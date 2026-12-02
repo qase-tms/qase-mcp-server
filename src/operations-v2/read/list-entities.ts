@@ -27,6 +27,8 @@ export interface ListEntity {
   paginated: boolean;
   /** Related records the list endpoint can embed, for `include`. */
   include?: string[];
+  /** Names agents use for a filter → the filter's own name. */
+  aliases?: Record<string, string>;
   fetch(
     client: Client,
     code: string | undefined,
@@ -177,6 +179,8 @@ export const LIST_ENTITIES = {
       from_end_time: endTime,
       to_end_time: endTime,
     },
+    // A result's own field is run_id; the list filter is run.
+    aliases: { run_id: 'run' },
     defaultFields: ['hash', 'run_id', 'case_id', 'status', 'end_time', 'time_spent_ms'],
     fetch: (c, code, f, limit, offset) =>
       page(

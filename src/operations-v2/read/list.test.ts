@@ -508,3 +508,19 @@ describe('qase_list custom fields through API v2', () => {
     expect(r.structuredContent.count).toBe(2);
   });
 });
+
+describe('qase_list filter aliases', () => {
+  // Agents write run_id (the field name on a result) where the list filter is `run`.
+  it('takes run_id on results as run', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({ entity: 'result', code: 'DEMO', order: 'oldest', filters: { run_id: 42 } });
+    expect(api.results.getResults.mock.calls[0][2]).toBe('42');
+  });
+
+  it('refuses run_id together with run', async () => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await expect(
+      list({ entity: 'result', code: 'DEMO', filters: { run_id: 1, run: 2 } }),
+    ).rejects.toThrow(/run_id.*run/);
+  });
+});

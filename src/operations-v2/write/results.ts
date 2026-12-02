@@ -141,7 +141,8 @@ toolRegistry.register({
     '`status` is a result status of the workspace — passed, failed, blocked, skipped, invalid, or ' +
     'one the workspace added (qase_list entity "system_field", field result_status); a title such ' +
     'as "Not ready" is sent as its slug, and an unknown status is refused before anything is ' +
-    'written. `time_ms` is the duration. Steps carry ' +
+    'written. `time_ms` is the duration. With `defect: true` on a failed result Qase files the ' +
+    'defect itself, so do not also call qase_triage_defect. Steps carry ' +
     'their own `action` and a status (passed, failed, blocked, skipped, in_progress; invalid is ' +
     'sent as failed), and may nest. `fields` sets case fields by name — description, ' +
     'preconditions, postconditions, layer, severity, priority, behavior, type, muted, is_flaky, ' +

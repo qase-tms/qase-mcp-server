@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A self-hosted Qase without API v2 gets the same results through v1.
 - **Custom fields are read through API v2** in `qase_get`, `qase_list` and `qase_project_context`. A field's options (`value`) come back as an array, with snake_case keys, instead of a JSON string.
 
+- **`qase_list` takes `run_id` as a filter on results**, as an alias of `run`: it is the name of the field on a result, and agents reach for it.
+
 ### Unchanged
 
 - `qase_result_update`, `qase_result_delete` and custom field create, update and delete stay on API v1, which has no v2 counterpart.

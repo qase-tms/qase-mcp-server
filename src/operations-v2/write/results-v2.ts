@@ -58,7 +58,12 @@ export const ResultInputSchema = z.object({
   comment: z.string().optional(),
   stacktrace: z.string().optional(),
   time_ms: z.number().int().min(0).optional().describe('Duration in milliseconds'),
-  defect: z.boolean().optional().describe('File a defect for a failed result'),
+  defect: z
+    .boolean()
+    .optional()
+    .describe(
+      'For a failed result, Qase files the defect itself — do not also call qase_triage_defect',
+    ),
   attachments: z.array(z.string()).optional().describe('Hashes from qase_attachment_upload'),
   steps: z.array(StepInputSchema).optional(),
   fields: z

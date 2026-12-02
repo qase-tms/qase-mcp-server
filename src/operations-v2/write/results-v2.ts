@@ -8,7 +8,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ResultCreate, ResultStep, ResultStepStatus } from 'qase-api-v2-client';
-import { ToolExecutionError } from '../../utils/errors.js';
+import { ToolExecutionError, toResultAsync, createToolError } from '../../utils/errors.js';
+import { getSystemFieldSlugs } from '../../utils/case-enums.js';
 import type { ResultCreate as ResultCreateV1 } from 'qase-api-client';
 import type { QaseApiClient } from '../../client/index.js';
 import { isRouteMissing, withV1Fallback } from '../../client/v2-fallback.js';
@@ -326,4 +327,49 @@ export async function sendResults(
   }
   await client.results.createResultBulk(code, runId, { results: v1 });
   return {};
+}
+
+const TITLE_REQUIRED =
+  ". title is required for every result: the test's name; for an existing case read it with " +
+  'qase_get, not qql_search, which misses cases created minutes ago';
+
+/** The error for arguments the result schema refused, with the title hint when it applies. */
+export function invalidArguments(issues: z.core.$ZodIssue[], context: string): ToolExecutionError {
+  const details = issues
+    .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`)
+    .join('; ');
+  const noTitle = issues.some((i) => i.path.at(-1) === 'title' && i.path.length > 1);
+  return createToolError(`Invalid arguments — ${details}${noTitle ? TITLE_REQUIRED : ''}`, context);
+}
+
+async function unwrap<T>(promise: Promise<T>, context: string): Promise<T> {
+  const result = await toResultAsync(promise);
+  return result.match(
+    (value) => value,
+    (e) => {
+      throw createToolError(e, context);
+    },
+  );
+}
+
+/**
+ * Everything that can refuse results before one is written: statuses and
+ * field values to slugs, legacy custom field IDs to titles, the batch-killing
+ * checks, then the v2 models.
+ */
+export async function prepareResults(
+  client: Pick<QaseApiClient, 'customFieldsV2' | 'customFields'>,
+  inputs: ResultInput[],
+  context: string,
+): Promise<{ results: ResultInput[]; models: ResultCreate[] }> {
+  const dictionary = await unwrap(getSystemFieldSlugs(), context);
+  const results = normalizeFieldValues(
+    normalizeStatuses(inputs, dictionary.get('result_status') ?? new Map()),
+    dictionary,
+  );
+  const titles = needsCustomFieldTitles(results)
+    ? await unwrap(loadCustomFieldTitles(client), context)
+    : new Map<string, string>();
+  checkResults(results, titles);
+  return { results, models: results.map((r) => toResultCreate(r, titles)) };
 }

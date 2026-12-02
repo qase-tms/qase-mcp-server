@@ -1,20 +1,10 @@
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
-import { getSystemFieldSlugs } from '../../utils/case-enums.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { changesOf } from './update-guard.js';
-import {
-  ResultInputSchema,
-  checkResults,
-  needsCustomFieldTitles,
-  normalizeStatuses,
-  normalizeFieldValues,
-  loadCustomFieldTitles,
-  toResultCreate,
-  sendResults,
-} from './results-v2.js';
+import { ResultInputSchema, invalidArguments, prepareResults, sendResults } from './results-v2.js';
 
 const CONTEXT = 'result operation';
 
@@ -56,50 +46,13 @@ const DeleteSchema = z.object({
 
 async function record(rawArgs: unknown) {
   // Tool handlers get raw MCP arguments — the registry only turns the schema
-  // into JSON Schema for the protocol, so nothing has checked them yet. An
-  // oversized batch has to fail here to fail at all.
+  // into JSON Schema for the protocol, so an oversized batch has to fail here.
   const parsed = RecordSchema.safeParse(rawArgs);
-  if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`)
-      .join('; ');
-    const noTitle = parsed.error.issues.some((i) => i.path.at(-1) === 'title');
-    throw createToolError(
-      `Invalid arguments — ${details}` +
-        (noTitle
-          ? ". title is required for every result: the test's name; for an existing case read it with qase_get, not qql_search, which misses cases created minutes ago"
-          : ''),
-      CONTEXT,
-    );
-  }
+  if (!parsed.success) throw invalidArguments(parsed.error.issues, CONTEXT);
 
   const client = getApiClient();
   const { code, run_id } = parsed.data;
-  const loaded = await toResultAsync(getSystemFieldSlugs());
-  const dictionary = loaded.match(
-    (m) => m,
-    (e) => {
-      throw createToolError(e, CONTEXT);
-    },
-  );
-  const results = normalizeFieldValues(
-    normalizeStatuses(parsed.data.results, dictionary.get('result_status') ?? new Map()),
-    dictionary,
-  );
-
-  let titles = new Map<string, string>();
-  if (needsCustomFieldTitles(results)) {
-    const loaded = await toResultAsync(loadCustomFieldTitles(client));
-    titles = loaded.match(
-      (t) => t,
-      (e) => {
-        throw createToolError(e, CONTEXT);
-      },
-    );
-  }
-  // Refusals keep their own suggestion, so they are thrown outside toResultAsync.
-  checkResults(results, titles);
-  const models = results.map((r) => toResultCreate(r, titles));
+  const { results, models } = await prepareResults(client, parsed.data.results, CONTEXT);
 
   const res = await toResultAsync(sendResults(client, code, run_id, models));
   return res.match(

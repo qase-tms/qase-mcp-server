@@ -1,0 +1,36 @@
+src/operations-v2/qql/suite-search.test.ts
+  s_4e036c75b3a542::t_bc580a40d26810 1-84,86-98
+  s_4e036c75b3a542::t_8d2f8bd3523c5e 85
+  s_4e036c75b3a542::t_a3fe4e2fab315d 99-102
+src/operations-v2/qql/autocorrect.ts
+  s_4e036c75b3a542::t_6daae22e785366 11-12,14-15,17,24-26,29-36,40-46,49-54,57,102-122,130-133,175-178,180,195
+  s_4e036c75b3a542::t_893c6a1fc20192 47-48
+  s_4e036c75b3a542::t_afbe66d2e65efe 95
+  s_4e036c75b3a542::t_a15fcc755f642f 197-198,202-205,211-331
+  s_4e036c75b3a542::t_3e2ae21139a492 196,199,332-342
+src/operations-v2/qql/suite-search.ts
+  s_4e036c75b3a542::t_f53bb5d71ffe14 1-91
+src/operations-v2/qql/autocorrect.test.ts
+  s_4e036c75b3a542::t_e888c563d34ca8 25-31,224-305,307-308
+  s_4e036c75b3a542::t_452336dc039e27 306,309-320
+src/operations-v2/qql/index.ts
+  s_4e036c75b3a542::t_afbe66d2e65efe 14-18,20,22,156
+  s_4e036c75b3a542::t_893c6a1fc20192 19,21,23-30,112-148,160-183,185-186
+  s_4e036c75b3a542::t_71717154bd8d44 149-150,157,187,192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75073e55512861f9aa5ad20debe04b90a51b056a",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

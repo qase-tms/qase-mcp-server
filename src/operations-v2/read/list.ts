@@ -78,6 +78,14 @@ function expected(schema: z.ZodType): string {
   return `a ${schema.def.type === 'number' ? 'whole number' : schema.def.type}`;
 }
 
+function checkPairs(name: string, entity: ListEntity, checked: Record<string, unknown>): void {
+  for (const [key, needed] of Object.entries(entity.requires ?? {})) {
+    if (key in checked && !(needed in checked)) {
+      throw new ToolExecutionError(`Filter "${key}" on ${name} needs "${needed}" as well.`);
+    }
+  }
+}
+
 /** Checked here, not by the schema: tools/call hands the handler raw arguments. */
 function checkFilters(name: string, entity: ListEntity, filters: unknown): Record<string, unknown> {
   if (filters === undefined) return {};
@@ -112,6 +120,7 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
     }
     checked[key] = parsed.data;
   }
+  checkPairs(name, entity, checked);
   return checked;
 }
 

@@ -127,6 +127,43 @@ describe('qase_get — include fallback', () => {
   });
 });
 
+const notFound = (message: string) => () => {
+  const error: any = new Error(message);
+  error.isAxiosError = true;
+  error.response = { status: 404, data: { errorMessage: message } };
+  return Promise.reject(error);
+};
+
+describe('qase_get — a record that is not there', () => {
+  it('names the case and project and points to reading several at once', async () => {
+    mockGetCase.mockReset().mockImplementation(notFound('TestCase not found'));
+    const err = await invoke({ entity: 'case', code: 'DEMO', id: 999 }).catch((e) => e);
+    expect(err.message).toMatch(/^Resource not found: case 999 in project DEMO/);
+    expect(err.suggestion).toMatch(/qql_search/);
+    expect(err.suggestion).toMatch(/id in \(/);
+  });
+
+  it('does not ask again without include when the record is missing', async () => {
+    mockGetCase.mockReset().mockImplementation(notFound('TestCase not found'));
+    await invoke({ entity: 'case', code: 'DEMO', id: 999 }).catch(() => undefined);
+    expect(mockGetCase).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the project is the missing part when the API says so', async () => {
+    mockGetCase.mockReset().mockImplementation(notFound('Project not found'));
+    const err = await invoke({ entity: 'case', code: 'NOPE', id: 1 }).catch((e) => e);
+    expect(err.message).toMatch(/project NOPE/);
+    expect(err.suggestion).toMatch(/qase_list \{entity: "project"\}/);
+  });
+
+  it('points to qase_list for an entity QQL cannot search', async () => {
+    mockGetSuite.mockReset().mockImplementation(notFound('Suite not found'));
+    const err = await invoke({ entity: 'suite', code: 'DEMO', id: 5 }).catch((e) => e);
+    expect(err.message).toMatch(/suite 5 in project DEMO/);
+    expect(err.suggestion).toMatch(/qase_list \{entity: "suite", code: "DEMO"\}/);
+  });
+});
+
 describe('qase_get — workspace-wide records', () => {
   // Shared parameters belong to the workspace; the endpoint takes only the ID.
   it('reads a shared parameter without a project code', async () => {

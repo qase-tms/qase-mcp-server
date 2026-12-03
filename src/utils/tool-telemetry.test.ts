@@ -181,6 +181,8 @@ describe('classifyError', () => {
       'Refused "qase_api (DELETE /v1/suite/X/1)": destructive actions need confirmation',
       'confirmation_refused',
     ],
+    ['Project code is required for entity type "case"', 'invalid_args'],
+    ['id is required: the number of the record, or the hash for a result.', 'invalid_args'],
     ['Something nobody expected', 'other'],
   ])('%s → %s', (message, kind) => {
     expect(classifyError(message)).toBe(kind);

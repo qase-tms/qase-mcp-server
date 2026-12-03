@@ -22,7 +22,13 @@ jest.mock('../../client/index.js', () => ({
 
 import './index.js';
 import { toolRegistry } from '../../utils/registry.js';
-import { correctFields, correctSuiteIds, queryShape } from './autocorrect.js';
+import {
+  correctFields,
+  correctSuiteIds,
+  correctSyntax,
+  queryShape,
+  suiteQuery,
+} from './autocorrect.js';
 
 describe('correctFields', () => {
   it.each([
@@ -213,5 +219,102 @@ describe('qql_search with corrections', () => {
 
     expect(r.structuredContent.corrected_query).toBeUndefined();
     expect(r.structuredContent.corrections).toBeUndefined();
+  });
+});
+
+describe('correctFields — 3.5.3 additions', () => {
+  it.each([
+    ['result', 'run = 1050', 'runId = 1050'],
+    ['result', 'run in (1, 2)', 'runId in (1, 2)'],
+    ['result', 'case = 7', 'caseId = 7'],
+    ['case', 'project.code = "DEVX"', 'project = "DEVX"'],
+    ['case', 'created_at >= now("-1d")', 'created >= now("-1d")'],
+    ['defect', 'updated_at >= now("-1d")', 'updated >= now("-1d")'],
+  ])('on %s rewrites %s to %s', (entity, from, to) => {
+    const r = correctFields(`entity = "${entity}" and ${from}`);
+    expect(r.query).toBe(`entity = "${entity}" and ${to}`);
+    expect(r.corrections).toHaveLength(1);
+  });
+
+  it('leaves run compared to a title alone', () => {
+    const q = 'entity = "result" and run = "Nightly"';
+    expect(correctFields(q).query).toBe(q);
+  });
+});
+
+describe('correctSuiteIds — square brackets', () => {
+  const lookup = async (_code: string, id: number) => ({ 1: 'A', 2: 'B' })[id as 1 | 2];
+
+  it('resolves a list in square brackets', async () => {
+    const r = await correctSuiteIds(
+      'entity = "case" and project = "P" and suiteId in [1, 2]',
+      lookup,
+    );
+    expect(r.query).toBe('entity = "case" and project = "P" and suite in ["A", "B"]');
+  });
+});
+
+describe('correctSyntax', () => {
+  it.each([
+    [
+      'SELECT COUNT(id) WHERE entity = "case" and project = "P" GROUP BY priority',
+      'SELECT (COUNT(id)) entity = "case" and project = "P" GROUP BY priority',
+    ],
+    [
+      'SELECT suite, COUNT(id) FROM case WHERE project = "P" GROUP BY suite',
+      'SELECT (suite, COUNT(id)) entity = "case" and project = "P" GROUP BY suite',
+    ],
+    ['SELECT * FROM cases WHERE id IN (1, 2)', 'entity = "case" and id IN (1, 2)'],
+    [
+      'SELECT COUNT(id) entity = "case" and project = "P"',
+      'SELECT (COUNT(id)) entity = "case" and project = "P"',
+    ],
+  ])('rewrites %s', (from, to) => {
+    const r = correctSyntax(from);
+    expect(r.query).toBe(to);
+    expect(r.corrections).toHaveLength(1);
+  });
+
+  it('moves a trailing limit into the limit argument', () => {
+    const r = correctSyntax('entity = "case" and title ~ "a limit 5" limit 5');
+    expect(r.query).toBe('entity = "case" and title ~ "a limit 5"');
+    expect(r.limit).toBe(5);
+  });
+
+  it('leaves a valid aggregation alone', () => {
+    const q = 'SELECT (COUNT(id)) entity = "case" and project = "P"';
+    expect(correctSyntax(q)).toEqual({ query: q, corrections: [] });
+  });
+});
+
+describe('suiteQuery', () => {
+  it.each([
+    [
+      'entity = "suite" and project = "P" and title ~ "login"',
+      { code: 'P', titles: [{ op: '~', value: 'login' }] },
+    ],
+    [
+      'entity = "suite" and project = "P" and (title ~ "a" or title = "b")',
+      {
+        code: 'P',
+        titles: [
+          { op: '~', value: 'a' },
+          { op: '=', value: 'b' },
+        ],
+      },
+    ],
+    ['entity = "suite" and project = "P" and id in (1, 2)', { code: 'P', ids: [1, 2] }],
+    ['entity = "suite" and project = "P" and parent_id = 7', { code: 'P', parent: 7 }],
+  ])('reads %s', (query, expected) => {
+    expect(suiteQuery(query)).toMatchObject(expected);
+  });
+
+  it.each([
+    'entity = "case" and project = "P"',
+    'entity = "suite" and title ~ "a"',
+    'entity = "suite" and project = "P" and description ~ "a"',
+    'entity = "suite" and project = "P" and (title ~ "a" or id = 3)',
+  ])('does not take %s', (query) => {
+    expect(suiteQuery(query)).toBeUndefined();
   });
 });

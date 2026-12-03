@@ -11,7 +11,23 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
 import { QqlExamples } from '../../utils/qql-helpers.js';
 import { qqlErrorHint } from './hints.js';
-import { correctFields, correctSuiteIds, queryShape, uniqueSuiteTitle } from './autocorrect.js';
+import {
+  correctFields,
+  correctSuiteIds,
+  correctSyntax,
+  queryShape,
+  suiteQuery,
+  uniqueSuiteTitle,
+  type Correction,
+} from './autocorrect.js';
+import { answerSuiteQuery } from './suite-search.js';
+import { getMetrics } from '../../cache/metrics.js';
+
+/** One count per correction kind, so the effect of each rule shows on the dashboard. */
+function noteCorrections(applied: Correction[]): void {
+  for (const c of applied)
+    getMetrics().incCounter('qase_mcp_qql_corrections_total', { kind: c.kind });
+}
 import { QqlSearchOutput } from '../../utils/output-schemas.js';
 import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
 
@@ -96,55 +112,84 @@ const GetQqlHelpSchema = z.object({
 /**
  * Execute QQL search query
  */
+/** A QQL-shaped answer, with the corrections that were applied before it ran. */
+function renderSearch(query: string, corrections: string[], total: number, entities: any[]) {
+  const lines = [`Found **${total}** results (showing ${entities.length})`];
+  if (corrections.length) {
+    lines.push('', `Corrected the query before sending it: ${query}`);
+    for (const c of corrections) lines.push(`- ${c}`);
+  }
+  if (entities.length > 0) {
+    // Check if entities have status_text or status for table view
+    const hasStatus = entities.some((e: any) => e.status_text || e.status !== undefined);
+    if (hasStatus) {
+      const headers = ['ID', 'Title', 'Status'];
+      const rows = entities.map((e: any) => [
+        String(e.id ?? '?'),
+        (e.title || e.case?.title || e.actual_result || '-').substring(0, 60),
+        String(e.status_text || e.status || '-'),
+      ]);
+      lines.push('', markdownTable(headers, rows));
+    } else {
+      lines.push('');
+      for (const e of entities) {
+        const id = e.id ?? '?';
+        const title = e.title || e.case?.title || e.actual_result || `#${id}`;
+        lines.push(`- **#${id}** ${title}`);
+      }
+    }
+  }
+
+  const structured = {
+    total,
+    entities,
+    ...(corrections.length ? { corrected_query: query, corrections } : {}),
+  };
+  return richResult([summaryBlock(lines.join('\n')), dataBlock(structured)], structured);
+}
+
+/**
+ * Execute QQL search query
+ */
 async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   const client = getApiClient();
-  const { limit, offset } = args;
-  const fields = correctFields(args.query);
+  const syntax = correctSyntax(args.query);
+  const fields = correctFields(syntax.query);
   const suites = await correctSuiteIds(fields.query, uniqueSuiteTitle(client));
   const query = suites.query;
-  const corrections = [...fields.corrections, ...suites.corrections];
+  const applied = [...syntax.corrections, ...fields.corrections, ...suites.corrections];
+  const limit = args.limit ?? (syntax.limit ? Math.min(syntax.limit, 100) : 10);
+  const offset = args.offset ?? 0;
 
-  const result = await toResultAsync(client.search.search(query, limit || 10, offset || 0));
+  // QQL has no suite entity; a simple suite query is answered from the suites list.
+  const suiteAsk = suiteQuery(query);
+  if (suiteAsk) {
+    const answer = await answerSuiteQuery(client, suiteAsk, limit, offset).catch(() => undefined);
+    if (answer) {
+      applied.push({
+        kind: 'suite_entity',
+        text:
+          'QQL has no suite entity: answered from the suites list ' +
+          '(qase_list {entity: "suite"} does the same).',
+      });
+      noteCorrections(applied);
+      return renderSearch(
+        query,
+        applied.map((c) => c.text),
+        answer.total,
+        answer.entities,
+      );
+    }
+  }
+
+  noteCorrections(applied);
+  const corrections = applied.map((c) => c.text);
+  const result = await toResultAsync(client.search.search(query, limit, offset));
 
   return result.match(
     (response) => {
       const r = response.data.result;
-      const total = r?.total ?? 0;
-      const entities: any[] = r?.entities ?? [];
-
-      const lines = [`Found **${total}** results (showing ${entities.length})`];
-      if (corrections.length) {
-        lines.push('', `Corrected the query before sending it: ${query}`);
-        for (const c of corrections) lines.push(`- ${c}`);
-      }
-      if (entities.length > 0) {
-        // Check if entities have status_text or status for table view
-        const hasStatus = entities.some((e: any) => e.status_text || e.status !== undefined);
-        if (hasStatus) {
-          const headers = ['ID', 'Title', 'Status'];
-          const rows = entities.map((e: any) => [
-            String(e.id ?? '?'),
-            (e.title || e.case?.title || e.actual_result || '-').substring(0, 60),
-            String(e.status_text || e.status || '-'),
-          ]);
-          lines.push('', markdownTable(headers, rows));
-        } else {
-          lines.push('');
-          for (const e of entities) {
-            const id = e.id ?? '?';
-            const title = e.title || e.case?.title || e.actual_result || `#${id}`;
-            lines.push(`- **#${id}** ${title}`);
-          }
-        }
-      }
-
-      const structured = {
-        total,
-        entities,
-        ...(corrections.length ? { corrected_query: query, corrections } : {}),
-      };
-
-      return richResult([summaryBlock(lines.join('\n')), dataBlock(structured)], structured);
+      return renderSearch(query, corrections, r?.total ?? 0, r?.entities ?? []);
     },
     (error) => {
       // The query itself can hold user data; its shape shows what failed without it.

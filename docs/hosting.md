@@ -177,7 +177,17 @@ Metrics include:
   it is counted as `client="unknown"`; on stdio and SSE the name comes from the connection's
   `initialize`. The number of distinct client names is capped at 20 per process — the label comes
   from the wire, and past the cap everything new is counted as `client="other"`.
-- `qase_mcp_tool_calls_total` - Tool calls by tool name
+- `qase_mcp_tool_calls_total` - Tool calls by tool, client and outcome
+- `qase_mcp_tool_errors_total` - Failed tool calls by tool and `kind`, the reason from a fixed list
+  (`invalid_args`, `not_found`, `unauthorized`, `plan_forbidden`, `api_4xx`, `api_5xx`, `qql_*`, …)
+- `qase_mcp_error_followups_total` - After a failure, whether the same caller's next call of that
+  tool `recovered` or `failed_again`. Kept in each process's memory, so with several replicas it is
+  a sample of follow-ups, not a count of all of them
+- `qase_mcp_tool_duration_seconds_bucket` / `_sum` / `_count` - Tool call time by tool; use
+  `histogram_quantile` on the buckets for percentiles
+- `qase_mcp_upstream_requests_total` - Qase API requests by method, route template and status class;
+  `qase_mcp_upstream_duration_seconds_sum` / `_count` give the time per route
+- `qase_mcp_qql_corrections_total` - QQL queries corrected before sending, by kind of correction
 
 ## Troubleshooting
 

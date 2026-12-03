@@ -395,8 +395,10 @@ toolRegistry.register({
     'qase_get. Call qql_help first for the syntax, the fields available per entity, and the enum ' +
     'values; a query naming an unknown attribute is rejected outright. A few unambiguous ' +
     'mistakes are corrected before sending — run_id or run.id on a result becomes runId, tag ' +
-    'becomes tags, tags ~ becomes tags =, and a suite id on a case becomes the suite title when ' +
-    'no other suite shares it — and the response names each correction and the query it ran. ' +
+    'becomes tags, tags ~ becomes tags =, a suite id on a case becomes the suite title when ' +
+    'no other suite shares it, and SQL forms (SELECT … FROM … WHERE, a trailing LIMIT) become ' +
+    'QQL — and the response names each correction and the query it ran. QQL has no suite ' +
+    'entity: a simple suite query (project, title, id, parent) is answered from the suites list. ' +
     'Use qase_get instead when ' +
     'you already know the entity and its ID and want just that one. Cost: one API call. 0.5-0.9s ' +
     'for pages up to 50 records; a page of 100 measured 0.9-2.8s depending on how much each ' +

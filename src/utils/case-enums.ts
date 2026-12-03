@@ -1,6 +1,7 @@
 import { getApiClient } from '../client/index.js';
 import { getCache, buildCacheKey, hashToken } from '../cache/index.js';
 import { getEffectiveToken } from './auth-context.js';
+import { ToolExecutionError } from './errors.js';
 
 type CaseEnumField =
   | 'priority'
@@ -42,6 +43,13 @@ type SystemFieldMap = Record<string, Record<string, number>>;
 // not decrease below 1 minute without measuring.
 const SYSTEM_FIELDS_TTL_MS = 5 * 60 * 1000;
 
+/** "Not_set", "not-set" and "NOT  SET" all read as the "Not set" label. */
+const labelKey = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[-_\s]+/g, ' ')
+    .trim();
+
 function normalizeEnumValue(raw: unknown, lookup?: Record<string, number>): number | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw === 'number') return raw;
@@ -53,16 +61,48 @@ function normalizeEnumValue(raw: unknown, lookup?: Record<string, number>): numb
   const parsed = Number(trimmed);
   if (Number.isInteger(parsed)) return parsed;
 
-  const lower = trimmed.toLowerCase();
-  return lookup?.[lower];
+  return lookup?.[labelKey(trimmed)];
+}
+
+/** The workspace's labels for a field, for an error that says what to send instead. */
+function labelsOf(lookup: Record<string, number>): string[] {
+  // Keys go slug, title, id per option, so the last non-numeric key is the title.
+  const byId = new Map<number, string>();
+  for (const [key, id] of Object.entries(lookup)) {
+    if (!/^\d+$/.test(key) && key !== 'undefined') byId.set(id, key);
+  }
+  return [...byId.values()];
+}
+
+/**
+ * The value as the option id the workspace has, or an error naming the labels
+ * it does have: the API answers an unknown value with bare ids ("Allowed
+ * values: 1, 2, 3, 4"), which tells the agent nothing it can send.
+ */
+function resolveEnumValue(
+  field: string,
+  raw: unknown,
+  lookup: Record<string, number> | undefined,
+  where: string | undefined,
+): number | undefined {
+  const mapped = normalizeEnumValue(raw, lookup);
+  const checkable = typeof raw === 'string' ? raw.trim() !== '' : typeof raw === 'number';
+  if (!lookup || !checkable) return mapped;
+  if (mapped !== undefined && Object.values(lookup).includes(mapped)) return mapped;
+  const name = where ? `${where}.${field}` : field;
+  throw new ToolExecutionError(
+    `${name}: "${String(raw).trim()}" is not a value of this workspace. Use one of: ` +
+      `${labelsOf(lookup).join(', ')}.`,
+    'Pass the label or its numeric ID; qase_list entity "system_field" lists them.',
+  );
 }
 
 function buildFieldLookup(entry: SystemFieldResponse): Record<string, number> | undefined {
   if (!entry.options || entry.options.length === 0) return undefined;
   const out: Record<string, number> = {};
   for (const opt of entry.options) {
-    out[opt.slug.toLowerCase()] = opt.id;
-    if (opt.title) out[opt.title.toLowerCase()] = opt.id;
+    out[labelKey(opt.slug)] = opt.id;
+    if (opt.title) out[labelKey(opt.title)] = opt.id;
     out[opt.id.toString()] = opt.id;
   }
   return out;
@@ -74,7 +114,8 @@ function systemFieldsKey(): string {
   return buildCacheKey({
     host,
     tenantId: hashToken(token),
-    resource: 'system_fields',
+    // v2: labels are stored normalised (labelKey), so entries cached by earlier versions differ.
+    resource: 'system_fields_v2',
   });
 }
 
@@ -121,6 +162,7 @@ async function getSystemFieldMaps(): Promise<SystemFieldMap> {
 export async function normalizeEnumFields<T extends Record<string, unknown>>(
   data: T,
   fields: readonly string[],
+  where?: string,
 ): Promise<T> {
   const normalized = { ...data };
   const systemFields = await getSystemFieldMaps();
@@ -128,7 +170,7 @@ export async function normalizeEnumFields<T extends Record<string, unknown>>(
   for (const field of fields) {
     const raw = normalized[field];
     const lookup = systemFields[field];
-    const mapped = normalizeEnumValue(raw, lookup);
+    const mapped = resolveEnumValue(field, raw, lookup, where);
     if (mapped !== undefined) {
       (normalized as Record<string, unknown>)[field] = mapped;
     }
@@ -153,6 +195,7 @@ export function coerceFlakyBoolean(value: unknown): unknown {
 
 export async function normalizeCaseEnums<T extends Record<string, unknown>>(
   caseData: T,
+  where?: string,
 ): Promise<T> {
   // qase_case_upsert and the review tools hand their arguments to the handler
   // without parsing them against the schema, so the coercion the schema
@@ -162,13 +205,17 @@ export async function normalizeCaseEnums<T extends Record<string, unknown>>(
       ? { ...caseData, is_flaky: coerceFlakyBoolean(caseData.is_flaky) }
       : caseData;
 
-  return normalizeEnumFields(data, caseEnumFields);
+  return normalizeEnumFields(data, caseEnumFields, where);
 }
 
 /** @internal — used by tests to pre-populate the tenant-scoped shard. */
 export async function __setCaseEnumCacheForTest(snapshot: SystemFieldMap): Promise<void> {
   const cache = await getCache();
-  await cache.set(systemFieldsKey(), snapshot, SYSTEM_FIELDS_TTL_MS);
+  const stored: SystemFieldMap = {};
+  for (const [field, lookup] of Object.entries(snapshot)) {
+    stored[field] = Object.fromEntries(Object.entries(lookup).map(([k, id]) => [labelKey(k), id]));
+  }
+  await cache.set(systemFieldsKey(), stored, SYSTEM_FIELDS_TTL_MS);
 }
 
 /** @internal — used by tests to clear the tenant-scoped shard. */

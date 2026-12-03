@@ -8,7 +8,7 @@ import { resetCacheForTest } from '../cache/index.js';
 const defaultFieldSnapshot = {
   priority: { high: 1, medium: 2, low: 3 },
   type: { functional: 8, smoke: 2, regression: 3 },
-  behavior: { positive: 2, negative: 3 },
+  behavior: { 'not set': 1, undefined: 1, positive: 2, negative: 3 },
   is_flaky: { no: 0, yes: 1, '0': 0, '1': 1 },
 };
 
@@ -46,16 +46,41 @@ describe('normalizeCaseEnums', () => {
     });
   });
 
-  it('keeps numeric values when they are already integers', async () => {
-    const payload = { priority: 2, type: '3', behavior: 5 };
+  it('keeps numeric values the workspace has', async () => {
+    const payload = { priority: 2, type: '3', behavior: 3 };
     const normalized = await normalizeCaseEnums(payload);
-    expect(normalized).toEqual({ priority: 2, type: 3, behavior: 5 });
+    expect(normalized).toEqual({ priority: 2, type: 3, behavior: 3 });
   });
 
-  it('falls back when slug is unknown', async () => {
-    const payload = { priority: 'super-high', behavior: 'dangerous' };
-    const normalized = await normalizeCaseEnums(payload);
-    expect(normalized).toEqual(payload);
+  // The API answers an unknown value with "Allowed values: 1, 2, 3, 4" and no
+  // labels, so the agent cannot tell what to send; the workspace's labels can.
+  it.each([['not_set'], ['not-set'], ['NOT SET'], ['Not  set']])(
+    'reads %s as the "Not set" label',
+    async (value) => {
+      const normalized = await normalizeCaseEnums({ behavior: value });
+      expect(normalized.behavior).toBe(1);
+    },
+  );
+
+  it('refuses a label the workspace does not have, naming the ones it has', async () => {
+    await expect(normalizeCaseEnums({ behavior: 'dangerous' })).rejects.toThrow(
+      /behavior: "dangerous" is not a value of this workspace.*not set.*positive.*negative/,
+    );
+  });
+
+  it('refuses an id the workspace does not have', async () => {
+    await expect(normalizeCaseEnums({ behavior: 5 })).rejects.toThrow(/behavior: "5" is not a value/);
+  });
+
+  it('names the case in a batch', async () => {
+    await expect(normalizeCaseEnums({ priority: 'super-high' }, 'cases.3')).rejects.toThrow(
+      /cases\.3\.priority: "super-high"/,
+    );
+  });
+
+  it('leaves a field the workspace has no options for as it is', async () => {
+    const normalized = await normalizeCaseEnums({ severity: 'critical' });
+    expect(normalized.severity).toBe('critical');
   });
 
   // is_flaky is a dictionary field (0=No, 1=Yes), not the boolean its name

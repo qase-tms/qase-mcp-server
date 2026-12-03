@@ -41,8 +41,8 @@ async function handler(rawArgs: unknown) {
   // Same enum handling as qase_case_create, so "high" and "blocker" work here
   // too. System fields are cached, so this does not fan out into N API calls.
   const normalized = await Promise.all(
-    cases.map(async (testCase) => {
-      const mapped = applyAutomationMapping(await normalizeCaseEnums(testCase));
+    cases.map(async (testCase, i) => {
+      const mapped = applyAutomationMapping(await normalizeCaseEnums(testCase, `cases.${i}`));
       if (mapped.steps !== undefined) {
         mapped.steps = resolveSharedStepRefs(mapped.steps);
       }

@@ -93,24 +93,29 @@ const CaseParameterSchema = z.union([
   }),
 ]);
 
+/**
+ * A dictionary field: its label or numeric ID. A JSON number is folded into a
+ * string first, so the advertised type stays a plain string (a union is valid
+ * JSON Schema that not every MCP client handles).
+ */
+const enumValue = (description: string) =>
+  z.preprocess(
+    (v) => (typeof v === 'number' ? String(v) : v),
+    z.string().optional().describe(description),
+  );
+
 export const CaseFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Test case title'),
   description: z.string().optional().describe('Free-form description of what the case covers'),
   preconditions: z.string().optional().describe('State the system must be in before the steps run'),
   postconditions: z.string().optional().describe('State to restore or verify after the steps run'),
-  severity: z.string().optional().describe('Severity label or numeric ID'),
-  priority: z
-    .string()
-    .optional()
-    .describe('Priority label or numeric ID (0=not set, 1=high, 2=medium, 3=low)'),
-  type: z.string().optional().describe('Type label or numeric ID'),
-  layer: z.string().optional().describe('Layer label or numeric ID'),
-  behavior: z.string().optional().describe('Behavior label or numeric ID'),
-  automation: z
-    .string()
-    .optional()
-    .describe('Automation: 0=Manual, 1=To be automated, 2=Automated (label or ID)'),
-  status: z.string().optional().describe('Status label or numeric ID'),
+  severity: enumValue('Severity label or numeric ID'),
+  priority: enumValue('Priority label or numeric ID (0=not set, 1=high, 2=medium, 3=low)'),
+  type: enumValue('Type label or numeric ID'),
+  layer: enumValue('Layer label or numeric ID'),
+  behavior: enumValue('Behavior label or numeric ID'),
+  automation: enumValue('Automation: 0=Manual, 1=To be automated, 2=Automated (label or ID)'),
+  status: enumValue('Status label or numeric ID'),
   // Declared as a string like the other dictionary fields, with a boolean
   // folded in first: the name invites `true`, which the API rejects outright.
   is_flaky: z.preprocess(

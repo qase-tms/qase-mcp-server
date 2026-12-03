@@ -8,28 +8,53 @@
 const SUITE_TITLE_SEARCH_LIMIT = 100;
 
 /** Wrong field names agents use, normalised (lower case, no "_" or "."), per entity. */
+const EVERY_ENTITY = { projectcode: 'project', tag: 'tags' };
+const DATED = { createdat: 'created', updatedat: 'updated' };
 const FIELD_ALIASES: Record<string, Record<string, string>> = {
-  result: { runid: 'runId', caseid: 'caseId', suiteid: 'suite', tag: 'tags' },
-  case: { caseid: 'id', tag: 'tags' },
+  result: { ...EVERY_ENTITY, runid: 'runId', caseid: 'caseId', suiteid: 'suite' },
+  case: { ...EVERY_ENTITY, ...DATED, caseid: 'id' },
   run: {
+    ...EVERY_ENTITY,
     runid: 'id',
     starttime: 'started',
     startedat: 'started',
     endtime: 'ended',
     endedat: 'ended',
-    tag: 'tags',
   },
-  defect: { defectid: 'id', tag: 'tags' },
-  plan: { planid: 'id' },
-  requirement: { requirementid: 'id' },
+  defect: { ...EVERY_ENTITY, ...DATED, defectid: 'id' },
+  plan: { ...EVERY_ENTITY, ...DATED, planid: 'id' },
+  requirement: { ...EVERY_ENTITY, ...DATED, requirementid: 'id' },
 };
+
+/** On a result `run` and `case` match a title; compared to a number, the agent meant the id. */
+const TITLE_FIELD_IDS: Record<string, Record<string, string>> = {
+  result: { run: 'runId', case: 'caseId' },
+};
+
+/** A number, or a list of numbers in round or square brackets. */
+const NUMBERS = String.raw`(\d+|\([\d\s,]+\)|\[[\d\s,]+\])`;
 
 const OPERATOR = String.raw`(?:!=|>=|<=|!~|=|~|>|<|\bnot\s+in\b|\bin\b|\bis\b)`;
 const FIELD = String.raw`(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)(?=\s*${OPERATOR})`;
 
+/** What kind of mistake a correction fixed: a label of the corrections metric. */
+export type CorrectionKind =
+  | 'field_alias'
+  | 'tags_operator'
+  | 'title_field_number'
+  | 'suite_id_resolved'
+  | 'sql_form'
+  | 'limit_clause'
+  | 'suite_entity';
+
+export interface Correction {
+  kind: CorrectionKind;
+  text: string;
+}
+
 interface Corrected {
   query: string;
-  corrections: string[];
+  corrections: Correction[];
 }
 
 const normalise = (name: string) => name.toLowerCase().replace(/[_.]/g, '');
@@ -67,14 +92,34 @@ export function correctFields(query: string): Corrected {
 
   const masked = maskStrings(query);
   const edits: Array<{ at: number; length: number; text: string }> = [];
-  const corrections: string[] = [];
+  const corrections: Correction[] = [];
 
   for (const m of masked.matchAll(new RegExp(FIELD, 'g'))) {
     const name = m[1];
     const to = aliases?.[normalise(name)];
     if (!to || to === name) continue;
     edits.push({ at: m.index, length: name.length, text: to });
-    corrections.push(`\`${name}\` → \`${to}\`: ${entity} has no \`${name}\` field.`);
+    corrections.push({
+      kind: 'field_alias',
+      text: `\`${name}\` → \`${to}\`: ${entity} has no \`${name}\` field.`,
+    });
+  }
+
+  const ids = TITLE_FIELD_IDS[entity];
+  if (ids) {
+    const clause = new RegExp(
+      String.raw`(?<![\w.])(\w+)(?=\s*(?:!?=|not\s+in\b|in\b)\s*${NUMBERS})`,
+      'gi',
+    );
+    for (const m of masked.matchAll(clause)) {
+      const to = ids[m[1].toLowerCase()];
+      if (!to) continue;
+      edits.push({ at: m.index, length: m[1].length, text: to });
+      corrections.push({
+        kind: 'title_field_number',
+        text: `\`${m[1]}\` → \`${to}\`: on a ${entity} \`${m[1]}\` matches the title; a number is the id.`,
+      });
+    }
   }
 
   // Tags take only exact values; an agent writing `tags ~ "smoke"` means the tag.
@@ -82,7 +127,10 @@ export function correctFields(query: string): Corrected {
     const op = m[1];
     const to = op === '~' ? '=' : '!=';
     edits.push({ at: m.index + m[0].length - op.length, length: op.length, text: to });
-    corrections.push(`\`tags ${op}\` → \`tags ${to}\`: tags match whole values only.`);
+    corrections.push({
+      kind: 'tags_operator',
+      text: `\`tags ${op}\` → \`tags ${to}\`: tags match whole values only.`,
+    });
   }
 
   return { query: splice(query, edits), corrections };
@@ -94,6 +142,14 @@ const SUITE_FIELDS: Record<string, string> = {
   suiteid: 'suite',
   suitetree: 'suiteTree',
 };
+
+const CLOSING: Record<string, string> = { '(': ')', '[': ']' };
+
+/** The values in the brackets the agent used, or the single value when there were none. */
+function asList(open: string, values: string[]): string {
+  const close = CLOSING[open];
+  return close ? open + values.join(', ') + close : values[0];
+}
 
 /** A title as a QQL string, or undefined when it holds both kinds of quote. */
 function quote(title: string): string | undefined {
@@ -124,9 +180,12 @@ export async function correctSuiteIds(
 
   // Any field compared to numbers; which fields count is decided below, which
   // keeps the pattern simple.
-  const clause = /(?<![\w.])([\w.]+)\s*(!?=|not\s+in\b|in\b)\s*(\d+|\([\d\s,]+\))/gi;
+  const clause = new RegExp(
+    String.raw`(?<![\w.])([\w.]+)\s*(!?=|not\s+in\b|in\b)\s*${NUMBERS}`,
+    'gi',
+  );
   const edits: Array<{ at: number; length: number; text: string }> = [];
-  const corrections: string[] = [];
+  const corrections: Correction[] = [];
 
   for (const m of masked.matchAll(clause)) {
     const [whole, name, op, value] = m;
@@ -141,15 +200,183 @@ export async function correctSuiteIds(
     );
     if (titles.some((t) => t === undefined)) continue;
 
-    const list = value.startsWith('(') ? `(${titles.join(', ')})` : titles[0]!;
-    const text = `${field} ${op} ${list}`;
+    const text = `${field} ${op} ${asList(value[0], titles as string[])}`;
     edits.push({ at: m.index, length: whole.length, text });
-    corrections.push(
-      `\`${whole}\` → \`${text}\`: on a case \`${field}\` matches the suite title, not its id.`,
-    );
+    corrections.push({
+      kind: 'suite_id_resolved',
+      text: `\`${whole}\` → \`${text}\`: on a case \`${field}\` matches the suite title, not its id.`,
+    });
   }
 
   return { query: splice(query, edits), corrections };
+}
+
+/** SQL table names agents write in FROM, mapped to the QQL entity. */
+const SQL_TABLES: Record<string, string> = {
+  case: 'case',
+  cases: 'case',
+  result: 'result',
+  results: 'result',
+  run: 'run',
+  runs: 'run',
+  defect: 'defect',
+  defects: 'defect',
+  plan: 'plan',
+  plans: 'plan',
+  requirement: 'requirement',
+  requirements: 'requirement',
+};
+
+/**
+ * Query forms agents carry over from SQL, rewritten to QQL: `SELECT list
+ * [FROM table] WHERE conditions`, a SELECT list without parentheses, and a
+ * trailing `limit N`, which moves into the limit argument.
+ */
+/** A trailing `limit N` moves into the limit argument: QQL has no LIMIT clause. */
+function stripLimit(query: string): { query: string; limit?: number; correction?: Correction } {
+  const at = /\s+limit\s+(\d+)\s*$/i.exec(maskStrings(query));
+  if (!at) return { query };
+  const limit = Number(at[1]);
+  return {
+    query: query.slice(0, at.index),
+    limit,
+    correction: {
+      kind: 'limit_clause',
+      text: `\`limit ${limit}\` → the limit argument: QQL has no LIMIT clause.`,
+    },
+  };
+}
+
+function selectClause(list: string): string {
+  if (list === '*') return '';
+  const wrapped = list.startsWith('(') ? list : '(' + list + ')';
+  return 'SELECT ' + wrapped + ' ';
+}
+
+/** `SELECT list [FROM table] WHERE conditions` and a bare SELECT list, as QQL. */
+function rewriteSql(query: string): string | undefined {
+  const masked = maskStrings(query);
+  const sql = /^\s*select\s+(.+?)\s+(?:from\s+(\w+)\s+)?where\s+/is.exec(masked);
+  const m = sql ?? /^\s*select\s+(?!\()(.+?)\s+(?=entity\s*=)/is.exec(masked);
+  if (!m) return undefined;
+  const from = m.index + m[0].indexOf(m[1]);
+  const list = query.slice(from, from + m[1].length).trim();
+  const tableName = sql?.[2];
+  const table = tableName ? SQL_TABLES[tableName.toLowerCase()] : undefined;
+  if (tableName && !table) return undefined;
+  const rest = query.slice(m.index + m[0].length);
+  const where = table ? `entity = "${table}" and ${rest}` : rest;
+  return selectClause(list) + where;
+}
+
+/**
+ * Query forms agents carry over from SQL, rewritten to QQL: `SELECT list
+ * [FROM table] WHERE conditions`, a SELECT list without parentheses, and a
+ * trailing `limit N`, which moves into the limit argument.
+ */
+export function correctSyntax(query: string): Corrected & { limit?: number } {
+  const stripped = stripLimit(query);
+  const corrections: Correction[] = stripped.correction ? [stripped.correction] : [];
+  const rewritten = rewriteSql(stripped.query);
+  if (rewritten !== undefined) {
+    corrections.push({
+      kind: 'sql_form',
+      text:
+        'SQL form → QQL: the SELECT list goes in parentheses, conditions follow without ' +
+        'WHERE, and the table is `entity = "…"`.',
+    });
+  }
+  const q = rewritten ?? stripped.query;
+  return {
+    query: q,
+    corrections,
+    ...(stripped.limit === undefined ? {} : { limit: stripped.limit }),
+  };
+}
+
+/** A query QQL cannot run (it has no suite entity) that the suites list can answer. */
+export interface SuiteQuery {
+  code: string;
+  titles?: Array<{ op: '~' | '='; value: string }>;
+  ids?: number[];
+  parent?: number;
+}
+
+/** Splits at top-level `and`, outside strings and brackets. */
+function topLevelAnd(query: string): string[] {
+  const masked = maskStrings(query);
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < masked.length; i++) {
+    const ch = masked[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (depth === 0 && /^\s+and\s+/i.test(masked.slice(i, i + 6))) {
+      const sep = /^\s+and\s+/i.exec(masked.slice(i))![0];
+      parts.push(query.slice(start, i).trim());
+      i += sep.length - 1;
+      start = i + 1;
+    }
+  }
+  parts.push(query.slice(start).trim());
+  return parts;
+}
+
+const STRING = String.raw`(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')`;
+
+function titleTerms(term: string): SuiteQuery['titles'] | undefined {
+  const inner = /^\((.*)\)$/s.exec(term)?.[1] ?? term;
+  const one = new RegExp(String.raw`^\s*title\s*(~|=)\s*${STRING}\s*$`, 'i');
+  const titles: NonNullable<SuiteQuery['titles']> = [];
+  for (const part of inner.split(/\s+or\s+/i)) {
+    const m = one.exec(part);
+    if (!m) return undefined;
+    titles.push({ op: m[1] as '~' | '=', value: m[2] ?? m[3] });
+  }
+  return titles;
+}
+
+const PROJECT_TERM = new RegExp(String.raw`^project\s*=\s*${STRING}$`, 'i');
+const ID_TERM = /^id\s*(?:=\s*(\d+)|in\s*[([]([\d\s,]+)[)\]])$/i;
+const PARENT_TERM = /^parent(?:_?id)?\s*=\s*(\d+)$/i;
+
+/** Adds one condition to the suite query; false when it is one the suites list cannot answer. */
+function readSuiteTerm(term: string, out: Partial<SuiteQuery>): boolean {
+  if (/^entity\s*=\s*["']suite["']$/i.test(term)) return true;
+  const project = PROJECT_TERM.exec(term);
+  if (project) {
+    out.code = project[1] ?? project[2];
+    return true;
+  }
+  const id = ID_TERM.exec(term);
+  if (id) {
+    out.ids = (id[1] ?? id[2]).split(',').map((v) => Number(v.trim()));
+    return true;
+  }
+  const parent = PARENT_TERM.exec(term);
+  if (parent) {
+    out.parent = Number(parent[1]);
+    return true;
+  }
+  const titles = titleTerms(term);
+  if (!titles) return false;
+  out.titles = [...(out.titles ?? []), ...titles];
+  return true;
+}
+
+/**
+ * Reads `entity = "suite" and project = "X"` with title (~ or =, OR-ed in
+ * parentheses), id and parent conditions. Anything else returns undefined and
+ * goes to the API, which rejects it with the usual hint.
+ */
+export function suiteQuery(query: string): SuiteQuery | undefined {
+  if (entityOf(query) !== 'suite') return undefined;
+  const out: Partial<SuiteQuery> = {};
+  for (const term of topLevelAnd(query)) {
+    if (!readSuiteTerm(term, out)) return undefined;
+  }
+  return out.code ? (out as SuiteQuery) : undefined;
 }
 
 /** A suite's title when no other suite in the project has the same one. */

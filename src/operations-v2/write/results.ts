@@ -52,7 +52,7 @@ async function record(rawArgs: unknown) {
 
   const client = getApiClient();
   const { code, run_id } = parsed.data;
-  const { results, models } = await prepareResults(client, parsed.data.results, CONTEXT);
+  const { results, models } = await prepareResults(client, code, parsed.data.results, CONTEXT);
 
   const res = await toResultAsync(sendResults(client, code, run_id, models));
   return res.match(
@@ -80,14 +80,14 @@ toolRegistry.register({
   name: 'qase_result_record',
   title: 'Record test results',
   description:
-    "Record up to 200 results into an existing run in one call, not one per test. Each result needs `title` (the test's name; for an existing case read it with qase_get — qql_search misses cases created minutes ago) and a status; `case_id` links it to a case. In a project that updates cases from results, the case takes this title, steps and fields. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
+    "Record up to 200 results into an existing run in one call, not one per test. Each result needs a status and `case_id` (links it to a case) or `title` (the test's name); with only `case_id` the case's own title is used. In a project that updates cases from results, the case takes this title, steps and fields. Steps, fields, params and attachments are optional. For a finished CI job with no run yet, qase_ci_report creates, records and completes in one call. Cost: one API call for the whole list, about 0.5s.",
   help:
     `Record up to ${MAX_RESULTS} results into an existing run, through Qase API v2 as the Qase ` +
     'reporters do. A case says what should be tested; a result says what happened when it ran. ' +
     'Pass several results in one call rather than calling once per test. ' +
     `${MAX_RESULTS} is the ceiling for one call, and a longer list is refused before anything is ` +
-    'written — split it into consecutive calls. Every result needs `title`, the name of the test: ' +
-    'for an existing case pass its title, read with qase_get (qql_search misses cases created minutes ago). With the project setting that ' +
+    'written — split it into consecutive calls. Every result needs `case_id` or `title`, the ' +
+    "name of the test; with only `case_id` the case's own title is used. With the project setting that " +
     'updates cases from results turned on, the case takes the title, steps and fields sent here; ' +
     "that is the project's choice, not this tool's. Without `case_id` the result finds or creates a " +
     'case by title when the project auto-creates cases from results; `suite` gives its suite path. ' +

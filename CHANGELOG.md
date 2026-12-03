@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.3]
+
+### Fixed
+
+- `qase_result_record` and `qase_ci_report`: a result with only `case_id` takes the case's own title instead of being refused (about one call in eight failed on it after 3.5.0). One read per distinct case; a result with neither `title` nor `case_id` is still refused, and a title the agent passes always wins.
+- Case enum fields (`priority`, `severity`, `type`, `layer`, `behavior`, `automation`, `status`) in `qase_case_create`, `qase_case_update`, `qase_case_bulk_create` and the review tools:
+  - a label is matched however it is spelled — `not_set`, `not-set` and `NOT SET` all read as "Not set";
+  - a JSON number is accepted as the numeric ID, as the descriptions say;
+  - a value the workspace does not have is refused before the request, naming the field (`cases.3.behavior`) and the workspace's labels, instead of the API's bare "Allowed values: 1, 2, 3, 4".
+- `qql_search` corrects more mistakes before sending:
+  - SQL forms: `SELECT … WHERE …`, `SELECT … FROM case WHERE …`, a SELECT list without parentheses, and a trailing `LIMIT N` (moved into `limit`);
+  - on a result, `run = N` / `case = N` → `runId` / `caseId`; everywhere `project.code` → `project`; `created_at` / `updated_at` → `created` / `updated`;
+  - suite ids in square-bracket lists (`suiteId in [1, 2]`).
+- `qql_search` answers `entity = "suite"` queries — project with title (`~` or `=`, OR-ed), id and parent conditions — from the suites list, since QQL has no suite entity.
+
+### Added
+
+- Metrics:
+  - `qase_mcp_tool_errors_total{tool, kind}` — why a call failed, from a fixed list (`invalid_args`, `not_found`, `unauthorized`, `plan_forbidden`, `forbidden`, `rate_limited`, `api_4xx`, `api_5xx`, `network`, `confirmation_refused`, `qql_*`, `other`);
+  - `qase_mcp_error_followups_total{tool, kind, result}` — whether the next call of the same tool by the same caller recovered or failed again (per pod, so a sample);
+  - `qase_mcp_upstream_requests_total{method, route, status_class}` and `qase_mcp_upstream_duration_seconds_sum/count{route}` — every Qase API request;
+  - `qase_mcp_tool_duration_seconds_bucket{tool, le}` — percentiles per tool;
+  - `qase_mcp_qql_corrections_total{kind}`.
+
 ## [3.5.2]
 
 ### Fixed

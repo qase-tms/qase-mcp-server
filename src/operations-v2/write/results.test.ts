@@ -19,6 +19,7 @@ setTestEnv();
 const mockCreateResult = jest.fn();
 const mockCreateResultBulk = jest.fn();
 const mockGetCustomFields = jest.fn();
+const mockGetCase = jest.fn();
 
 // Results are written through API v2; the v1 names stay for the v1 fallback.
 jest.mock('../../client/index.js', () => ({
@@ -45,6 +46,7 @@ jest.mock('../../client/index.js', () => ({
         }),
     },
     customFieldsV2: { getCustomFieldsV2: mockGetCustomFields },
+    cases: { getCase: mockGetCase },
   }),
   isRouteMissing: () => false,
 }));
@@ -71,6 +73,11 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(() => Promise.resolve({ data: { result: { hash: 'abc' } } }));
   mockCreateResultBulk.mockReset().mockImplementation(() => Promise.resolve({ data: {} }));
+  mockGetCase
+    .mockReset()
+    .mockImplementation((_code: string, id: number) =>
+      Promise.resolve({ data: { result: { id, title: `Case ${id}` } } }),
+    );
   mockGetCustomFields
     .mockReset()
     .mockImplementation(() =>
@@ -123,10 +130,41 @@ describe('qase_result_record — validation', () => {
     expect(mockCreateResultBulk).not.toHaveBeenCalled();
   });
 
-  it('refuses a result without title before calling the API', async () => {
+  // Agents often send only case_id; the case's own title is the one a result needs.
+  it("takes the case's own title for a result with only case_id", async () => {
+    await invoke({
+      code: 'DEMO',
+      run_id: 7,
+      results: [
+        { case_id: 1, status: 'passed' },
+        { case_id: 1, status: 'failed' },
+        { case_id: 2, title: 'Own title', status: 'passed' },
+      ],
+    });
+
+    expect(sentResults().map((r: any) => r.title)).toEqual(['Case 1', 'Case 1', 'Own title']);
+    expect(mockGetCase).toHaveBeenCalledTimes(1);
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 1);
+  });
+
+  it('refuses a result with neither title nor case_id before calling the API', async () => {
     await expect(
-      invoke({ code: 'DEMO', run_id: 7, results: [{ case_id: 1, status: 'passed' }] }),
-    ).rejects.toThrow(/title is required/);
+      invoke({ code: 'DEMO', run_id: 7, results: [{ status: 'passed' }] }),
+    ).rejects.toThrow(/results\.0: pass title.*or case_id/);
+    expect(mockCreateResult).not.toHaveBeenCalled();
+  });
+
+  it('says which case it could not read and asks for a title', async () => {
+    mockGetCase.mockImplementation(() => {
+      const error: any = new Error('Request failed with status code 404');
+      error.isAxiosError = true;
+      error.response = { status: 404, data: { errorMessage: 'Test case not found' } };
+      return Promise.reject(error);
+    });
+
+    await expect(
+      invoke({ code: 'DEMO', run_id: 7, results: [{ case_id: 99, status: 'passed' }] }),
+    ).rejects.toThrow(/case 99.*pass title/i);
     expect(mockCreateResult).not.toHaveBeenCalled();
   });
 
@@ -167,17 +205,6 @@ describe('qase_result_record — statuses', () => {
 });
 
 describe('qase_result_record — review of the benchmark', () => {
-  it('tells the agent to read a case title with qase_get, not qql_search', async () => {
-    const error = await (
-      invoke({
-        code: 'DEMO',
-        run_id: 7,
-        results: [{ case_id: 1, status: 'passed' }],
-      }) as Promise<unknown>
-    ).catch((e: Error) => e);
-    expect((error as Error).message).toMatch(/qase_get.*not qql_search/);
-  });
-
   it('sends a system field title in fields as its slug', async () => {
     await invoke({
       code: 'DEMO',

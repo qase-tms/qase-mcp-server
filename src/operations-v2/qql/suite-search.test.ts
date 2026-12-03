@@ -1,0 +1,102 @@
+/**
+ * QQL has no suite entity, but agents search suites with it (~40 failures a
+ * day on the hosted server, 2026-12-02). Simple suite queries are answered
+ * from the suites list instead of being sent to fail.
+ */
+
+import { describe, it, expect, beforeEach } from '@jest/globals';
+import { setTestEnv } from '../../utils/test-helpers.js';
+
+setTestEnv();
+
+const mockSearch = jest.fn();
+const mockGetSuite = jest.fn();
+const mockGetSuites = jest.fn();
+jest.mock('../../client/index.js', () => ({
+  getApiClient: () => ({
+    search: { search: mockSearch },
+    suites: { getSuite: mockGetSuite, getSuites: mockGetSuites },
+  }),
+}));
+
+import './index.js';
+import { toolRegistry } from '../../utils/registry.js';
+
+const SUITES = [
+  { id: 1, title: 'Login', parent_id: null },
+  { id: 2, title: 'Login errors', parent_id: 1 },
+  { id: 3, title: 'Checkout', parent_id: null },
+];
+
+const page = (entities: unknown[]) => ({
+  data: { result: { filtered: entities.length, count: entities.length, entities } },
+});
+
+type Out = {
+  structuredContent: { total: number; entities: Array<{ id: number }>; corrections?: string[] };
+};
+const search = (query: string, extra: Record<string, unknown> = {}) =>
+  toolRegistry.getHandler('qql_search')!({ query, ...extra }) as Promise<Out>;
+
+beforeEach(() => {
+  mockSearch.mockReset();
+  mockGetSuites
+    .mockReset()
+    .mockImplementation((_code: string, text?: string) =>
+      Promise.resolve(
+        page(SUITES.filter((s) => !text || s.title.toLowerCase().includes(text.toLowerCase()))),
+      ),
+    );
+  mockGetSuite
+    .mockReset()
+    .mockImplementation((_code: string, id: number) =>
+      Promise.resolve({ data: { result: SUITES.find((s) => s.id === id) } }),
+    );
+});
+
+describe('qql_search — suites', () => {
+  it('answers a title search from the suites list, without calling QQL', async () => {
+    const r = await search('entity = "suite" and project = "P" and title ~ "login"');
+
+    expect(mockSearch).not.toHaveBeenCalled();
+    expect(mockGetSuites).toHaveBeenCalledWith('P', 'login', 100, 0);
+    expect(r.structuredContent.entities.map((s) => s.id)).toEqual([1, 2]);
+    expect(r.structuredContent.total).toBe(2);
+    expect(r.structuredContent.corrections?.[0]).toMatch(/no suite entity/);
+  });
+
+  it('joins OR-ed titles and applies = exactly', async () => {
+    const r = await search(
+      'entity = "suite" and project = "P" and (title = "Login" or title ~ "check")',
+    );
+    expect(r.structuredContent.entities.map((s) => s.id)).toEqual([1, 3]);
+  });
+
+  it('filters by parent', async () => {
+    const r = await search(
+      'entity = "suite" and project = "P" and title ~ "login" and parent_id = 1',
+    );
+    expect(r.structuredContent.entities.map((s) => s.id)).toEqual([2]);
+  });
+
+  it('reads suites by id', async () => {
+    const r = await search('entity = "suite" and project = "P" and id in (3, 1)');
+    expect(mockGetSuite).toHaveBeenCalledTimes(2);
+    expect(r.structuredContent.entities.map((s) => s.id)).toEqual([1, 3]);
+  });
+
+  it('pages the answer with limit and offset', async () => {
+    const r = await search('entity = "suite" and project = "P" and title ~ "o"', {
+      limit: 1,
+      offset: 1,
+    });
+    expect(r.structuredContent.total).toBe(3);
+    expect(r.structuredContent.entities.map((s) => s.id)).toEqual([2]);
+  });
+
+  it('sends a suite query it cannot read to the API as written', async () => {
+    mockSearch.mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+    await search('entity = "suite" and project = "P" and description ~ "x"').catch(() => {});
+    expect(mockSearch).toHaveBeenCalled();
+  });
+});

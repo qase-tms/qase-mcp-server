@@ -172,6 +172,19 @@ describe('qase_case_bulk_create — enum normalisation', () => {
     await invoke({ code: 'DEMO', cases: [{ title: 'A', priority: '2' }] });
     expect(sentCases()[0]).toMatchObject({ priority: 2 });
   });
+
+  // The descriptions say "label or numeric ID", so a JSON number must pass the schema.
+  it('accepts a numeric ID sent as a number', async () => {
+    await invoke({ code: 'DEMO', cases: [{ title: 'A', priority: 2, severity: 1 }] });
+    expect(sentCases()[0]).toMatchObject({ priority: 2, severity: 1 });
+  });
+
+  it('refuses an unknown value before the API, naming the case and the labels', async () => {
+    await expect(
+      invoke({ code: 'DEMO', cases: [{ title: 'A' }, { title: 'B', priority: 'urgent' }] }),
+    ).rejects.toThrow(/cases\.1\.priority: "urgent" is not a value of this workspace\. Use one of: high, medium, low/);
+    expect(mockBulk).not.toHaveBeenCalled();
+  });
 });
 
 describe('qase_case_bulk_create — validation', () => {

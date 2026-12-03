@@ -173,7 +173,7 @@ async function handler(rawArgs: unknown) {
   const client = getApiClient();
 
   // Everything that can refuse the report does so before a run exists.
-  const { results, models } = await prepareResults(client, report.results, CONTEXT);
+  const { results, models } = await prepareResults(client, report.code, report.results, CONTEXT);
   const runId = await openRun(client, report, results);
   const { recorded, batches } = await recordInBatches(client, report.code, runId, models);
   const runStatus = report.complete ? await completeRun(client, report.code, runId) : 'active';
@@ -189,13 +189,13 @@ toolRegistry.register({
   name: 'qase_ci_report',
   title: 'Report CI results',
   description:
-    'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs `title` (the name of the test) and a status, and `case_id` to link a case (a project that updates cases from results gives the case this title); batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
+    'Report a whole finished CI run in one call: creates the run, records every result, completes it. Use qase_result_record instead when the run already exists and results arrive in stages. Each result needs a status and `case_id` to link a case or `title` (the name of the test); with only `case_id` the case title is used; batches over 200 are split for you, up to 2000. Cost: three API operations behind one call, about 0.7s for a small run.',
   help:
     'Report a whole CI run in one call: creates the run, records every result, and completes it. ' +
     'This is the tool for a pipeline that has just finished — it replaces qase_run_create, then ' +
     'qase_result_record, then qase_run_complete, and leaves no half-open run behind if the agent ' +
     'stops early. Results take the same shape as in qase_result_record: `title` (the name of the ' +
-    'test, required; for an existing case take it from qase_get), a status, `case_id` to ' +
+    "test; leave it out with `case_id` and the case's own title is used), a status, `case_id` to " +
     'link a case, and optionally duration, comment, stacktrace, steps, fields, params and ' +
     'attachment hashes. A result without `case_id` finds or creates a case by title when the ' +
     'project auto-creates cases from results. The run is opened on the cases the results name. ' +

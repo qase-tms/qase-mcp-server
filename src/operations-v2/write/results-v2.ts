@@ -43,10 +43,11 @@ export const ResultInputSchema = z.object({
     .string()
     .min(1)
     .max(255)
+    .optional()
     .describe(
-      "The test's name — required. For an existing case pass its title, read with qase_get " +
-        '(not qql_search, which misses cases created minutes ago); in a project that updates ' +
-        'cases from results, the case takes this title.',
+      "The test's name. Leave it out with case_id and the case's own title is used; pass it " +
+        'for a result without case_id. In a project that updates cases from results, the case ' +
+        'takes this title.',
     ),
   case_id: z.number().int().positive().optional().describe('Case the result belongs to'),
   status: z
@@ -216,7 +217,7 @@ export function toResultCreate(
 
   const model: ResultCreate = {
     id: input.id ?? randomUUID(),
-    title: input.title,
+    title: input.title ?? '',
     execution,
     defect: input.defect ?? false,
   };
@@ -329,17 +330,12 @@ export async function sendResults(
   return {};
 }
 
-const TITLE_REQUIRED =
-  ". title is required for every result: the test's name; for an existing case read it with " +
-  'qase_get, not qql_search, which misses cases created minutes ago';
-
 /** The error for arguments the result schema refused, with the title hint when it applies. */
 export function invalidArguments(issues: z.core.$ZodIssue[], context: string): ToolExecutionError {
   const details = issues
     .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`)
     .join('; ');
-  const noTitle = issues.some((i) => i.path.at(-1) === 'title' && i.path.length > 1);
-  return createToolError(`Invalid arguments — ${details}${noTitle ? TITLE_REQUIRED : ''}`, context);
+  return createToolError(`Invalid arguments — ${details}`, context);
 }
 
 async function unwrap<T>(promise: Promise<T>, context: string): Promise<T> {
@@ -357,14 +353,61 @@ async function unwrap<T>(promise: Promise<T>, context: string): Promise<T> {
  * field values to slugs, legacy custom field IDs to titles, the batch-killing
  * checks, then the v2 models.
  */
+/** Cases read at once while filling titles: enough to be quick, few enough not to flood the API. */
+const CASE_READS_AT_ONCE = 5;
+
+/**
+ * A result needs a title, and agents mostly send only case_id: fill the
+ * missing ones with the case's own title, which is also the title that leaves
+ * the case unchanged in a project that updates cases from results.
+ */
+async function fillTitles(
+  client: Pick<QaseApiClient, 'cases'>,
+  code: string,
+  inputs: ResultInput[],
+  context: string,
+): Promise<ResultInput[]> {
+  inputs.forEach((r, i) => {
+    if (r.title === undefined && r.case_id === undefined) {
+      throw createToolError(
+        `results.${i}: pass title (the test's name) or case_id — a result needs one of them`,
+        context,
+      );
+    }
+  });
+  const ids = [...new Set(inputs.filter((r) => r.title === undefined).map((r) => r.case_id!))];
+  const titles = new Map<number, string>();
+  for (let i = 0; i < ids.length; i += CASE_READS_AT_ONCE) {
+    await Promise.all(
+      ids.slice(i, i + CASE_READS_AT_ONCE).map(async (id) => {
+        const read = await toResultAsync(client.cases.getCase(code, id));
+        const title = read.isOk() ? read.value.data.result?.title : undefined;
+        if (!title) {
+          const why = read.isErr() ? ` (${read.error})` : '';
+          throw createToolError(
+            `Could not read case ${id} in ${code} to take its title${why} — pass title, the test's name, for that result`,
+            context,
+          );
+        }
+        titles.set(id, title);
+      }),
+    );
+  }
+  return inputs.map((r) =>
+    r.title === undefined && r.case_id !== undefined ? { ...r, title: titles.get(r.case_id) } : r,
+  );
+}
+
 export async function prepareResults(
-  client: Pick<QaseApiClient, 'customFieldsV2' | 'customFields'>,
+  client: Pick<QaseApiClient, 'customFieldsV2' | 'customFields' | 'cases'>,
+  code: string,
   inputs: ResultInput[],
   context: string,
 ): Promise<{ results: ResultInput[]; models: ResultCreate[] }> {
   const dictionary = await unwrap(getSystemFieldSlugs(), context);
+  const withTitles = await fillTitles(client, code, inputs, context);
   const results = normalizeFieldValues(
-    normalizeStatuses(inputs, dictionary.get('result_status') ?? new Map()),
+    normalizeStatuses(withTitles, dictionary.get('result_status') ?? new Map()),
     dictionary,
   );
   const titles = needsCustomFieldTitles(results)

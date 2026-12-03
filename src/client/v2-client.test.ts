@@ -77,4 +77,24 @@ describe('API v2 client', () => {
     expect(received[0].path).toBe('/v2/DEMO/run/1/result');
     expect(received[0].headers['user-agent']).toMatch(/^qase-mcp\//);
   });
+
+  // Every Qase API request is counted by route and status, so backend failures
+  // and slow endpoints show apart from the tool errors that wrap them.
+  it('counts each Qase API request by method, route and status class', async () => {
+    const { getMetrics, resetMetricsForTest } = await import('../cache/index.js');
+    resetMetricsForTest();
+    const { getApiClient } = await import('./index.js');
+    await getApiClient().resultsV2.createResultV2('DEMO', 1, {
+      title: 't',
+      execution: { status: 'passed' },
+    });
+
+    const labels = { method: 'POST', route: '/v2/{code}/run/{id}/result', status_class: '2xx' };
+    expect(getMetrics().getCounter('qase_mcp_upstream_requests_total', labels)).toBe(1);
+    expect(
+      getMetrics().getCounter('qase_mcp_upstream_duration_seconds_count', {
+        route: '/v2/{code}/run/{id}/result',
+      }),
+    ).toBe(1);
+  });
 });

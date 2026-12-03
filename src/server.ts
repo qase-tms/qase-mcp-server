@@ -30,8 +30,26 @@ import { parseProducerMarker } from './utils/producer-marker.js';
 import { producerStorage } from './utils/producer-context.js';
 import { callIntegrationStorage } from './utils/integration-context.js';
 import { clientLabel, describeCaller, recordProtocolRequest } from './utils/protocol-telemetry.js';
-import { callRecordStorage, flushCall, type CallRecord } from './utils/tool-telemetry.js';
+import {
+  callRecordStorage,
+  classifyError,
+  flushCall,
+  noteErrorKind,
+  trackFollowup,
+  type CallRecord,
+} from './utils/tool-telemetry.js';
 import { VERSION } from './version.js';
+import { getEffectiveToken } from './utils/auth-context.js';
+import { hashToken } from './cache/index.js';
+
+/** Who made the call, as a hash: pairs a failure with the same caller's next call. */
+function callerKey(): string | undefined {
+  try {
+    return hashToken(getEffectiveToken());
+  } catch {
+    return undefined;
+  }
+}
 import { listPrompts, getPrompt } from './prompts/index.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 
@@ -235,6 +253,9 @@ export function createServer(): Server {
       throw error;
     } finally {
       const bytes = content ? Buffer.byteLength(JSON.stringify(content)) : 0;
+      if (record.outcome === undefined || record.outcome === 'tool_error') {
+        trackFollowup(callerKey(), record);
+      }
       flushCall(record, clientLabel(ctx), performance.now() - startedAt, bytes);
     }
   });
@@ -285,6 +306,7 @@ export function createServer(): Server {
               // These are returned with isError: true so the LLM can understand and recover
               if (error instanceof ToolExecutionError) {
                 console.error(`[Server] Tool '${name}' execution error:`, error.message);
+                noteErrorKind(classifyError(error.message));
                 return {
                   content: [
                     {
@@ -300,6 +322,7 @@ export function createServer(): Server {
               // Format error message using our error utilities
               const errorMessage = formatApiError(error);
               console.error(`[Server] Tool '${name}' unexpected error:`, errorMessage);
+              noteErrorKind(classifyError(errorMessage));
 
               // Return as tool execution error with isError: true for better LLM recovery
               return {

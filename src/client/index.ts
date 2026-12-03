@@ -48,6 +48,7 @@ import { buildIntegrationHeaders } from './producer-headers.js';
 import { parseIntegrationMarker } from '../utils/integration-marker.js';
 import { VERSION } from '../version.js';
 import { currentTool } from '../utils/tool-telemetry.js';
+import { attachUpstreamMetrics } from './upstream-metrics.js';
 
 /**
  * Build the User-Agent / source string sent to the Qase API. Qase uses this to
@@ -169,6 +170,9 @@ class QaseApiClient {
       return req;
     });
 
+    // Before the retry layer: its response handler re-issues a failed request,
+    // and a counter after it would see the retried request a second time.
+    attachUpstreamMetrics(this.axiosInstance);
     attachRetry(this.axiosInstance);
     attachInflightDedupe(this.axiosInstance);
 

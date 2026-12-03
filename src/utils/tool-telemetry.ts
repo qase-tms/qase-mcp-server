@@ -23,9 +23,29 @@ export type CallOutcome =
   | 'confirm_token_issued'
   | `refused_${string}`;
 
+/** Why a call failed, from a fixed list: a label of the errors metric. */
+export type ErrorKind =
+  | 'invalid_args'
+  | 'not_found'
+  | 'unauthorized'
+  | 'plan_forbidden'
+  | 'forbidden'
+  | 'rate_limited'
+  | 'api_4xx'
+  | 'api_5xx'
+  | 'network'
+  | 'confirmation_refused'
+  | 'qql_unknown_field'
+  | 'qql_invalid_value'
+  | 'qql_unsupported_entity'
+  | 'qql_too_complex'
+  | 'qql_invalid'
+  | 'other';
+
 export interface CallRecord {
   tool: string;
   outcome?: CallOutcome;
+  errorKind?: ErrorKind;
   /** A bounded per-tool detail: the entity read, the tool asked about. */
   detail?: string;
   api?: { method: string; route: string };
@@ -42,6 +62,81 @@ export function noteOutcome(outcome: CallOutcome): void {
   const record = callRecordStorage.getStore();
   if (record) record.outcome = outcome;
 }
+
+export function noteErrorKind(kind: ErrorKind): void {
+  const record = callRecordStorage.getStore();
+  if (record) record.errorKind = kind;
+}
+
+/** Message patterns, checked in order; QQL first, since its errors also read "Invalid request". */
+const ERROR_KINDS: Array<[RegExp, ErrorKind]> = [
+  [/Qase Query error: unavailable attribute/, 'qql_unknown_field'],
+  [/Qase Query error: invalid value/, 'qql_invalid_value'],
+  [/Qase Query error: Unsupported entity/, 'qql_unsupported_entity'],
+  [/Qase Query error: .*too complex/, 'qql_too_complex'],
+  [/Qase Query error/, 'qql_invalid'],
+  [/^Invalid arguments|is not a value of this workspace|^results\.\d+:|pass title/, 'invalid_args'],
+  [/^Authentication failed/, 'unauthorized'],
+  [/Plan restriction|subscription is required/i, 'plan_forbidden'],
+  [/^Access forbidden/, 'forbidden'],
+  [/^Resource not found/, 'not_found'],
+  [/^Rate limit exceeded/, 'rate_limited'],
+  [/^Qase API server error/, 'api_5xx'],
+  [/^(?:Invalid request|Validation error|Insufficient storage)/, 'api_4xx'],
+  [/timeout|ETIMEDOUT|ECONNABORTED|ECONNRESET|ENOTFOUND/i, 'network'],
+  [/^Refused .*confirmation/, 'confirmation_refused'],
+];
+
+/** The kind of a failure, read from the message the agent was given. */
+export function classifyError(message: string): ErrorKind {
+  return ERROR_KINDS.find(([pattern]) => pattern.test(message))?.[1] ?? 'other';
+}
+
+/** A failure waits this long for the next call of the same tool by the same caller. */
+const FOLLOWUP_WINDOW_MS = 10 * 60 * 1000;
+/** Bound on failures waiting for a follow-up, so a burst cannot grow the map without limit. */
+const MAX_PENDING_FOLLOWUPS = 10_000;
+
+const pendingFollowups = new Map<string, { kind: ErrorKind; at: number }>();
+
+/**
+ * Whether the hint on a failure helped: the next call of the same tool by the
+ * same caller either succeeds (recovered) or fails again. Kept in this pod's
+ * memory — there is no shared store — so a follow-up served by another pod is
+ * missed and the counts are a sample. `callerKey` is a hash, never a label.
+ */
+export function trackFollowup(
+  callerKey: string | undefined,
+  record: Pick<CallRecord, 'tool' | 'errorKind'>,
+): void {
+  if (!callerKey) return;
+  const key = `${callerKey}:${record.tool}`;
+  const now = Date.now();
+  const previous = pendingFollowups.get(key);
+  if (previous && now - previous.at <= FOLLOWUP_WINDOW_MS) {
+    getMetrics().incCounter('qase_mcp_error_followups_total', {
+      tool: record.tool,
+      kind: previous.kind,
+      result: record.errorKind ? 'failed_again' : 'recovered',
+    });
+  }
+  pendingFollowups.delete(key);
+  if (record.errorKind) {
+    if (pendingFollowups.size >= MAX_PENDING_FOLLOWUPS) {
+      const oldest = pendingFollowups.keys().next().value;
+      if (oldest !== undefined) pendingFollowups.delete(oldest);
+    }
+    pendingFollowups.set(key, { kind: record.errorKind, at: now });
+  }
+}
+
+/** @internal — used by tests. */
+export function resetFollowupsForTest(): void {
+  pendingFollowups.clear();
+}
+
+/** Upper bounds of the tool duration buckets, in seconds. */
+const DURATION_BUCKETS = [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 
 const DETAIL_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 
@@ -150,6 +245,20 @@ export function flushCall(
     durationMs / 1000,
   );
   metrics.incCounter('qase_mcp_tool_duration_seconds_count', { tool: record.tool });
+  // Cumulative, as Prometheus histograms are, so histogram_quantile gives p95 per tool.
+  const seconds = durationMs / 1000;
+  for (const le of DURATION_BUCKETS) {
+    if (seconds <= le) {
+      metrics.incCounter('qase_mcp_tool_duration_seconds_bucket', {
+        tool: record.tool,
+        le: String(le),
+      });
+    }
+  }
+  metrics.incCounter('qase_mcp_tool_duration_seconds_bucket', { tool: record.tool, le: '+Inf' });
+  if (record.errorKind) {
+    metrics.incCounter('qase_mcp_tool_errors_total', { tool: record.tool, kind: record.errorKind });
+  }
   metrics.incCounter('qase_mcp_tool_response_bytes_sum', { tool: record.tool }, responseBytes);
   if (record.detail) {
     metrics.incCounter('qase_mcp_tool_detail_total', { tool: record.tool, detail: record.detail });

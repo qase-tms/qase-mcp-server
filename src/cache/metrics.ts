@@ -140,6 +140,29 @@ function registerDefaults(m: Metrics): void {
   m.registerCounter('qase_mcp_tool_duration_seconds_sum', 'Total tool call time, by tool');
   m.registerCounter('qase_mcp_tool_duration_seconds_count', 'Timed tool calls, by tool');
   m.registerCounter(
+    'qase_mcp_tool_duration_seconds_bucket',
+    'Tool calls at or under each duration bound (le, seconds), by tool — for percentiles',
+  );
+  m.registerCounter('qase_mcp_tool_errors_total', 'Failed tool calls, by tool and error kind');
+  m.registerCounter(
+    'qase_mcp_error_followups_total',
+    'What the next call of the same tool did after a failure (recovered or failed_again), by tool ' +
+      'and error kind. Tracked per pod, so it samples follow-ups rather than counting all of them',
+  );
+  m.registerCounter('qase_mcp_qql_corrections_total', 'QQL corrections applied, by kind');
+  m.registerCounter(
+    'qase_mcp_upstream_requests_total',
+    'Requests to the Qase API, by method, route template and status class',
+  );
+  m.registerCounter(
+    'qase_mcp_upstream_duration_seconds_sum',
+    'Total Qase API request time, by route',
+  );
+  m.registerCounter(
+    'qase_mcp_upstream_duration_seconds_count',
+    'Timed Qase API requests, by route',
+  );
+  m.registerCounter(
     'qase_mcp_tool_response_bytes_sum',
     'Total bytes of tool result content, by tool — the context each tool costs',
   );

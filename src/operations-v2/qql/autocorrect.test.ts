@@ -155,6 +155,16 @@ describe('qql_search with corrections', () => {
     expect(r.structuredContent.corrections?.[0]).toMatch(/run_id.*runId/);
   });
 
+  it('counts each applied correction by kind', async () => {
+    const { getMetrics, resetMetricsForTest } = await import('../../cache/index.js');
+    resetMetricsForTest();
+    await search('entity = "case" and project = "DEVX" and tag = "a" and tags ~ "b"');
+    const count = (kind: string) =>
+      getMetrics().getCounter('qase_mcp_qql_corrections_total', { kind });
+    expect(count('field_alias')).toBe(1);
+    expect(count('tags_operator')).toBe(1);
+  });
+
   it('resolves a suite id on a case through the suite API', async () => {
     mockGetSuite.mockResolvedValue({ data: { result: { id: 2872, title: 'Bench' } } });
     mockGetSuites.mockResolvedValue({

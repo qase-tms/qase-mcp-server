@@ -243,6 +243,28 @@ describe('the destructive gate for a 2025-era client', () => {
     expect(outcome('ok')).toBe(before.ok + 1);
   });
 
+  // The reason a call failed is a label of its own, so the dashboard needs no log parsing.
+  it('counts a failed call by tool and error kind', async () => {
+    const { getMetrics } = await import('../cache/index.js');
+    deleteCase.mockImplementation(() => {
+      const error: any = new Error('Request failed with status code 404');
+      error.isAxiosError = true;
+      error.response = { status: 404, data: { errorMessage: 'Test case not found' } };
+      return Promise.reject(error);
+    });
+    const client = await connect(true, 'accept');
+
+    const result = await callDelete(client);
+
+    expect(result.isError).toBe(true);
+    expect(
+      getMetrics().getCounter('qase_mcp_tool_errors_total', {
+        tool: 'qase_case_delete',
+        kind: 'not_found',
+      }),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
   // The name comes off the wire: an unregistered one must not mint a series.
   it('counts an unknown tool under one shared label', async () => {
     const { getMetrics } = await import('../cache/index.js');

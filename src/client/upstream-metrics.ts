@@ -51,7 +51,7 @@ export function attachUpstreamMetrics(instance: AxiosInstance): void {
       return response;
     },
     (error: AxiosError) => {
-      record(error.config as Timed | undefined, error.response?.status);
+      record(error.config, error.response?.status);
       return Promise.reject(error);
     },
   );

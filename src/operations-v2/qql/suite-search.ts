@@ -44,6 +44,40 @@ async function listSuites(
   }
 }
 
+/** Suites matching any title condition; `=` asks for the title itself. */
+async function byTitles(
+  client: SuitesClient,
+  q: SuiteQuery,
+  titles: NonNullable<SuiteQuery['titles']>,
+): Promise<Suite[] | undefined> {
+  const found: Suite[] = [];
+  for (const t of titles) {
+    const matched = await listSuites(client, q.code, t.value);
+    if (!matched) return undefined;
+    // The search is a case-insensitive substring match.
+    found.push(...(t.op === '=' ? matched.filter((s) => s.title === t.value) : matched));
+  }
+  return found;
+}
+
+async function byIds(client: SuitesClient, code: string, ids: number[]): Promise<Suite[]> {
+  const read = await Promise.all(
+    ids.map((id) =>
+      client.suites.getSuite(code, id).then(
+        (r) => r.data.result,
+        () => undefined,
+      ),
+    ),
+  );
+  return read.filter((s): s is Suite => s !== undefined);
+}
+
+function matches(q: SuiteQuery, s: Suite): s is Suite & { id: number } {
+  if (s.id === undefined) return false;
+  if (q.ids && !q.ids.includes(s.id)) return false;
+  return q.parent === undefined || s.parent_id === q.parent;
+}
+
 /**
  * The suites the query names, paged like a QQL answer, or undefined when the
  * query would need more suites than it is reasonable to read.
@@ -54,38 +88,14 @@ export async function answerSuiteQuery(
   limit: number,
   offset: number,
 ): Promise<{ total: number; entities: Suite[] } | undefined> {
-  let found: Suite[];
-  if (q.titles?.length) {
-    found = [];
-    for (const t of q.titles) {
-      const matched = await listSuites(client, q.code, t.value);
-      if (!matched) return undefined;
-      // The search is a case-insensitive substring match; `=` asks for the title itself.
-      found.push(...(t.op === '=' ? matched.filter((s) => s.title === t.value) : matched));
-    }
-  } else if (q.ids?.length) {
-    const read = await Promise.all(
-      q.ids.map((id) =>
-        client.suites.getSuite(q.code, id).then(
-          (r) => r.data.result,
-          () => undefined,
-        ),
-      ),
-    );
-    found = read.filter((s): s is Suite => s !== undefined);
-  } else {
-    const all = await listSuites(client, q.code, undefined);
-    if (!all) return undefined;
-    found = all;
-  }
+  let found: Suite[] | undefined;
+  if (q.titles?.length) found = await byTitles(client, q, q.titles);
+  else if (q.ids?.length) found = await byIds(client, q.code, q.ids);
+  else found = await listSuites(client, q.code, undefined);
+  if (!found) return undefined;
 
   const byId = new Map<number, Suite>();
-  for (const s of found) {
-    if (s.id === undefined) continue;
-    if (q.ids && !q.ids.includes(s.id)) continue;
-    if (q.parent !== undefined && s.parent_id !== q.parent) continue;
-    byId.set(s.id, s);
-  }
+  for (const s of found) if (matches(q, s)) byId.set(s.id, s);
   const all = [...byId.values()].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
   return { total: all.length, entities: all.slice(offset, offset + limit) };
 }

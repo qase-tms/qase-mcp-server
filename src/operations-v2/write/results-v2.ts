@@ -393,7 +393,9 @@ async function fillTitles(
       }),
     );
   }
-  return inputs.map((r) => (r.title === undefined ? { ...r, title: titles.get(r.case_id!) } : r));
+  return inputs.map((r) =>
+    r.title === undefined && r.case_id !== undefined ? { ...r, title: titles.get(r.case_id) } : r,
+  );
 }
 
 export async function prepareResults(

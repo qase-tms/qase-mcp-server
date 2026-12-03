@@ -143,6 +143,14 @@ const SUITE_FIELDS: Record<string, string> = {
   suitetree: 'suiteTree',
 };
 
+const CLOSING: Record<string, string> = { '(': ')', '[': ']' };
+
+/** The values in the brackets the agent used, or the single value when there were none. */
+function asList(open: string, values: string[]): string {
+  const close = CLOSING[open];
+  return close ? open + values.join(', ') + close : values[0];
+}
+
 /** A title as a QQL string, or undefined when it holds both kinds of quote. */
 function quote(title: string): string | undefined {
   if (!title.includes('"')) return `"${title}"`;
@@ -192,12 +200,7 @@ export async function correctSuiteIds(
     );
     if (titles.some((t) => t === undefined)) continue;
 
-    const open = value[0];
-    const list =
-      open === '(' || open === '['
-        ? `${open}${titles.join(', ')}${open === '(' ? ')' : ']'}`
-        : titles[0]!;
-    const text = `${field} ${op} ${list}`;
+    const text = `${field} ${op} ${asList(value[0], titles as string[])}`;
     edits.push({ at: m.index, length: whole.length, text });
     corrections.push({
       kind: 'suite_id_resolved',
@@ -229,46 +232,66 @@ const SQL_TABLES: Record<string, string> = {
  * [FROM table] WHERE conditions`, a SELECT list without parentheses, and a
  * trailing `limit N`, which moves into the limit argument.
  */
-export function correctSyntax(query: string): Corrected & { limit?: number } {
-  let q = query;
-  const corrections: Correction[] = [];
-  let limit: number | undefined;
-
-  const limitAt = /\s+limit\s+(\d+)\s*$/i.exec(maskStrings(q));
-  if (limitAt) {
-    limit = Number(limitAt[1]);
-    q = q.slice(0, limitAt.index);
-    corrections.push({
+/** A trailing `limit N` moves into the limit argument: QQL has no LIMIT clause. */
+function stripLimit(query: string): { query: string; limit?: number; correction?: Correction } {
+  const at = /\s+limit\s+(\d+)\s*$/i.exec(maskStrings(query));
+  if (!at) return { query };
+  const limit = Number(at[1]);
+  return {
+    query: query.slice(0, at.index),
+    limit,
+    correction: {
       kind: 'limit_clause',
       text: `\`limit ${limit}\` → the limit argument: QQL has no LIMIT clause.`,
+    },
+  };
+}
+
+function selectClause(list: string): string {
+  if (list === '*') return '';
+  const wrapped = list.startsWith('(') ? list : '(' + list + ')';
+  return 'SELECT ' + wrapped + ' ';
+}
+
+/** `SELECT list [FROM table] WHERE conditions` and a bare SELECT list, as QQL. */
+function rewriteSql(query: string): string | undefined {
+  const masked = maskStrings(query);
+  const sql = /^\s*select\s+(.+?)\s+(?:from\s+(\w+)\s+)?where\s+/is.exec(masked);
+  const m = sql ?? /^\s*select\s+(?!\()(.+?)\s+(?=entity\s*=)/is.exec(masked);
+  if (!m) return undefined;
+  const from = m.index + m[0].indexOf(m[1]);
+  const list = query.slice(from, from + m[1].length).trim();
+  const tableName = sql?.[2];
+  const table = tableName ? SQL_TABLES[tableName.toLowerCase()] : undefined;
+  if (tableName && !table) return undefined;
+  const rest = query.slice(m.index + m[0].length);
+  const where = table ? `entity = "${table}" and ${rest}` : rest;
+  return selectClause(list) + where;
+}
+
+/**
+ * Query forms agents carry over from SQL, rewritten to QQL: `SELECT list
+ * [FROM table] WHERE conditions`, a SELECT list without parentheses, and a
+ * trailing `limit N`, which moves into the limit argument.
+ */
+export function correctSyntax(query: string): Corrected & { limit?: number } {
+  const stripped = stripLimit(query);
+  const corrections: Correction[] = stripped.correction ? [stripped.correction] : [];
+  const rewritten = rewriteSql(stripped.query);
+  if (rewritten !== undefined) {
+    corrections.push({
+      kind: 'sql_form',
+      text:
+        'SQL form → QQL: the SELECT list goes in parentheses, conditions follow without ' +
+        'WHERE, and the table is `entity = "…"`.',
     });
   }
-
-  const masked = maskStrings(q);
-  const sql = /^\s*select\s+(.+?)\s+(?:from\s+(\w+)\s+)?where\s+/is.exec(masked);
-  const bare = /^\s*select\s+(?!\()(.+?)\s+(?=entity\s*=)/is.exec(masked);
-  const m = sql ?? bare;
-  if (m) {
-    const list = q
-      .slice(m.index + m[0].indexOf(m[1]), m.index + m[0].indexOf(m[1]) + m[1].length)
-      .trim();
-    const table = sql?.[2] ? SQL_TABLES[sql[2].toLowerCase()] : undefined;
-    if (!sql?.[2] || table) {
-      const rest = q.slice(m.index + m[0].length);
-      const where = table ? `entity = "${table}" and ${rest}` : rest;
-      const select = list === '*' ? '' : `SELECT ${list.startsWith('(') ? list : `(${list})`} `;
-      const fixed = `${select}${where}`;
-      corrections.push({
-        kind: 'sql_form',
-        text:
-          'SQL form → QQL: the SELECT list goes in parentheses, conditions follow without ' +
-          'WHERE, and the table is `entity = "…"`.',
-      });
-      q = fixed;
-    }
-  }
-
-  return { query: q, corrections, ...(limit === undefined ? {} : { limit }) };
+  const q = rewritten ?? stripped.query;
+  return {
+    query: q,
+    corrections,
+    ...(stripped.limit === undefined ? {} : { limit: stripped.limit }),
+  };
 }
 
 /** A query QQL cannot run (it has no suite entity) that the suites list can answer. */
@@ -314,6 +337,34 @@ function titleTerms(term: string): SuiteQuery['titles'] | undefined {
   return titles;
 }
 
+const PROJECT_TERM = new RegExp(String.raw`^project\s*=\s*${STRING}$`, 'i');
+const ID_TERM = /^id\s*(?:=\s*(\d+)|in\s*[([]([\d\s,]+)[)\]])$/i;
+const PARENT_TERM = /^parent(?:_?id)?\s*=\s*(\d+)$/i;
+
+/** Adds one condition to the suite query; false when it is one the suites list cannot answer. */
+function readSuiteTerm(term: string, out: Partial<SuiteQuery>): boolean {
+  if (/^entity\s*=\s*["']suite["']$/i.test(term)) return true;
+  const project = PROJECT_TERM.exec(term);
+  if (project) {
+    out.code = project[1] ?? project[2];
+    return true;
+  }
+  const id = ID_TERM.exec(term);
+  if (id) {
+    out.ids = (id[1] ?? id[2]).split(',').map((v) => Number(v.trim()));
+    return true;
+  }
+  const parent = PARENT_TERM.exec(term);
+  if (parent) {
+    out.parent = Number(parent[1]);
+    return true;
+  }
+  const titles = titleTerms(term);
+  if (!titles) return false;
+  out.titles = [...(out.titles ?? []), ...titles];
+  return true;
+}
+
 /**
  * Reads `entity = "suite" and project = "X"` with title (~ or =, OR-ed in
  * parentheses), id and parent conditions. Anything else returns undefined and
@@ -323,19 +374,7 @@ export function suiteQuery(query: string): SuiteQuery | undefined {
   if (entityOf(query) !== 'suite') return undefined;
   const out: Partial<SuiteQuery> = {};
   for (const term of topLevelAnd(query)) {
-    let m: RegExpExecArray | null;
-    if (/^entity\s*=\s*["']suite["']$/i.test(term)) continue;
-    if ((m = new RegExp(String.raw`^project\s*=\s*${STRING}$`, 'i').exec(term))) {
-      out.code = m[1] ?? m[2];
-    } else if ((m = /^id\s*(?:=\s*(\d+)|in\s*[([]([\d\s,]+)[)\]])$/i.exec(term))) {
-      out.ids = (m[1] ?? m[2]).split(',').map((v) => Number(v.trim()));
-    } else if ((m = /^parent(?:_?id)?\s*=\s*(\d+)$/i.exec(term))) {
-      out.parent = Number(m[1]);
-    } else {
-      const titles = titleTerms(term);
-      if (!titles) return undefined;
-      out.titles = [...(out.titles ?? []), ...titles];
-    }
+    if (!readSuiteTerm(term, out)) return undefined;
   }
   return out.code ? (out as SuiteQuery) : undefined;
 }

@@ -524,3 +524,46 @@ describe('qase_list filter aliases', () => {
     ).rejects.toThrow(/run_id.*run/);
   });
 });
+
+describe('qase_list cases by external issue', () => {
+  it('passes the issue type and keys to the cases endpoint', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await list({
+      entity: 'case',
+      code: 'DEMO',
+      filters: { external_issues_type: 'jira-cloud', external_issues_ids: ['QA-508', 'QA-9'] },
+    });
+    const args = api.cases.getCases.mock.calls[0];
+    expect(args[10]).toBe('jira-cloud');
+    expect(args[11]).toEqual(['QA-508', 'QA-9']);
+  });
+
+  it('takes a single issue key as a string', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await list({
+      entity: 'case',
+      code: 'DEMO',
+      filters: { external_issues_type: 'jira-server', external_issues_ids: 'QA-508' },
+    });
+    expect(api.cases.getCases.mock.calls[0][11]).toEqual(['QA-508']);
+  });
+
+  it('refuses an unknown tracker', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await expect(
+      list({
+        entity: 'case',
+        code: 'DEMO',
+        filters: { external_issues_type: 'jira', external_issues_ids: 'QA-1' },
+      }),
+    ).rejects.toThrow(/filter "external_issues_type".*jira-cloud/s);
+  });
+
+  it('refuses issue keys without the tracker type, before calling the API', async () => {
+    api.cases = { getCases: endpoint(rows(1)) };
+    await expect(
+      list({ entity: 'case', code: 'DEMO', filters: { external_issues_ids: 'QA-1' } }),
+    ).rejects.toThrow(/external_issues_type/);
+    expect(api.cases.getCases).not.toHaveBeenCalled();
+  });
+});

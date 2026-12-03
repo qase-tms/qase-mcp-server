@@ -29,6 +29,8 @@ export interface ListEntity {
   include?: string[];
   /** Names agents use for a filter → the filter's own name. */
   aliases?: Record<string, string>;
+  /** A filter → the filter the API needs alongside it. */
+  requires?: Record<string, string>;
   fetch(
     client: Client,
     code: string | undefined,
@@ -48,6 +50,27 @@ const ids = (what: string) =>
     .union([z.string(), num, z.array(num).min(1)])
     .transform((v) => (Array.isArray(v) ? v.join(',') : String(v)))
     .describe(`a ${what} id, or several as an array or a comma-separated string`);
+
+/** Issue trackers the cases list can filter by. */
+const ISSUE_TRACKERS = [
+  'asana',
+  'azure-devops',
+  'clickup-app',
+  'github-app',
+  'gitlab-app',
+  'jira-cloud',
+  'jira-server',
+  'linear',
+  'monday',
+  'redmine-app',
+  'trello-app',
+  'youtrack-app',
+] as const;
+
+const issueKeys = z
+  .union([z.string().min(1), z.array(z.string().min(1)).min(1)])
+  .transform((v) => (Array.isArray(v) ? v : [v]))
+  .describe('an issue key such as "PROJ-123", or several as an array');
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -105,6 +128,16 @@ export const LIST_ENTITIES = {
       behavior: str,
       automation: str,
       status: str,
+      external_issues_type: z.enum(ISSUE_TRACKERS),
+      external_issues_ids: issueKeys,
+    },
+    aliases: {
+      external_issue_type: 'external_issues_type',
+      external_issue_ids: 'external_issues_ids',
+    },
+    requires: {
+      external_issues_ids: 'external_issues_type',
+      external_issues_type: 'external_issues_ids',
     },
     defaultFields: [
       'id',
@@ -130,8 +163,8 @@ export const LIST_ENTITIES = {
           f.behavior,
           f.automation,
           f.status,
-          undefined,
-          undefined,
+          f.external_issues_type,
+          f.external_issues_ids,
           include,
           limit,
           offset,

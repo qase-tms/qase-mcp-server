@@ -112,6 +112,11 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
     }
     checked[key] = parsed.data;
   }
+  for (const [key, needed] of Object.entries(entity.requires ?? {})) {
+    if (key in checked && !(needed in checked)) {
+      throw new ToolExecutionError(`Filter "${key}" on ${name} needs "${needed}" as well.`);
+    }
+  }
   return checked;
 }
 

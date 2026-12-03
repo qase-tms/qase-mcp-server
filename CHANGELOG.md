@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.4]
+
+### Added
+
+- `qase_list` lists cases linked to a tracker issue: `filters: {"external_issues_type": "jira-cloud", "external_issues_ids": ["PROJ-123"]}`. The type is one of the API's trackers (`jira-cloud`, `jira-server`, `github-app`, `linear`, …); one key may be passed as a string, and each filter is refused without the other.
+
 ## [3.5.3]
 
 ### Fixed

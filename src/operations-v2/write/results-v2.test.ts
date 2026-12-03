@@ -168,10 +168,8 @@ describe('checkResults', () => {
 });
 
 describe('ResultInputSchema', () => {
-  it('requires title', () => {
-    const parsed = ResultInputSchema.safeParse({ case_id: 10, status: 'passed' });
-    expect(parsed.success).toBe(false);
-    expect(parsed.error!.issues[0].path).toEqual(['title']);
+  it('lets title be left out: the case supplies it', () => {
+    expect(ResultInputSchema.safeParse({ case_id: 10, status: 'passed' }).success).toBe(true);
   });
 
   it('requires an action on every step', () => {

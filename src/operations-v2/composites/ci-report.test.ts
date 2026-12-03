@@ -208,10 +208,10 @@ describe('qase_ci_report — defaults', () => {
 });
 
 describe('qase_ci_report — API v2 shape', () => {
-  it('refuses a result without title before creating a run', async () => {
+  it('refuses a result with neither title nor case_id before creating a run', async () => {
     await expect(
-      invoke({ code: 'DEMO', title: 'CI #1', results: [{ case_id: 1, status: 'passed' }] }),
-    ).rejects.toThrow(/title is required/);
+      invoke({ code: 'DEMO', title: 'CI #1', results: [{ status: 'passed' }] }),
+    ).rejects.toThrow(/pass title/);
     expect(mockCreateRun).not.toHaveBeenCalled();
   });
 

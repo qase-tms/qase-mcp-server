@@ -19,6 +19,13 @@ function apiPath(config: InternalAxiosRequestConfig): string {
   return at >= 0 ? url.pathname.slice(at) : url.pathname;
 }
 
+/** 4xx answers told apart; any other 4xx is counted as "4xx". */
+const KNOWN_4XX = new Set([400, 401, 402, 403, 404, 409, 422, 429]);
+
+function statusLabel(status: number | undefined, statusClass: string): string {
+  return status !== undefined && KNOWN_4XX.has(status) ? String(status) : statusClass;
+}
+
 function record(config: Timed | undefined, status: number | undefined): void {
   if (!config) return;
   const route = routeTemplate(apiPath(config));
@@ -28,6 +35,7 @@ function record(config: Timed | undefined, status: number | undefined): void {
     method: (config.method ?? 'get').toUpperCase(),
     route,
     status_class: statusClass,
+    status: statusLabel(status, statusClass),
   });
   const started = config[STARTED];
   if (started !== undefined) {

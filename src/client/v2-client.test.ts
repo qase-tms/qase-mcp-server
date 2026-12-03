@@ -22,6 +22,13 @@ jest.setTimeout(30000);
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     received.push({ path: req.url ?? '', headers: req.headers });
+    // A case id in the 4xx range answers with that status.
+    const failing = /\/v1\/case\/DEMO\/(4\d\d)\b/.exec(req.url ?? '');
+    if (failing) {
+      res.writeHead(Number(failing[1]), { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ status: false, errorMessage: 'no' }));
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ status: true, result: { entities: [], total: 0 } }));
   });
@@ -89,12 +96,33 @@ describe('API v2 client', () => {
       execution: { status: 'passed' },
     });
 
-    const labels = { method: 'POST', route: '/v2/{code}/run/{id}/result', status_class: '2xx' };
+    const labels = {
+      method: 'POST',
+      route: '/v2/{code}/run/{id}/result',
+      status_class: '2xx',
+      status: '2xx',
+    };
     expect(getMetrics().getCounter('qase_mcp_upstream_requests_total', labels)).toBe(1);
     expect(
       getMetrics().getCounter('qase_mcp_upstream_duration_seconds_count', {
         route: '/v2/{code}/run/{id}/result',
       }),
     ).toBe(1);
+  });
+
+  // The class alone hides whether a 4xx was a permission, a missing record or a limit.
+  it.each([
+    [403, '403'],
+    [404, '404'],
+    [418, '4xx'],
+  ])('labels a %i answer with its status %s', async (code, status) => {
+    const { getMetrics, resetMetricsForTest } = await import('../cache/index.js');
+    resetMetricsForTest();
+    const { getApiClient } = await import('./index.js');
+    await getApiClient()
+      .cases.getCase('DEMO', code)
+      .catch(() => undefined);
+    const labels = { method: 'GET', route: '/v1/case/{code}/{id}', status_class: '4xx', status };
+    expect(getMetrics().getCounter('qase_mcp_upstream_requests_total', labels)).toBe(1);
   });
 });

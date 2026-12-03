@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `qase_list` lists cases linked to a tracker issue: `filters: {"external_issues_type": "jira-cloud", "external_issues_ids": ["PROJ-123"]}`. The type is one of the API's trackers (`jira-cloud`, `jira-server`, `github-app`, `linear`, …); one key may be passed as a string, and each filter is refused without the other.
+- `qase_mcp_upstream_requests_total` has a `status` label: the exact code for 400, 401, 402, 403, 404, 409, 422 and 429, the class otherwise, so a permission refusal, a missing record and a rate limit show apart.
+
+### Fixed
+
+- `qase_get` on a record that is not there (about one call in seven, mostly cases read one by one from a list of ids):
+  - the error names the entity, the id and the project, and says when it is the project that is missing;
+  - the hint points to one `qql_search` with `id in (…)`, which returns only the records that exist, or to `qase_list` for entities QQL cannot search;
+  - a case or run is no longer asked for a second time without `include` after a 404, which doubled the requests for every miss.
+- "Project code is required" and "id is required" count as `invalid_args` in `qase_mcp_tool_errors_total`, not `other`.
 
 ## [3.5.3]
 

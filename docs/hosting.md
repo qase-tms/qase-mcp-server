@@ -185,7 +185,7 @@ Metrics include:
   a sample of follow-ups, not a count of all of them
 - `qase_mcp_tool_duration_seconds_bucket` / `_sum` / `_count` - Tool call time by tool; use
   `histogram_quantile` on the buckets for percentiles
-- `qase_mcp_upstream_requests_total` - Qase API requests by method, route template and status class;
+- `qase_mcp_upstream_requests_total` - Qase API requests by method, route template, status class and `status` (the exact code for 400, 401, 402, 403, 404, 409, 422 and 429, the class otherwise);
   `qase_mcp_upstream_duration_seconds_sum` / `_count` give the time per route
 - `qase_mcp_qql_corrections_total` - QQL queries corrected before sending, by kind of correction
 

@@ -95,6 +95,36 @@ const FETCHERS: Record<
   review: (c, code, id) => c.reviews.getReview(code, id),
 };
 
+/** Entities qql_search can read several of at once. */
+const QQL_ENTITIES = new Set(['case', 'run', 'result', 'plan', 'defect']);
+
+/**
+ * A 404 names what is missing. Agents read lists of ids one by one and keep
+ * going after a miss, so the hint points to reading them together.
+ */
+function notFoundError(entity: string, code: string | undefined, id: unknown, apiMessage: string) {
+  const where = code ? ` in project ${code}` : '';
+  const message = `Resource not found: ${entity} ${String(id)}${where} (${apiMessage.replace(/^Resource not found: /, '')})`;
+  if (code && /project not found/i.test(apiMessage)) {
+    return new ToolExecutionError(
+      message,
+      `Project ${code} does not exist or this token cannot see it. List the projects with qase_list {entity: "project"}.`,
+    );
+  }
+  if (code && QQL_ENTITIES.has(entity)) {
+    return new ToolExecutionError(
+      message,
+      `To read several ${entity}s, use one qql_search: entity = "${entity}" and project = "${code}" and id in (1, 2, 3) ` +
+        `— it returns only the ones that exist. qase_list {entity: "${entity}", code: "${code}"} shows what is there.`,
+    );
+  }
+  const scope = code ? `, code: "${code}"` : '';
+  return new ToolExecutionError(
+    message,
+    `qase_list {entity: "${entity}"${scope}} shows the ${entity}s that exist.`,
+  );
+}
+
 async function handler(args: z.infer<typeof Schema>) {
   const { entity, code, id, fields: fieldList, include } = args;
 
@@ -125,8 +155,8 @@ async function handler(args: z.infer<typeof Schema>) {
   // Deployments that don't know the `include` value (older self-hosted
   // instances) reject the request outright — retry without it rather than
   // failing a plain get. An explicit `include` from the caller is never
-  // silently dropped.
-  if (result.isErr() && isDefaultInclude) {
+  // silently dropped. A missing record is missing either way.
+  if (result.isErr() && isDefaultInclude && !result.error.startsWith('Resource not found')) {
     result = await toResultAsync(fetcher(client, code || '', id, undefined));
   }
 
@@ -136,6 +166,7 @@ async function handler(args: z.infer<typeof Schema>) {
       return fieldList ? projectFields(data, fieldList) : data;
     },
     (error) => {
+      if (error.startsWith('Resource not found')) throw notFoundError(entity, code, id, error);
       throw createToolError(error, 'get operation');
     },
   );

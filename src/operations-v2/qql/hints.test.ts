@@ -110,7 +110,7 @@ describe('qqlErrorHint — dates, aggregation, size', () => {
     const q = 'entity = "result" and project = "DEVX" and ended >= now("-1h")';
     const hint = qqlErrorHint(q, err('Invalid relative date format "-1h" on offset 52'))!;
     expect(hint).toMatch(/days, weeks or months/);
-    expect(hint).toMatch(/"2026-11-27T06:21:00"/);
+    expect(hint).toMatch(/"2026-11-27 06:21:00"/);
   });
 
   it.each([
@@ -193,5 +193,32 @@ describe('QQL_FIELDS', () => {
         .map((f) => f.trim());
       expect(fields).toEqual(listed);
     }
+  });
+});
+
+describe('qqlErrorHint — 3.5.6 additions', () => {
+  it('names the date-time form QQL accepts', () => {
+    const hint = qqlErrorHint(
+      'entity = "result" and ended >= now("-6h")',
+      err('Invalid relative date format "-6h" on offset 33'),
+    );
+    expect(hint).toContain('"2026-11-27 06:21:00"');
+    expect(hint).not.toContain('T06');
+  });
+
+  it('asks for the entity when a field is unknown because the entity is missing', () => {
+    const hint = qqlErrorHint(
+      'project = "P" and runId = 3',
+      err('unavailable attribute: runId on offset 18'),
+    );
+    expect(hint).toContain('entity = "result"');
+  });
+
+  it('points an aggregate on id to COUNT', () => {
+    const hint = qqlErrorHint(
+      'SELECT (COUNT(id), SUM(id)) entity = "case" and project = "P"',
+      err('Aggregate function SUM is not supported for attribute id'),
+    );
+    expect(hint).toContain('COUNT(id)');
   });
 });

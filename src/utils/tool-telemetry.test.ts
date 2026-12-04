@@ -229,3 +229,43 @@ describe('trackFollowup', () => {
     expect(followups('recovered')).toBe(0);
   });
 });
+
+describe('trackFollowup — next tool after a failure', () => {
+  beforeEach(() => {
+    resetMetricsForTest();
+    resetFollowupsForTest();
+  });
+
+  const next = (next_tool: string, result: string) =>
+    getMetrics().getCounter('qase_mcp_error_next_tool_total', {
+      from_tool: 'qql_search',
+      kind: 'qql_too_complex',
+      next_tool,
+      result,
+    });
+
+  it('counts the next call of any tool by the same caller', () => {
+    trackFollowup('user-a', { tool: 'qql_search', errorKind: 'qql_too_complex' });
+    trackFollowup('user-a', { tool: 'qase_list' });
+    expect(next('qase_list', 'ok')).toBe(1);
+  });
+
+  it('counts a retry of the same tool, and a failure of the next one', () => {
+    trackFollowup('user-a', { tool: 'qql_search', errorKind: 'qql_too_complex' });
+    trackFollowup('user-a', { tool: 'qql_search', errorKind: 'qql_invalid' });
+    expect(next('qql_search', 'failed')).toBe(1);
+  });
+
+  it('counts only the first call after the failure', () => {
+    trackFollowup('user-a', { tool: 'qql_search', errorKind: 'qql_too_complex' });
+    trackFollowup('user-a', { tool: 'qase_list' });
+    trackFollowup('user-a', { tool: 'qase_get' });
+    expect(next('qase_get', 'ok')).toBe(0);
+  });
+
+  it('keeps callers apart', () => {
+    trackFollowup('user-a', { tool: 'qql_search', errorKind: 'qql_too_complex' });
+    trackFollowup('user-b', { tool: 'qase_list' });
+    expect(next('qase_list', 'ok')).toBe(0);
+  });
+});

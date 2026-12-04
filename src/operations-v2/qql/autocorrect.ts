@@ -46,7 +46,11 @@ export type CorrectionKind =
   | 'sql_form'
   | 'limit_clause'
   | 'suite_entity'
-  | 'suite_id_listed';
+  | 'suite_id_listed'
+  | 'datetime_format'
+  | 'relative_date'
+  | 'unquoted_value'
+  | 'quoted_number';
 
 export interface Correction {
   kind: CorrectionKind;
@@ -287,11 +291,78 @@ export function correctSyntax(query: string): Corrected & { limit?: number } {
         'WHERE, and the table is `entity = "…"`.',
     });
   }
-  const q = rewritten ?? stripped.query;
+  const values = correctValues(rewritten ?? stripped.query);
+  corrections.push(...values.corrections);
   return {
-    query: q,
+    query: values.query,
     corrections,
     ...(stripped.limit === undefined ? {} : { limit: stripped.limit }),
+  };
+}
+
+const ISO_DATETIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?Z?$/;
+const NUMERIC_FIELDS = new Set(['id', 'runid', 'caseid']);
+
+/** The replacement for one string literal, given the query text before it. */
+function literalFix(
+  inner: string,
+  before: string,
+): { text: string; kind: CorrectionKind } | undefined {
+  const iso = ISO_DATETIME.exec(inner);
+  if (iso && /(?:[<>]=?|!?=)\s*$/.test(before)) {
+    return { text: `"${iso[1]} ${iso[2]}"`, kind: 'datetime_format' };
+  }
+  const hours = /^-(\d+)h$/.exec(inner);
+  if (hours && Number(hours[1]) % 24 === 0 && /now\(\s*$/i.test(before)) {
+    return { text: `"-${Number(hours[1]) / 24}d"`, kind: 'relative_date' };
+  }
+  const field = /(?<![\w.])(\w+)\s*(?:!=|>=|<=|=|>|<)\s*$/.exec(before)?.[1];
+  if (field && NUMERIC_FIELDS.has(field.toLowerCase()) && /^\d+$/.test(inner)) {
+    return { text: inner, kind: 'quoted_number' };
+  }
+  return undefined;
+}
+
+/**
+ * Values QQL rejects in a form whose meaning is plain: an ISO date-time (QQL
+ * takes "YYYY-MM-DD HH:MM:SS"), now() in whole days written as hours, an
+ * unquoted entity or project, and a quoted number on an id field.
+ */
+function correctValues(query: string): Corrected {
+  const masked = maskStrings(query);
+  const edits: Array<{ at: number; length: number; text: string }> = [];
+  const kinds = new Set<CorrectionKind>();
+
+  for (const m of masked.matchAll(/"[^"]*"/g)) {
+    const inner = query.slice(m.index + 1, m.index + m[0].length - 1);
+    const fix = literalFix(inner, masked.slice(0, m.index));
+    if (!fix) continue;
+    edits.push({ at: m.index, length: m[0].length, text: fix.text });
+    kinds.add(fix.kind);
+  }
+
+  for (const m of masked.matchAll(/(?<![\w.])(entity|project)(\s*!?=\s*)([a-z]\w*)(?![\w(])/gi)) {
+    if (/^(?:and|or|not|in|is)$/i.test(m[3])) continue;
+    const isEntity = m[1].toLowerCase() === 'entity';
+    if (!isEntity && !/^[A-Z][A-Z0-9_]*$/.test(m[3])) continue;
+    const value = isEntity ? m[3].toLowerCase() : m[3];
+    edits.push({
+      at: m.index + m[1].length + m[2].length,
+      length: m[3].length,
+      text: `"${value}"`,
+    });
+    kinds.add('unquoted_value');
+  }
+
+  const TEXT: Record<string, string> = {
+    datetime_format: 'ISO date-time → "YYYY-MM-DD HH:MM:SS": QQL rejects the T and zone forms.',
+    relative_date: 'now() in hours → days: now() takes d, w and m only.',
+    unquoted_value: 'Quoted the entity or project: QQL needs strings in double quotes.',
+    quoted_number: 'Unquoted the id: id, runId and caseId are numbers.',
+  };
+  return {
+    query: splice(query, edits),
+    corrections: [...kinds].map((kind) => ({ kind, text: TEXT[kind] })),
   };
 }
 

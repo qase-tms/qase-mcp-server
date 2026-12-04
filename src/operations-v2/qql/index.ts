@@ -5,6 +5,7 @@
  * QQL enables powerful cross-project querying with complex filters.
  */
 
+import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
@@ -23,11 +24,57 @@ import {
 } from './autocorrect.js';
 import { answerCaseSuiteQuery, answerSuiteQuery } from './suite-search.js';
 import { getMetrics } from '../../cache/metrics.js';
+import { classifyError, observeDuration } from '../../utils/tool-telemetry.js';
 
 /** One count per correction kind, so the effect of each rule shows on the dashboard. */
 function noteCorrections(applied: Correction[]): void {
   for (const c of applied)
     getMetrics().incCounter('qase_mcp_qql_corrections_total', { kind: c.kind });
+}
+type QqlRoute = 'qql' | 'suites_list' | 'cases_list';
+const COUNTED_ENTITIES = new Set([
+  'case',
+  'result',
+  'run',
+  'defect',
+  'plan',
+  'requirement',
+  'suite',
+  'milestone',
+  'environment',
+]);
+
+/**
+ * One count per qql_search: where it was answered, what it asked for and how
+ * it ended — the data for finding which QQL queries fail or get routed around.
+ */
+function noteQuery(route: QqlRoute, query: string, result: string, startedAt: number): void {
+  const named = /entity\s*=\s*"(\w+)"/i.exec(query)?.[1]?.toLowerCase();
+  let entity = named ?? 'none';
+  if (named && !COUNTED_ENTITIES.has(named)) entity = 'other';
+  const shape = /(?:^\s*SELECT\b)|(?:\bGROUP\s+BY\b)/i.test(query) ? 'aggregate' : 'filter';
+  getMetrics().incCounter('qase_mcp_qql_queries_total', { route, entity, shape, result });
+  observeDuration(
+    'qase_mcp_qql_duration_seconds',
+    { route, entity, shape },
+    (performance.now() - startedAt) / 1000,
+  );
+}
+
+/** A list read in place of QQL; undefined when it declined or failed, counted either way. */
+async function listInstead<T>(
+  route: QqlRoute,
+  query: string,
+  read: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  const startedAt = performance.now();
+  const answer = await read().catch(() => {
+    noteQuery(route, query, 'fallback_failed', startedAt);
+    return null;
+  });
+  if (answer === null) return undefined;
+  noteQuery(route, query, answer === undefined ? 'declined' : 'ok', startedAt);
+  return answer;
 }
 import { QqlSearchOutput } from '../../utils/output-schemas.js';
 import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
@@ -162,8 +209,8 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   // Cases by suite id: the cases list filters by the id, where QQL needs a unique title.
   const bySuite = caseSuiteQuery(fields.query);
   if (bySuite) {
-    const answer = await answerCaseSuiteQuery(client, bySuite, limit, offset).catch(
-      () => undefined,
+    const answer = await listInstead('cases_list', fields.query, () =>
+      answerCaseSuiteQuery(client, bySuite, limit, offset),
     );
     if (answer) {
       const applied: Correction[] = [
@@ -193,7 +240,9 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   // QQL has no suite entity; a simple suite query is answered from the suites list.
   const suiteAsk = suiteQuery(query);
   if (suiteAsk) {
-    const answer = await answerSuiteQuery(client, suiteAsk, limit, offset).catch(() => undefined);
+    const answer = await listInstead('suites_list', query, () =>
+      answerSuiteQuery(client, suiteAsk, limit, offset),
+    );
     if (answer) {
       applied.push({
         kind: 'suite_entity',
@@ -213,10 +262,12 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
 
   noteCorrections(applied);
   const corrections = applied.map((c) => c.text);
+  const startedAt = performance.now();
   const result = await toResultAsync(client.search.search(query, limit, offset));
 
   return result.match(
     (response) => {
+      noteQuery('qql', query, 'ok', startedAt);
       const r = response.data.result;
       return renderSearch(query, corrections, r?.total ?? 0, r?.entities ?? []);
     },
@@ -225,6 +276,7 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
       console.error(`[QQL] rejected query shape: ${queryShape(query)}`);
       const toolError = createToolError(error, 'search operation');
       toolError.suggestion = qqlErrorHint(query, error) ?? toolError.suggestion;
+      noteQuery('qql', query, classifyError(toolError.message), startedAt);
       throw toolError;
     },
   );

@@ -1,0 +1,82 @@
+/**
+ * Every qql_search is counted by where it was answered (QQL itself or a list
+ * the server read instead), the entity, the query shape and how it ended, so
+ * the dashboard shows which QQL queries fail or are routed around, and why.
+ */
+
+import { describe, it, expect, beforeEach } from '@jest/globals';
+import { setTestEnv } from '../../utils/test-helpers.js';
+
+setTestEnv();
+
+const mockSearch = jest.fn();
+const mockGetSuites = jest.fn();
+const mockGetCases = jest.fn();
+jest.mock('../../client/index.js', () => ({
+  getApiClient: () => ({
+    search: { search: mockSearch },
+    suites: { getSuites: mockGetSuites },
+    cases: { getCases: mockGetCases },
+  }),
+}));
+
+import './index.js';
+import { toolRegistry } from '../../utils/registry.js';
+import { getMetrics, resetMetricsForTest } from '../../cache/index.js';
+
+const search = (query: string) =>
+  (toolRegistry.getHandler('qql_search')!({ query }) as Promise<unknown>).catch(() => undefined);
+
+const count = (labels: Record<string, string>) =>
+  getMetrics().getCounter('qase_mcp_qql_queries_total', labels);
+
+describe('qase_mcp_qql_queries_total', () => {
+  beforeEach(() => {
+    resetMetricsForTest();
+    mockSearch.mockReset().mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+    mockGetSuites.mockReset();
+    mockGetCases.mockReset();
+  });
+
+  it('counts a query QQL answered, with its duration', async () => {
+    await search('entity = "result" and project = "P" and runId = 3');
+    const labels = { route: 'qql', entity: 'result', shape: 'filter' };
+    expect(count({ ...labels, result: 'ok' })).toBe(1);
+    expect(getMetrics().getCounter('qase_mcp_qql_duration_seconds_count', labels)).toBe(1);
+  });
+
+  it('counts a rejected query by error kind and shape', async () => {
+    mockSearch.mockRejectedValue(
+      new Error('Invalid request: Qase Query error: Your query is too complex to execute.'),
+    );
+    await search('SELECT (status, COUNT(id)) entity = "result" and project = "P" GROUP BY status');
+    expect(
+      count({ route: 'qql', entity: 'result', shape: 'aggregate', result: 'qql_too_complex' }),
+    ).toBe(1);
+  });
+
+  it('counts a suite query answered from the suites list', async () => {
+    mockGetSuites.mockResolvedValue({
+      data: { result: { filtered: 1, entities: [{ id: 1, title: 'Login' }] } },
+    });
+    await search('entity = "suite" and project = "P"');
+    expect(count({ route: 'suites_list', entity: 'suite', shape: 'filter', result: 'ok' })).toBe(
+      1,
+    );
+    expect(mockSearch).not.toHaveBeenCalled();
+  });
+
+  it('counts a failed list read, then the QQL attempt it fell back to', async () => {
+    mockGetCases.mockRejectedValue(new Error('boom'));
+    await search('entity = "case" and project = "P" and suiteId in (1, 2)');
+    expect(
+      count({ route: 'cases_list', entity: 'case', shape: 'filter', result: 'fallback_failed' }),
+    ).toBe(1);
+    expect(mockSearch).toHaveBeenCalled();
+  });
+
+  it('collapses an entity outside the fixed list', async () => {
+    await search('entity = "spaceship" and project = "P"');
+    expect(count({ route: 'qql', entity: 'other', shape: 'filter', result: 'ok' })).toBe(1);
+  });
+});

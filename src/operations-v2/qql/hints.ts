@@ -209,6 +209,13 @@ function fieldsLine(entity: string | undefined): string {
 
 function unknownField(query: string, attr: string): string {
   const entity = entityOf(query);
+  if (!entity) {
+    const guess = /^(?:runid|caseid)$/.test(normalise(attr)) ? 'result' : 'case';
+    return (
+      `Fields depend on the entity, and the query names none: start it with entity = "${guess}" ` +
+      `(QQL searches ${SEARCHABLE}).`
+    );
+  }
   const key = normalise(attr);
   const alias = entity ? ALIASES[entity]?.[key] : undefined;
   const exact = entity && QQL_FIELDS[entity]?.find((f) => normalise(f) === key);
@@ -274,7 +281,7 @@ export function qqlErrorHint(query: string, message: string): string | undefined
   if (/Invalid relative date format/.test(message)) {
     return (
       'now() takes days, weeks or months: now("-1d"), now("-2w"), now("-1m"). For hours ' +
-      'compare with a date-time string, e.g. ended >= "2026-11-27T06:21:00".'
+      'compare with a date-time string, e.g. ended >= "2026-11-27 06:21:00".'
     );
   }
 
@@ -286,6 +293,14 @@ export function qqlErrorHint(query: string, message: string): string | undefined
   }
 
   if (/too complex/.test(message)) return tooComplex(query);
+
+  m = /Aggregate function (\w+) is not supported for attribute (\w+)/.exec(message);
+  if (m) {
+    return (
+      `${m[1]}(${m[2]}) is not supported: count records with COUNT(id); ` +
+      'MIN and MAX work on id and dates.'
+    );
+  }
 
   m = /^\s*([A-Za-z][A-Za-z0-9]*)-(\d+)\s*$/.exec(query);
   if (m) {

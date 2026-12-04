@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.5]
+
+### Fixed
+
+- `qql_search` answers `entity = "case" and project = "X" and suiteId in (…)` — any spelling of the suite id (`suite_id`, `suite.id`, `suite = N`), one id or up to 30 — from the cases list by suite. QQL matches a suite by title, and a list of ids could be turned into titles only when every title was unique in the project, so these queries were refused (about 15 a day after 3.5.4).
+- `qql_search` hints:
+  - a result query QQL refuses as too complex points to `qase_list {entity: "result"}` with its run, case, status and end-time filters; the old hint (add a project, narrow the time range) did not help, and three retries in four failed again;
+  - a case code sent as the query (`ASC-12`) points to `qase_get`.
+
 ## [3.5.4]
 
 ### Added

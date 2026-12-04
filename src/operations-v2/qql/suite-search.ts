@@ -3,7 +3,7 @@
  * entity, and agents ask it for suites anyway.
  */
 
-import type { SuiteQuery } from './autocorrect.js';
+import type { CaseSuiteQuery, SuiteQuery } from './autocorrect.js';
 
 const PAGE = 100;
 /** Suites read per title term, or for a parent filter alone: past this the agent should narrow it. */
@@ -97,5 +97,65 @@ export async function answerSuiteQuery(
   const byId = new Map<number, Suite>();
   for (const s of found) if (matches(q, s)) byId.set(s.id, s);
   const all = [...byId.values()].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  return { total: all.length, entities: all.slice(offset, offset + limit) };
+}
+
+/** Cases read across all the suites of one query: past this the agent should narrow it. */
+const MAX_CASES = 1000;
+
+interface Case {
+  id?: number;
+}
+
+type CasesPage = { data: { result?: { filtered?: number; entities?: Case[] } } };
+
+export interface CasesClient {
+  cases: { getCases(...args: unknown[]): Promise<CasesPage> };
+}
+
+/** Every case directly in the suite, or undefined once `budget` would be exceeded. */
+async function casesInSuite(
+  client: CasesClient,
+  code: string,
+  suite: number,
+  budget: number,
+): Promise<Case[] | undefined> {
+  const out: Case[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const r = (
+      await client.cases.getCases(
+        code,
+        ...Array(2).fill(undefined),
+        suite,
+        ...Array(9).fill(undefined),
+        PAGE,
+        offset,
+      )
+    ).data.result;
+    const entities = r?.entities ?? [];
+    out.push(...entities);
+    const filtered = r?.filtered ?? out.length;
+    if (filtered > budget) return undefined;
+    if (out.length >= filtered || entities.length === 0) return out;
+  }
+}
+
+/**
+ * The cases of the named suites, paged like a QQL answer, or undefined when
+ * they are more than it is reasonable to read.
+ */
+export async function answerCaseSuiteQuery(
+  client: CasesClient,
+  q: CaseSuiteQuery,
+  limit: number,
+  offset: number,
+): Promise<{ total: number; entities: Case[] } | undefined> {
+  const all: Case[] = [];
+  for (const suite of q.suiteIds) {
+    const found = await casesInSuite(client, q.code, suite, MAX_CASES - all.length);
+    if (!found) return undefined;
+    all.push(...found);
+  }
+  all.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
   return { total: all.length, entities: all.slice(offset, offset + limit) };
 }

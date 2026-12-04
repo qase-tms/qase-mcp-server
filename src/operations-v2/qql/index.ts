@@ -12,6 +12,7 @@ import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/
 import { QqlExamples } from '../../utils/qql-helpers.js';
 import { qqlErrorHint } from './hints.js';
 import {
+  caseSuiteQuery,
   correctFields,
   correctSuiteIds,
   correctSyntax,
@@ -20,7 +21,7 @@ import {
   uniqueSuiteTitle,
   type Correction,
 } from './autocorrect.js';
-import { answerSuiteQuery } from './suite-search.js';
+import { answerCaseSuiteQuery, answerSuiteQuery } from './suite-search.js';
 import { getMetrics } from '../../cache/metrics.js';
 
 /** One count per correction kind, so the effect of each rule shows on the dashboard. */
@@ -155,11 +156,39 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   const client = getApiClient();
   const syntax = correctSyntax(args.query);
   const fields = correctFields(syntax.query);
+  const limit = args.limit ?? (syntax.limit ? Math.min(syntax.limit, 100) : 10);
+  const offset = args.offset ?? 0;
+
+  // Cases by suite id: the cases list filters by the id, where QQL needs a unique title.
+  const bySuite = caseSuiteQuery(fields.query);
+  if (bySuite) {
+    const answer = await answerCaseSuiteQuery(client, bySuite, limit, offset).catch(
+      () => undefined,
+    );
+    if (answer) {
+      const applied: Correction[] = [
+        ...syntax.corrections,
+        ...fields.corrections,
+        {
+          kind: 'suite_id_listed',
+          text:
+            'A case has no suite id field in QQL: answered from the cases list by suite_id ' +
+            '(qase_list {entity: "case", filters: {suite_id: N}} does the same for one suite).',
+        },
+      ];
+      noteCorrections(applied);
+      return renderSearch(
+        fields.query,
+        applied.map((c) => c.text),
+        answer.total,
+        answer.entities,
+      );
+    }
+  }
+
   const suites = await correctSuiteIds(fields.query, uniqueSuiteTitle(client));
   const query = suites.query;
   const applied = [...syntax.corrections, ...fields.corrections, ...suites.corrections];
-  const limit = args.limit ?? (syntax.limit ? Math.min(syntax.limit, 100) : 10);
-  const offset = args.offset ?? 0;
 
   // QQL has no suite entity; a simple suite query is answered from the suites list.
   const suiteAsk = suiteQuery(query);

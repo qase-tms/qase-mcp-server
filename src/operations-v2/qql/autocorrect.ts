@@ -45,7 +45,8 @@ export type CorrectionKind =
   | 'suite_id_resolved'
   | 'sql_form'
   | 'limit_clause'
-  | 'suite_entity';
+  | 'suite_entity'
+  | 'suite_id_listed';
 
 export interface Correction {
   kind: CorrectionKind;
@@ -377,6 +378,44 @@ export function suiteQuery(query: string): SuiteQuery | undefined {
     if (!readSuiteTerm(term, out)) return undefined;
   }
   return out.code ? (out as SuiteQuery) : undefined;
+}
+
+/** A case query that filters only by suite id, which the cases list answers exactly. */
+export interface CaseSuiteQuery {
+  code: string;
+  suiteIds: number[];
+}
+
+/** Past this many suites the agent should narrow the query; it goes to QQL as written. */
+const MAX_SUITE_IDS = 30;
+const SUITE_ID_TERM = /^([\w.]+)\s*(?:=\s*(\d+)|in\s*[([]([\d\s,]+)[)\]])$/i;
+
+/**
+ * Reads `entity = "case" and project = "X" and suite_id in (…)` — any spelling
+ * of the suite id, `=` or a list — and nothing else. A suite id resolves to a
+ * title only when no other suite shares it, so a list of ids often cannot be
+ * corrected; the cases list filters by the id itself.
+ */
+export function caseSuiteQuery(query: string): CaseSuiteQuery | undefined {
+  if (entityOf(query) !== 'case') return undefined;
+  let code: string | undefined;
+  let ids: number[] | undefined;
+  for (const term of topLevelAnd(query)) {
+    if (/^entity\s*=\s*["']case["']$/i.test(term)) continue;
+    const project = PROJECT_TERM.exec(term);
+    if (project) {
+      code = project[1] ?? project[2];
+      continue;
+    }
+    const m = SUITE_ID_TERM.exec(term);
+    if (!m || ids || SUITE_FIELDS[normalise(m[1])] !== 'suite') return undefined;
+    ids = (m[2] ?? m[3])
+      .split(',')
+      .map((v) => Number(v.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+  }
+  if (!code || !ids?.length || ids.length > MAX_SUITE_IDS) return undefined;
+  return { code, suiteIds: [...new Set(ids)] };
 }
 
 /** A suite's title when no other suite in the project has the same one. */

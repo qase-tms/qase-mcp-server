@@ -171,11 +171,11 @@ describe('qql_search with corrections', () => {
       data: { result: { filtered: 2, entities: [{ title: 'Bench' }, { title: 'Bench 2' }] } },
     });
 
-    await search('entity = "case" and project = "DEVX" and suite = 2872');
+    await search('entity = "case" and project = "DEVX" and suite = 2872 and status = "Actual"');
 
     expect(mockGetSuites).toHaveBeenCalledWith('DEVX', 'Bench', 100, 0);
     expect(mockSearch.mock.calls[0][0]).toBe(
-      'entity = "case" and project = "DEVX" and suite = "Bench"',
+      'entity = "case" and project = "DEVX" and suite = "Bench" and status = "Actual"',
     );
   });
 
@@ -185,20 +185,20 @@ describe('qql_search with corrections', () => {
       data: { result: { filtered: 2, entities: [{ title: 'features' }, { title: 'features' }] } },
     });
 
-    await search('entity = "case" and project = "DEVX" and suite = 2872');
+    await search('entity = "case" and project = "DEVX" and suite = 2872 and status = "Actual"');
 
     expect(mockSearch.mock.calls[0][0]).toBe(
-      'entity = "case" and project = "DEVX" and suite = 2872',
+      'entity = "case" and project = "DEVX" and suite = 2872 and status = "Actual"',
     );
   });
 
   it('keeps the id when the suite lookup fails', async () => {
     mockGetSuite.mockRejectedValue(new Error('404'));
 
-    await search('entity = "case" and project = "DEVX" and suite = 2872');
+    await search('entity = "case" and project = "DEVX" and suite = 2872 and status = "Actual"');
 
     expect(mockSearch.mock.calls[0][0]).toBe(
-      'entity = "case" and project = "DEVX" and suite = 2872',
+      'entity = "case" and project = "DEVX" and suite = 2872 and status = "Actual"',
     );
   });
 

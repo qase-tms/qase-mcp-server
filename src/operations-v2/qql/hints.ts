@@ -232,6 +232,30 @@ function invalidValue(query: string, value: string, offset?: number): string | u
   return undefined;
 }
 
+const RESULT_LIST =
+  'qase_list {entity: "result", code: "CODE", filters: {run: [N], case_id: [N], ' +
+  'status: "failed", from_end_time: "YYYY-MM-DD", to_end_time: "YYYY-MM-DD"}}';
+
+/**
+ * QQL refuses result queries as too complex even with a project and a narrow
+ * filter, and the same query fails again; the result list has no such limit.
+ */
+function tooComplex(query: string): string {
+  if (entityOf(query) !== 'result') {
+    return (
+      'Narrow it: add project = "CODE", a time range such as ended >= now("-7d"), ' +
+      'or fewer conditions, and use a smaller limit.'
+    );
+  }
+  const count = /^\s*SELECT\b/i.test(query)
+    ? ' Counting over results is refused the same way: page through the list and count the rows.'
+    : '';
+  return (
+    'QQL often refuses result queries as too complex, and retrying it fails again. ' +
+    `Read results per project with ${RESULT_LIST} instead; every filter is optional.${count}`
+  );
+}
+
 export function qqlErrorHint(query: string, message: string): string | undefined {
   let m = /unavailable attribute: (\S+)/.exec(message);
   if (m) return unknownField(query, m[1]);
@@ -261,10 +285,13 @@ export function qqlErrorHint(query: string, message: string): string | undefined
     );
   }
 
-  if (/too complex/.test(message)) {
+  if (/too complex/.test(message)) return tooComplex(query);
+
+  m = /^\s*([A-Za-z][A-Za-z0-9]*)-(\d+)\s*$/.exec(query);
+  if (m) {
     return (
-      'Narrow it: add project = "CODE", a time range such as ended >= now("-7d"), ' +
-      'or fewer conditions, and use a smaller limit.'
+      `"${query.trim()}" is a case code, not a query: read it with ` +
+      `qase_get {entity: "case", code: "${m[1].toUpperCase()}", id: ${m[2]}}.`
     );
   }
 

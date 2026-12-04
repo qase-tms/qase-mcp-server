@@ -126,12 +126,35 @@ describe('qqlErrorHint — dates, aggregation, size', () => {
     expect(qqlErrorHint('entity = "case" and', err('Query is invalid'))).toBeUndefined();
   });
 
+  const tooComplex = err('Your query is too complex to execute. Try adding filters');
+
   it('tells how to narrow a query that is too complex', () => {
-    const hint = qqlErrorHint(
-      'entity = "result" and status = "failed"',
-      err('Your query is too complex to execute. Try adding filters'),
-    );
+    const hint = qqlErrorHint('entity = "defect" and status = "open"', tooComplex);
     expect(hint).toMatch(/project = "CODE"/);
+  });
+
+  // QQL refuses even narrow result queries as too complex, and a retry fails
+  // again (10 of 13 on 3.5.4, 2026-12-04); the result list has no such limit.
+  it.each([
+    'entity = "result" and project = "P" and caseId = 3 and ended >= now("-7d")',
+    'entity = "result" and runId = 12 and status = "failed"',
+  ])('sends a too complex result query to the result list (%s)', (q) => {
+    const hint = qqlErrorHint(q, tooComplex);
+    expect(hint).toMatch(/qase_list \{entity: "result"/);
+    expect(hint).toMatch(/from_end_time/);
+  });
+
+  it('says a too complex count over results is done from the result list', () => {
+    const q = 'SELECT (status, COUNT(id)) entity = "result" and project = "P" GROUP BY status';
+    const hint = qqlErrorHint(q, tooComplex);
+    expect(hint).toMatch(/qase_list \{entity: "result"/);
+    expect(hint).toMatch(/count/i);
+  });
+
+  it('points a bare case code at qase_get', () => {
+    expect(qqlErrorHint('ASC-12', err('Query is invalid'))).toMatch(
+      /qase_get \{entity: "case", code: "ASC", id: 12\}/,
+    );
   });
 
   it('adds nothing to an error it does not recognise', () => {

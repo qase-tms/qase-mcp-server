@@ -24,7 +24,7 @@ import {
 } from './autocorrect.js';
 import { answerCaseSuiteQuery, answerSuiteQuery } from './suite-search.js';
 import { getMetrics } from '../../cache/metrics.js';
-import { classifyError, observeDuration } from '../../utils/tool-telemetry.js';
+import { classifyError, noteQqlQuery, observeDuration } from '../../utils/tool-telemetry.js';
 
 /** One count per correction kind, so the effect of each rule shows on the dashboard. */
 function noteCorrections(applied: Correction[]): void {
@@ -48,7 +48,16 @@ const COUNTED_ENTITIES = new Set([
  * One count per qql_search: where it was answered, what it asked for and how
  * it ended — the data for finding which QQL queries fail or get routed around.
  */
-function noteQuery(route: QqlRoute, query: string, result: string, startedAt: number): void {
+function noteQuery(
+  route: QqlRoute,
+  query: string,
+  outcome: string,
+  startedAt: number,
+  total?: number,
+): void {
+  // A valid query that matches nothing is often a wrong value (a title, a status), not a real zero.
+  const result = outcome === 'ok' && total === 0 ? 'empty' : outcome;
+  if (result !== 'declined' && result !== 'fallback_failed') noteQqlQuery(queryShape(query), total);
   const named = /entity\s*=\s*"(\w+)"/i.exec(query)?.[1]?.toLowerCase();
   let entity = named ?? 'none';
   if (named && !COUNTED_ENTITIES.has(named)) entity = 'other';
@@ -62,7 +71,7 @@ function noteQuery(route: QqlRoute, query: string, result: string, startedAt: nu
 }
 
 /** A list read in place of QQL; undefined when it declined or failed, counted either way. */
-async function listInstead<T>(
+async function listInstead<T extends { total: number }>(
   route: QqlRoute,
   query: string,
   read: () => Promise<T | undefined>,
@@ -73,7 +82,8 @@ async function listInstead<T>(
     return null;
   });
   if (answer === null) return undefined;
-  noteQuery(route, query, answer === undefined ? 'declined' : 'ok', startedAt);
+  if (answer === undefined) noteQuery(route, query, 'declined', startedAt);
+  else noteQuery(route, query, 'ok', startedAt, answer.total);
   return answer;
 }
 import { QqlSearchOutput } from '../../utils/output-schemas.js';
@@ -267,8 +277,8 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
 
   return result.match(
     (response) => {
-      noteQuery('qql', query, 'ok', startedAt);
       const r = response.data.result;
+      noteQuery('qql', query, 'ok', startedAt, r?.total ?? 0);
       return renderSearch(query, corrections, r?.total ?? 0, r?.entities ?? []);
     },
     (error) => {

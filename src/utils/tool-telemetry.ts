@@ -49,6 +49,23 @@ export interface CallRecord {
   /** A bounded per-tool detail: the entity read, the tool asked about. */
   detail?: string;
   api?: { method: string; route: string };
+  /** Usage trace (usage-trace.ts): a per-day caller pseudonym, for the log line only. */
+  trace?: string;
+  /** Argument names, without values. */
+  args?: string[];
+  /** Whether the client sent W3C trace context in `_meta`. */
+  traceparent?: boolean;
+  /** A qql_search query with its values replaced, and how many records it found. */
+  qql?: { shape: string; total?: number };
+}
+
+const MAX_SHAPE = 300;
+
+export function noteQqlQuery(shape: string, total?: number): void {
+  const record = callRecordStorage.getStore();
+  if (record) {
+    record.qql = { shape: shape.slice(0, MAX_SHAPE), ...(total === undefined ? {} : { total }) };
+  }
 }
 
 export const callRecordStorage = new AsyncLocalStorage<CallRecord>();
@@ -300,6 +317,10 @@ export function flushCall(
       bytes: responseBytes,
       ...(record.detail && { detail: record.detail }),
       ...(record.api && { api: record.api }),
+      ...(record.trace && { trace: record.trace }),
+      ...(record.args?.length && { args: record.args }),
+      ...(record.traceparent && { traceparent: true }),
+      ...(record.qql && { qql: record.qql }),
     }),
   );
 }

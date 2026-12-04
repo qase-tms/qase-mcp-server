@@ -269,3 +269,33 @@ describe('trackFollowup — next tool after a failure', () => {
     expect(next('qase_list', 'ok')).toBe(0);
   });
 });
+
+describe('flushCall — usage trace fields', () => {
+  beforeEach(() => {
+    resetMetricsForTest();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('writes the trace id, argument names, trace context flag and QQL shape', () => {
+    const log = console.error as unknown as jest.Mock;
+    flushCall(
+      {
+        tool: 'qql_search',
+        trace: 'abc123def456',
+        args: ['limit', 'query'],
+        traceparent: true,
+        qql: { shape: 'entity = "…" and id = N', total: 0 },
+      },
+      'claude-code',
+      40,
+      10,
+    );
+    const line = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
+    expect(line).toMatchObject({
+      trace: 'abc123def456',
+      args: ['limit', 'query'],
+      traceparent: true,
+      qql: { shape: 'entity = "…" and id = N', total: 0 },
+    });
+  });
+});

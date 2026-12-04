@@ -193,8 +193,23 @@ Metrics include:
 - `qase_mcp_qql_corrections_total` - QQL queries corrected before sending, by kind of correction
 - `qase_mcp_qql_queries_total` - `qql_search` queries by `route` (`qql`, or `suites_list` /
   `cases_list` when the server read a list instead), `entity`, `shape` (`filter`/`aggregate`) and
-  `result` (`ok`, the error kind, `declined` or `fallback_failed` for a list read);
+  `result` (`ok`, `empty` when it matched nothing, the error kind, `declined` or `fallback_failed`
+  for a list read);
   `qase_mcp_qql_duration_seconds_bucket` / `_sum` / `_count` give the time by route, entity and shape
+
+### Tool call log
+
+Every tool call also writes one JSON line to stderr (`"evt":"tool_call"`): tool, client, outcome,
+duration, response size, and:
+
+- `trace` - a pseudonym for the caller that holds for one UTC day, derived from the token with
+  `QASE_MCP_REQUEST_STATE_KEY`, so every replica writes the same one. It links a day's calls into a
+  sequence for usage analysis; it cannot be turned back into the token, and one caller's days cannot
+  be linked. Without the shared key each replica derives its own
+- `args` - the argument names, never their values
+- `traceparent` - `true` when the client sent W3C trace context in `_meta`
+- `qql` - for `qql_search`, the query with every value replaced (`project = "…" and id = N`) and the
+  number of records found
 
 ## Troubleshooting
 

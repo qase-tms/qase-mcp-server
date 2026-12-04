@@ -50,6 +50,7 @@ function callerKey(): string | undefined {
     return undefined;
   }
 }
+import { argumentKeys, usageTraceId } from './utils/usage-trace.js';
 import { listPrompts, getPrompt } from './prompts/index.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 
@@ -236,7 +237,12 @@ export function createServer(): Server {
     const { name } = request.params;
     // The tool name comes off the wire; an unregistered one is not given a
     // series of its own.
-    const record: CallRecord = { tool: toolRegistry.hasTool(name) ? name : 'unknown' };
+    const record: CallRecord = {
+      tool: toolRegistry.hasTool(name) ? name : 'unknown',
+      trace: usageTraceId(callerKey()),
+      args: argumentKeys(request.params.arguments),
+      traceparent: typeof request.params._meta?.traceparent === 'string',
+    };
     const startedAt = performance.now();
     let content: unknown;
     try {

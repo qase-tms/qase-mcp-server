@@ -33,7 +33,9 @@ const count = (labels: Record<string, string>) =>
 describe('qase_mcp_qql_queries_total', () => {
   beforeEach(() => {
     resetMetricsForTest();
-    mockSearch.mockReset().mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+    mockSearch
+      .mockReset()
+      .mockResolvedValue({ data: { result: { total: 1, entities: [{ id: 1 }] } } });
     mockGetSuites.mockReset();
     mockGetCases.mockReset();
   });
@@ -60,9 +62,7 @@ describe('qase_mcp_qql_queries_total', () => {
       data: { result: { filtered: 1, entities: [{ id: 1, title: 'Login' }] } },
     });
     await search('entity = "suite" and project = "P"');
-    expect(count({ route: 'suites_list', entity: 'suite', shape: 'filter', result: 'ok' })).toBe(
-      1,
-    );
+    expect(count({ route: 'suites_list', entity: 'suite', shape: 'filter', result: 'ok' })).toBe(1);
     expect(mockSearch).not.toHaveBeenCalled();
   });
 
@@ -78,5 +78,29 @@ describe('qase_mcp_qql_queries_total', () => {
   it('collapses an entity outside the fixed list', async () => {
     await search('entity = "spaceship" and project = "P"');
     expect(count({ route: 'qql', entity: 'other', shape: 'filter', result: 'ok' })).toBe(1);
+  });
+});
+
+describe('qase_mcp_qql_queries_total — empty answers', () => {
+  beforeEach(() => {
+    resetMetricsForTest();
+    mockSearch.mockReset().mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+  });
+
+  it('counts a query that found nothing as empty, apart from ok', async () => {
+    await search('entity = "case" and project = "P" and status = "Actual"');
+    expect(count({ route: 'qql', entity: 'case', shape: 'filter', result: 'empty' })).toBe(1);
+    expect(count({ route: 'qql', entity: 'case', shape: 'filter', result: 'ok' })).toBe(0);
+  });
+
+  it('puts the query shape and total on the call record, without values', async () => {
+    const { callRecordStorage } = await import('../../utils/tool-telemetry.js');
+    const record: { tool: string; qql?: { shape: string; total?: number } } = {
+      tool: 'qql_search',
+    };
+    await callRecordStorage.run(record, () =>
+      search('entity = "case" and project = "SECRET" and id = 42'),
+    );
+    expect(record.qql).toEqual({ shape: 'entity = "…" and project = "…" and id = N', total: 0 });
   });
 });

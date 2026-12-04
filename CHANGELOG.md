@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.7]
+
+### Added
+
+- The `tool_call` log line carries what is needed to read back how agents use the server, call by call: `trace`, a per-day caller pseudonym (derived from the token with the shared `QASE_MCP_REQUEST_STATE_KEY`; it changes every UTC day and cannot be turned back into the token); `args`, the argument names without values; `traceparent` when the client sends W3C trace context; and for `qql_search` the query with its values replaced and the number of records found.
+- `qase_mcp_qql_queries_total` counts a query that matched nothing as `result="empty"`: a valid query with no results is often a wrong title or status value rather than a real zero.
+
 ## [3.5.6]
 
 ### Added

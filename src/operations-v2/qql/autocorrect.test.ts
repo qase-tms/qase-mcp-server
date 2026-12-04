@@ -328,3 +328,47 @@ describe('suiteQuery', () => {
     expect(suiteQuery(query)).toBeUndefined();
   });
 });
+
+// Forms checked against QQL on DEVX (2026-12-04): each rejected as written, accepted as corrected.
+describe('correctSyntax — values (3.5.6)', () => {
+  it.each([
+    [
+      'entity = "case" and updated >= "2026-11-01T00:00:00Z"',
+      'entity = "case" and updated >= "2026-11-01 00:00:00"',
+      'datetime_format',
+    ],
+    [
+      'entity = "result" and ended < "2026-11-01T10:20:30.123Z" and ended >= "2026-10-01T10:20"',
+      'entity = "result" and ended < "2026-11-01 10:20:30" and ended >= "2026-10-01 10:20"',
+      'datetime_format',
+    ],
+    [
+      'entity = "result" and ended >= now("-48h")',
+      'entity = "result" and ended >= now("-2d")',
+      'relative_date',
+    ],
+    ['entity = case and project = "P"', 'entity = "case" and project = "P"', 'unquoted_value'],
+    ['entity = "case" and project = DEVX1', 'entity = "case" and project = "DEVX1"', 'unquoted_value'],
+    [
+      'entity = "result" and runId = "12" and caseId != "3"',
+      'entity = "result" and runId = 12 and caseId != 3',
+      'quoted_number',
+    ],
+  ])('corrects %s', (from, to, kind) => {
+    const r = correctSyntax(from);
+    expect(r.query).toBe(to);
+    expect(r.corrections.map((c) => c.kind)).toContain(kind);
+  });
+
+  it.each([
+    // An offset changes the instant; QQL takes no zone, so it is left for the hint.
+    'entity = "case" and updated >= "2026-11-01T00:00:00+03:00"',
+    // Hours that are not whole days have no day form.
+    'entity = "result" and ended >= now("-6h")',
+    'entity = "case" and title ~ "runId = \\"12\\" at 2026-11-01T00:00:00Z"',
+    'entity = "case" and project = "P" and title ~ "entity = case"',
+    'entity = "case" and project = "P" and status = Actual',
+  ])('leaves %s alone', (q) => {
+    expect(correctSyntax(q)).toEqual({ query: q, corrections: [] });
+  });
+});

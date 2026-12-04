@@ -128,6 +128,18 @@ function notFoundError(entity: string, code: string | undefined, id: unknown, ap
 async function handler(args: z.infer<typeof Schema>) {
   const { entity, code, id, fields: fieldList, include } = args;
 
+  // Raw arguments are not validated; the keys show what the agent sent instead.
+  if (!entity) {
+    const keys =
+      Object.keys(args)
+        .sort((a, b) => a.localeCompare(b))
+        .join(', ') || 'none';
+    throw new ToolExecutionError(
+      `entity is required: one of ${Object.keys(FETCHERS).join(', ')} (got: ${keys}).`,
+      'e.g. {entity: "case", code: "DEMO", id: 12}.',
+    );
+  }
+
   if (ENTITIES_REQUIRING_CODE.has(entity) && !code) {
     throw new ToolExecutionError(
       `Project code is required for entity type "${entity}"`,

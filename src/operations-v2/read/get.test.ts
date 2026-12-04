@@ -218,3 +218,15 @@ describe('qase_get — custom fields through API v2', () => {
     expect(mockGetCustomFieldV1).toHaveBeenCalledWith(1);
   });
 });
+
+describe('qase_get — no entity', () => {
+  it('lists the entities and names the keys it was given', async () => {
+    const error = await (invoke({ code: 'DEMO', id: 4, type: 'case' }) as Promise<unknown>).catch(
+      (e: { toUserMessage(): string }) => e,
+    );
+    const text = (error as { toUserMessage(): string }).toUserMessage();
+    expect(text).toMatch(/entity is required/);
+    expect(text).toMatch(/case, suite, run/);
+    expect(text).toMatch(/got: code, id, type/);
+  });
+});

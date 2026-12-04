@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.6]
+
+### Added
+
+- `qase_mcp_qql_queries_total` and `qase_mcp_qql_duration_seconds`: every `qql_search` by where it was answered (QQL, or the suites or cases list the server read instead), entity, query shape (filter or aggregate) and how it ended, so the QQL queries that fail, are slow or get routed around show on the dashboard.
+- `qase_mcp_error_next_tool_total`: after a failure, which tool the same caller called next and whether it worked — e.g. whether a refused QQL query is followed by `qase_list`.
+
+### Fixed
+
+- `qql_search` corrects, before sending, value forms QQL rejects (checked on a live workspace):
+  - an ISO date-time (`"2026-11-01T00:00:00Z"`) → `"2026-11-01 00:00:00"`; one with a zone offset is left as written;
+  - `now("-48h")` → `now("-2d")` when the hours are whole days;
+  - an unquoted entity or project code (`entity = case`, `project = DEVX`) → quoted;
+  - a quoted number on `id`, `runId` or `caseId` (`runId = "12"`) → unquoted.
+- `qql_search` hints: the date-time example in the relative-date hint used a form QQL rejects; a field reported unknown because the query names no entity asks for `entity = "…"`; `SUM(id)` points to `COUNT(id)`.
+- `qase_get` without `entity` lists the entities and names the keys it was given, instead of "Unknown entity type: undefined".
+
 ## [3.5.5]
 
 ### Fixed

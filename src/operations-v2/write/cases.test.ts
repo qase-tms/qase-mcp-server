@@ -219,3 +219,26 @@ describe('qase_case_upsert — parameters', () => {
     expect(mockUpdateCase.mock.calls[0][2]).not.toHaveProperty('parameters');
   });
 });
+
+// Checked on DEVX (2026-12-07): the API reads steps without steps_type as classic,
+// even on a Gherkin case, and refuses `value`-only steps with "Action field is required".
+describe('qase_case_update — Gherkin steps without steps_type', () => {
+  const update = (args: Record<string, unknown>) =>
+    toolRegistry.getHandler('qase_case_update')!(args);
+  const sent = () => mockUpdateCase.mock.calls[0][2] as Record<string, unknown>;
+
+  it('sends steps_type "gherkin" when every step has a value and none an action', async () => {
+    await update({ code: 'DEMO', id: 7, steps: [{ value: 'Given a' }, { value: 'Then b' }] });
+    expect(sent().steps_type).toBe('gherkin');
+  });
+
+  it.each([
+    ['classic steps', { steps: [{ action: 'a' }] }],
+    ['an explicit steps_type', { steps: [{ value: 'Given a' }], steps_type: 'classic' }],
+    ['a mix of value and action steps', { steps: [{ value: 'Given a' }, { action: 'b' }] }],
+    ['no steps', { title: 't' }],
+  ])('leaves %s alone', async (_, extra) => {
+    await update({ code: 'DEMO', id: 7, ...extra });
+    expect(sent().steps_type).toBe((extra as { steps_type?: string }).steps_type);
+  });
+});

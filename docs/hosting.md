@@ -208,8 +208,8 @@ duration, response size, and:
   be linked. Without the shared key each replica derives its own
 - `args` - the argument names, never their values
 - `traceparent` - `true` when the client sent W3C trace context in `_meta`
-- `qql` - for `qql_search`, the query with every value replaced (`project = "…" and id = N`) and the
-  number of records found
+- `qql` - for `qql_search`, the query with every value replaced (`project = "…" and id = N`; a
+  value of several words keeps only its word count, `"…×3"`) and the number of records found
 
 ## Troubleshooting
 

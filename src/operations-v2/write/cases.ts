@@ -12,6 +12,7 @@ import {
   applyAutomationMapping,
   normalizeParameters,
   resolveSharedStepRefs,
+  withStepsType,
 } from './case-fields.js';
 
 const CreateSchema = z.object({ code: ProjectCodeSchema, ...CaseFieldsSchema.shape });
@@ -37,7 +38,7 @@ const DeleteSchema = z.object({
 
 /** Labels to IDs, automation to flags, shared step refs and parameters to the API's shape. */
 async function toApiFields(data: Record<string, unknown>) {
-  const normalized = applyAutomationMapping(await normalizeCaseEnums(data));
+  const normalized = applyAutomationMapping(await normalizeCaseEnums(withStepsType(data)));
   if (normalized.steps !== undefined) {
     normalized.steps = resolveSharedStepRefs(normalized.steps);
   }

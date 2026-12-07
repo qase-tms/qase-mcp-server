@@ -348,7 +348,11 @@ describe('correctSyntax — values (3.5.6)', () => {
       'relative_date',
     ],
     ['entity = case and project = "P"', 'entity = "case" and project = "P"', 'unquoted_value'],
-    ['entity = "case" and project = DEVX1', 'entity = "case" and project = "DEVX1"', 'unquoted_value'],
+    [
+      'entity = "case" and project = DEVX1',
+      'entity = "case" and project = "DEVX1"',
+      'unquoted_value',
+    ],
     [
       'entity = "result" and runId = "12" and caseId != "3"',
       'entity = "result" and runId = 12 and caseId != 3',
@@ -370,5 +374,36 @@ describe('correctSyntax — values (3.5.6)', () => {
     'entity = "case" and project = "P" and status = Actual',
   ])('leaves %s alone', (q) => {
     expect(correctSyntax(q)).toEqual({ query: q, corrections: [] });
+  });
+});
+
+describe('queryShape — word counts (3.5.8)', () => {
+  it('keeps how many words a value has, never the words', () => {
+    expect(queryShape('entity = "case" and title ~ "can login valid" and id = 5')).toBe(
+      'entity = "…" and title ~ "…×3" and id = N',
+    );
+  });
+});
+
+// "Unknown field 'suite_id' in SELECT clause" on the hosted server (2026-12-04).
+describe('correctFields — SELECT and GROUP BY (3.5.8)', () => {
+  it('renames a wrong field in the SELECT list and in GROUP BY', () => {
+    const r = correctFields(
+      'SELECT (suite_id, COUNT(id)) entity = "case" and project = "P" GROUP BY suite_id',
+    );
+    expect(r.query).toBe(
+      'SELECT (suite, COUNT(id)) entity = "case" and project = "P" GROUP BY suite',
+    );
+    expect(r.corrections.map((c) => c.kind)).toContain('field_alias');
+  });
+
+  it('renames a field inside an aggregate', () => {
+    const r = correctFields('SELECT (MAX(end_time)) entity = "run" and project = "P"');
+    expect(r.query).toBe('SELECT (MAX(ended)) entity = "run" and project = "P"');
+  });
+
+  it('leaves a valid SELECT alone', () => {
+    const q = 'SELECT (suite, COUNT(id)) entity = "case" and project = "P" GROUP BY suite';
+    expect(correctFields(q)).toEqual({ query: q, corrections: [] });
   });
 });

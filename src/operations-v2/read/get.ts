@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withArgAliases } from '../../utils/arg-aliases.js';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
@@ -125,7 +126,8 @@ function notFoundError(entity: string, code: string | undefined, id: unknown, ap
   );
 }
 
-async function handler(args: z.infer<typeof Schema>) {
+async function handler(rawArgs: z.infer<typeof Schema>) {
+  const args = withArgAliases(rawArgs);
   const { entity, code, id, fields: fieldList, include } = args;
 
   // Raw arguments are not validated; the keys show what the agent sent instead.

@@ -29,7 +29,12 @@ describe('qase_tool_help', () => {
     expect(r.help as string).toContain('32 MB');
   });
 
-  it.each(['mcp__qase__qase_attachment_upload', 'mcp__qase-hosted__qase_attachment_upload'])(
+  it.each([
+    'mcp__qase__qase_attachment_upload',
+    'mcp__qase-hosted__qase_attachment_upload',
+    // Seen in the server logs (2026-12-04): a client that prefixes its server name with a dash.
+    'qase-mcp-qase_attachment_upload',
+  ])(
     'finds the tool when the name carries a client prefix (%s)',
     async (name) => {
       const r = await call({ tool: name });

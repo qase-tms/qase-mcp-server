@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.8]
+
+### Fixed
+
+- `qql_search` with `~` and a phrase of several words that finds nothing says why and how to split it: `~` matches the value as one case-insensitive phrase, exactly as written, so `title ~ "login valid"` misses "User can login with valid credentials" while `title ~ "login" and title ~ "valid"` finds it. About one QQL query in nine found nothing, most of them `~` searches.
+- `qql_search` renames a wrong field in the SELECT list and GROUP BY too (`SELECT (suite_id, COUNT(id)) … GROUP BY suite_id` → `suite`), as it already did in conditions.
+- `qase_case_update`, `qase_case_create` and `qase_case_bulk_create` send `steps_type: "gherkin"` when every step has scenario text (`value`) and none an `action`: the API reads steps without a type as classic, even on a Gherkin case, and refused them with "Action field is required".
+- `qase_get` and `qase_list` accept `type` for `entity` and `project_code` (or `project`) for `code`, the names agents used in about one failed `qase_get` in six; the real names win when both are given.
+- `qase_tool_help` finds a tool whose name a client prefixed with its server name and a dash (`qase-mcp-qase_get`).
+- A missing `entity` counts as `invalid_args` in `qase_mcp_tool_errors_total`, not `other`.
+- The `qql` shape in the `tool_call` log keeps the word count of a value of several words (`"…×3"`), never the words, so phrase searches can be told from keywords.
+
 ## [3.5.7]
 
 ### Added

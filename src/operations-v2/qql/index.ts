@@ -171,8 +171,30 @@ const GetQqlHelpSchema = z.object({
  * Execute QQL search query
  */
 /** A QQL-shaped answer, with the corrections that were applied before it ran. */
-function renderSearch(query: string, corrections: string[], total: number, entities: any[]) {
+/**
+ * `~` matches its value as one case-insensitive substring (checked on DEVX),
+ * so a phrase of keywords finds only records with those words in that order.
+ */
+function phraseHint(query: string): string | undefined {
+  const m = /([A-Za-z_][\w.]*)\s*~\s*"([^"]*\S\s+\S[^"]*)"/.exec(query);
+  if (!m) return undefined;
+  const words = m[2].trim().split(/\s+/).slice(0, 4);
+  const split = words.map((w) => `${m[1]} ~ "${w}"`).join(' and ');
+  return (
+    `\`~\` matches "${m[2]}" as one phrase, exactly as written (case aside). ` +
+    `To find the words anywhere in the field, split it: ${split}.`
+  );
+}
+
+function renderSearch(
+  query: string,
+  corrections: string[],
+  total: number,
+  entities: any[],
+  hint?: string,
+) {
   const lines = [`Found **${total}** results (showing ${entities.length})`];
+  if (hint) lines.push('', hint);
   if (corrections.length) {
     lines.push('', `Corrected the query before sending it: ${query}`);
     for (const c of corrections) lines.push(`- ${c}`);
@@ -202,6 +224,7 @@ function renderSearch(query: string, corrections: string[], total: number, entit
     total,
     entities,
     ...(corrections.length ? { corrected_query: query, corrections } : {}),
+    ...(hint ? { hint } : {}),
   };
   return richResult([summaryBlock(lines.join('\n')), dataBlock(structured)], structured);
 }
@@ -278,8 +301,10 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   return result.match(
     (response) => {
       const r = response.data.result;
-      noteQuery('qql', query, 'ok', startedAt, r?.total ?? 0);
-      return renderSearch(query, corrections, r?.total ?? 0, r?.entities ?? []);
+      const total = r?.total ?? 0;
+      noteQuery('qql', query, 'ok', startedAt, total);
+      const hint = total === 0 ? phraseHint(query) : undefined;
+      return renderSearch(query, corrections, total, r?.entities ?? [], hint);
     },
     (error) => {
       // The query itself can hold user data; its shape shows what failed without it.

@@ -104,3 +104,29 @@ describe('qase_mcp_qql_queries_total — empty answers', () => {
     expect(record.qql).toEqual({ shape: 'entity = "…" and project = "…" and id = N', total: 0 });
   });
 });
+
+// `~` matches its value as one case-insensitive substring (checked on DEVX,
+// 2026-12-07): "login valid" finds nothing in "User can login with valid credentials".
+describe('qql_search — empty result with a multi-word ~', () => {
+  beforeEach(() => {
+    mockSearch.mockReset().mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+  });
+  type Out = { structuredContent: { hint?: string }; content: Array<{ text: string }> };
+  const run = (query: string) => toolRegistry.getHandler('qql_search')!({ query }) as Promise<Out>;
+
+  it('says ~ matches the phrase as written and shows the split', async () => {
+    const r = await run('entity = "case" and project = "P" and title ~ "login valid"');
+    expect(r.structuredContent.hint).toContain('title ~ "login" and title ~ "valid"');
+    expect(r.content[0].text).toContain('title ~ "login" and title ~ "valid"');
+  });
+
+  it('says nothing for a one-word ~ or when something was found', async () => {
+    expect(
+      (await run('entity = "case" and title ~ "login"')).structuredContent.hint,
+    ).toBeUndefined();
+    mockSearch.mockResolvedValue({ data: { result: { total: 1, entities: [{ id: 1 }] } } });
+    expect(
+      (await run('entity = "case" and title ~ "login valid"')).structuredContent.hint,
+    ).toBeUndefined();
+  });
+});

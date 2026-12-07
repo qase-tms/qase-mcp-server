@@ -16,9 +16,20 @@ const Schema = z.object({
   tool: z.string().min(1).describe('The tool name, exactly as it appears in the tool list'),
 });
 
+/** Other clients join their server name with a dash or a dot ("qase-mcp-qase_get"). */
+function registeredName(name: string): string {
+  if (toolRegistry.getTool(name)) return name;
+  const match = toolRegistry
+    .getDefinitions()
+    .map((t) => t.name)
+    .filter((t) => name.endsWith(t) && /[-.:/_]$/.test(name.slice(0, -t.length)))
+    .sort((a, b) => b.length - a.length)[0];
+  return match ?? name;
+}
+
 async function handler(rawArgs: Record<string, unknown>) {
   // Some clients show tools as mcp__<server>__<name> and the agent copies that.
-  const tool = Schema.parse(rawArgs).tool.replace(/^mcp__.+?__/, '');
+  const tool = registeredName(Schema.parse(rawArgs).tool.replace(/^mcp__.+?__/, ''));
   const definition = toolRegistry.getTool(tool);
   const help = toolRegistry.getHelp(tool);
   if (!definition || !help) {

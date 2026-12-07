@@ -93,7 +93,7 @@ const ERROR_KINDS: Array<[RegExp, ErrorKind]> = [
   [/Qase Query error: .*too complex/, 'qql_too_complex'],
   [/Qase Query error/, 'qql_invalid'],
   [/^Invalid arguments|is not a value of this workspace|^results\.\d+:|pass title/, 'invalid_args'],
-  [/^(?:Project code|id) is required/, 'invalid_args'],
+  [/^(?:Project code|id|entity) is required/, 'invalid_args'],
   [/^Authentication failed/, 'unauthorized'],
   [/Plan restriction|subscription is required/i, 'plan_forbidden'],
   [/^Access forbidden/, 'forbidden'],

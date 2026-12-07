@@ -567,3 +567,12 @@ describe('qase_list cases by external issue', () => {
     expect(api.cases.getCases).not.toHaveBeenCalled();
   });
 });
+
+describe('qase_list — argument aliases', () => {
+  it('reads `type` as the entity and `project_code` as the code', async () => {
+    api.cases = { getCases: endpoint(rows(3)) };
+    const r = (await list({ type: 'case', project_code: 'DEMO' })).structuredContent;
+    expect(r.entity).toBe('case');
+    expect(api.cases.getCases.mock.calls[0][0]).toBe('DEMO');
+  });
+});

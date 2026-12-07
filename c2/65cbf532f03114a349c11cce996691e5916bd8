@@ -1,0 +1,120 @@
+src/server.removed-tools.test.ts
+  s_4e036c75b3a542::t_9cb40d818c6222 1-31,37-129
+  s_4e036c75b3a542::t_943a47032d6206 32-36
+src/operations-v2/removed.ts
+  s_4e036c75b3a542::t_3c646f84077794 1-61
+src/operations-v2/write/shared-steps.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+src/operations-v2/meta/tool-help.ts
+  s_4e036c75b3a542::t_d913d4f6eaad19 11
+  s_4e036c75b3a542::t_3f3faaf83d489c 44,49-50
+src/operations-v2/meta/tool-help.test.ts
+  s_4e036c75b3a542::t_943a47032d6206 36-39
+  s_4e036c75b3a542::t_730d4480bd5154 66-67
+  s_4e036c75b3a542::t_230366924fbcee 41-44,48-49
+  s_4e036c75b3a542::t_03a729931fd7ec 11
+src/operations-v2/write/case-fields.test.ts
+  s_4e036c75b3a542::t_730d4480bd5154 19,30,38,80
+src/utils/tool-telemetry.ts
+  s_4e036c75b3a542::t_dcdd811d151820 24-25,45
+CHANGELOG.md
+  s_4e036c75b3a542::t_1ed5decaf2d665 8-18
+src/operations-v2/write/plans.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+src/operations-v2/descriptions.test.ts
+  s_4e036c75b3a542::t_fa3afc030ce273 25-26
+docs/hosting.md
+  s_4e036c75b3a542::t_1ed5decaf2d665 180-181,183-184
+src/operations-v2/removed.test.ts
+  s_4e036c75b3a542::t_f3830963fbaffd 1-6,8-104,108-175
+  s_4e036c75b3a542::t_bda8e0232bd678 105-107
+  s_4e036c75b3a542::t_8c36af1f5b6570 7
+src/utils/registry.effects.test.ts
+  s_4e036c75b3a542::t_fa3afc030ce273 44,49,52,54,57,62,64,78,80,82,113-118,140
+src/operations-v2/write/cases.test.ts
+  s_4e036c75b3a542::t_730d4480bd5154 2,30-31,53,88,124,153,195
+src/operations-v2/write/custom-fields.test.ts
+  s_4e036c75b3a542::t_730d4480bd5154 2,54-55,68,85,106,112,124,130,137,173,182,188,198,211,219,250,256,280,288
+  s_4e036c75b3a542::t_bda8e0232bd678 269
+src/operations-v2/write/defects.test.ts
+  s_4e036c75b3a542::t_730d4480bd5154 2,31
+src/utils/registry.removed.test.ts
+  s_4e036c75b3a542::t_614cfda5dcfc47 1-78
+src/operations-v2/write/split.test.ts
+  s_4e036c75b3a542::t_730d4480bd5154 229,232
+docs/tools.md
+  s_4e036c75b3a542::t_17f5f8ad4f7d77 105,107,109,121
+src/operations-v2/write/runs.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+  s_4e036c75b3a542::t_3f3faaf83d489c 150
+src/utils/server-context.ts
+  s_4e036c75b3a542::t_fb34b3ef69b215 61-64
+docs/migration.md
+  s_4e036c75b3a542::t_17f5f8ad4f7d77 3-19,237,250,260-261,269-270,282-283,292,295-296,306,315-316,325-326,328-329,337-338,347-348,357-358,372,381,390-391,398,405-406,557,560-561,563-564,571
+src/operations-v2/write/suites.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+src/smoke.test.ts
+  s_4e036c75b3a542::t_fa3afc030ce273 90-91,107-108,115-116,173-174,176,197-198,200-201,205-207,210-212,215-217,220-222,225-227,270,272,274,279,281,283,285,287,338,341,346,348,350,352,354,356,379-380,382,395,408,410,412,414,429,473
+  s_4e036c75b3a542::t_bd09cd34a37d95 323-324
+server.json
+  s_4e036c75b3a542::t_13991f34e68993 18,23
+src/operations-v2/write/reviews.ts
+  s_4e036c75b3a542::t_d913d4f6eaad19 27
+src/server.ts
+  s_4e036c75b3a542::t_dcdd811d151820 262-266,294-296,308
+  s_4e036c75b3a542::t_acc0fdeadab61b 9
+  s_4e036c75b3a542::t_c6451ace9ba9b4 310-311
+src/operations-v2/write/environments.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+docs/troubleshooting.md
+  s_4e036c75b3a542::t_17f5f8ad4f7d77 184
+README.md
+  s_4e036c75b3a542::t_17f5f8ad4f7d77 39
+src/utils/registry.ts
+  s_4e036c75b3a542::t_5c18478d29d497 132-134,137,142,145,300-301,313,319-340,355,400-403,411,418
+  s_4e036c75b3a542::t_dcdd811d151820 150-151
+  s_4e036c75b3a542::t_943a47032d6206 252-253,404-408
+src/server-instructions.ts
+  s_4e036c75b3a542::t_fc3f9f722281d7 14
+src/operations-v2/write/cases.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+src/operations-v2/write/defects.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 7
+src/operations-v2/meta/discover.test.ts
+  s_4e036c75b3a542::t_230366924fbcee 117-120
+package.json
+  s_4e036c75b3a542::t_13991f34e68993 3
+src/operations-v2/index.ts
+  s_4e036c75b3a542::t_3f3faaf83d489c 37-38
+src/utils/registry.wire.test.ts
+  s_4e036c75b3a542::t_fa3afc030ce273 42,44
+src/utils/deprecation.test.ts
+  s_4e036c75b3a542::t_614cfda5dcfc47 2,4,6,12-14,16-23,25,31-42
+src/operations-v2/write/reviews.test.ts
+  s_4e036c75b3a542::t_4ef2ab68dd8f05 72
+src/operations-v2/write/custom-fields.ts
+  s_4e036c75b3a542::t_4ef2ab68dd8f05 87,108
+src/utils/deprecation.ts
+  s_4e036c75b3a542::t_dcdd811d151820 15
+  s_4e036c75b3a542::t_fe9582af2a45ea 2-3,5-7,11,13-14,16-21,23-29,31
+src/operations-v2/write/milestones.ts
+  s_4e036c75b3a542::t_7e6aa29f7d121a 6
+package-lock.json
+  s_4e036c75b3a542::t_029adfd49abcbc 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c265cbf532f03114a349c11cce996691e5916bd8",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

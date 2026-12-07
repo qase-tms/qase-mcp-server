@@ -99,11 +99,8 @@ export function correctFields(query: string): Corrected {
   const edits: Array<{ at: number; length: number; text: string }> = [];
   const corrections: Correction[] = [];
 
-  for (const m of masked.matchAll(new RegExp(FIELD, 'g'))) {
-    const name = m[1];
-    const to = aliases?.[normalise(name)];
-    if (!to || to === name) continue;
-    edits.push({ at: m.index, length: name.length, text: to });
+  for (const { name, at, to } of renamedFields(masked, entity, aliases)) {
+    edits.push({ at, length: name.length, text: to });
     corrections.push({
       kind: 'field_alias',
       text: `\`${name}\` → \`${to}\`: ${entity} has no \`${name}\` field.`,
@@ -139,6 +136,59 @@ export function correctFields(query: string): Corrected {
   }
 
   return { query: splice(query, edits), corrections };
+}
+
+/** Wrong field names in conditions, the SELECT list and GROUP BY, with the name each means. */
+function renamedFields(
+  masked: string,
+  entity: string,
+  aliases: Record<string, string> | undefined,
+): Array<{ name: string; at: number; to: string }> {
+  const inConditions = [...masked.matchAll(new RegExp(FIELD, 'g'))].map((m) => ({
+    name: m[1],
+    at: m.index,
+    to: aliases?.[normalise(m[1])],
+  }));
+  const listed = listedFields(masked).map((f) => ({
+    ...f,
+    to: aliases?.[normalise(f.name)] ?? GROUPING_ALIASES[entity]?.[normalise(f.name)],
+  }));
+  return [...inConditions, ...listed].filter(
+    (f): f is { name: string; at: number; to: string } => !!f.to && f.to !== f.name,
+  );
+}
+
+/** Fields that only make sense to group by: a case's suite id groups as its suite. */
+const GROUPING_ALIASES: Record<string, Record<string, string>> = { case: { suiteid: 'suite' } };
+
+/** Field names in the SELECT list and the GROUP BY clause, function names excluded. */
+function listedFields(masked: string): Array<{ name: string; at: number }> {
+  const regions: Array<[number, number]> = [];
+  const select = /^\s*SELECT\s*\(/i.exec(masked);
+  if (select) {
+    let depth = 1;
+    let i = select[0].length;
+    for (; i < masked.length && depth > 0; i++) {
+      if (masked[i] === '(') depth++;
+      else if (masked[i] === ')') depth--;
+    }
+    regions.push([select[0].length, i - 1]);
+  }
+  const group = /\bGROUP\s+BY\s+/i.exec(masked);
+  if (group) {
+    const from = group.index + group[0].length;
+    const end = /\b(?:HAVING|ORDER\s+BY)\b/i.exec(masked.slice(from));
+    regions.push([from, end ? from + end.index : masked.length]);
+  }
+  const out: Array<{ name: string; at: number }> = [];
+  for (const [from, to] of regions) {
+    for (const m of masked
+      .slice(from, to)
+      .matchAll(/(?<![\w."])([A-Za-z_]\w*(?:\.\w+)?)(?!\s*\()/g)) {
+      out.push({ name: m[1], at: from + m.index });
+    }
+  }
+  return out;
 }
 
 /** Names agents use for a case's suite, normalised, and the title field each means. */
@@ -516,6 +566,10 @@ export function uniqueSuiteTitle(client: {
 /** The query with every value replaced, for logging a rejected query without user data. */
 export function queryShape(query: string): string {
   return query
-    .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '"…"')
-    .replace(/(?<![\w.])\d+(?:\.\d+)?(?![\w.])/g, 'N');
+    .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, (s) => {
+      // How many words a value has tells a phrase search from a keyword without revealing either.
+      const words = s.slice(1, -1).trim().split(/\s+/).filter(Boolean).length;
+      return words > 1 ? `"…×${words}"` : '"…"';
+    })
+    .replace(/(?<![\w.×])\d+(?:\.\d+)?(?![\w.])/g, 'N');
 }

@@ -51,6 +51,10 @@ export const QqlSearchOutput: OutputSchema = {
       description: 'What was corrected and why',
       items: { type: 'string' },
     },
+    hint: {
+      type: 'string',
+      description: 'Why the query may have found nothing, and the form that would',
+    },
   },
   required: ['total', 'entities'],
 };

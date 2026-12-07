@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withArgAliases } from '../../utils/arg-aliases.js';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError, ToolExecutionError } from '../../utils/errors.js';
@@ -241,7 +242,8 @@ function summary(name: string, total: number, items: unknown[], offset: number):
   return lines.join('\n');
 }
 
-async function handler(args: Args) {
+async function handler(rawArgs: Args) {
+  const args = withArgAliases(rawArgs);
   const name = entityName(args.entity);
   const entity = entityOf(name);
   if (entity.scope === 'project' && !args.code) {

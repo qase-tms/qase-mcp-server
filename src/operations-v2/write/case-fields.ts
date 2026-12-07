@@ -254,3 +254,23 @@ export function applyAutomationMapping(caseData: Record<string, unknown>): Recor
 
   return mapped;
 }
+
+/**
+ * The API reads steps without `steps_type` as classic, even on a Gherkin case,
+ * and refuses `value`-only steps with "Action field is required" (DEVX,
+ * 2026-12-07). Steps that are all scenario text can only be Gherkin.
+ */
+export function withStepsType<T extends Record<string, unknown>>(data: T): T {
+  const steps = data.steps;
+  if (data.steps_type !== undefined || !Array.isArray(steps) || steps.length === 0) return data;
+  const gherkin = steps.every(
+    (step) =>
+      typeof step === 'object' &&
+      step !== null &&
+      typeof (step as TestStep).value === 'string' &&
+      (step as TestStep).action === undefined &&
+      (step as TestStep).shared === undefined &&
+      (step as TestStep).shared_step_hash === undefined,
+  );
+  return gherkin ? { ...data, steps_type: 'gherkin' } : data;
+}

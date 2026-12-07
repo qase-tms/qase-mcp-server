@@ -221,12 +221,25 @@ describe('qase_get — custom fields through API v2', () => {
 
 describe('qase_get — no entity', () => {
   it('lists the entities and names the keys it was given', async () => {
-    const error = await (invoke({ code: 'DEMO', id: 4, type: 'case' }) as Promise<unknown>).catch(
+    const error = await (invoke({ code: 'DEMO', id: 4, kind: 'case' }) as Promise<unknown>).catch(
       (e: { toUserMessage(): string }) => e,
     );
     const text = (error as { toUserMessage(): string }).toUserMessage();
     expect(text).toMatch(/entity is required/);
     expect(text).toMatch(/case, suite, run/);
-    expect(text).toMatch(/got: code, id, type/);
+    expect(text).toMatch(/got: code, id, kind/);
+  });
+});
+
+// Seen in the server logs (2026-12-04): agents send {type, project_code, id}.
+describe('qase_get — argument aliases', () => {
+  it('reads `type` as the entity and `project_code` as the code', async () => {
+    await invoke({ type: 'case', project_code: 'DEMO', id: 1 });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 1, 'external_issues');
+  });
+
+  it('prefers the real names when both are given', async () => {
+    await invoke({ entity: 'case', type: 'run', code: 'DEMO', project_code: 'OTHER', id: 1 });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 1, 'external_issues');
   });
 });

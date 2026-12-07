@@ -299,3 +299,11 @@ describe('flushCall — usage trace fields', () => {
     });
   });
 });
+
+describe('classifyError — 3.5.8', () => {
+  it('counts a missing entity as invalid_args', () => {
+    expect(classifyError('entity is required: one of case, suite (got: id, type).')).toBe(
+      'invalid_args',
+    );
+  });
+});

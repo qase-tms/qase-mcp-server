@@ -403,7 +403,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_configurations` | `qase_get` with `entity="configuration"` | Returns all config groups for a project |
 | `create_configuration_group` | `qase_configuration_group_create` | — |
-| `delete_configuration_group` | *not available* | No tool; `qase_api` was removed in 4.0.0 |
+| `delete_configuration_group` | *not available* | The public API has no endpoint for it; delete a group in the Qase UI |
 
 ### Users
 

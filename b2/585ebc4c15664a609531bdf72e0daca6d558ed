@@ -1,0 +1,70 @@
+src/operations-v2/write/case-fields.ts
+  s_4e036c75b3a542::t_7d2b2f6f7543b3 257-276
+src/operations-v2/read/get.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 2,129-130
+src/operations-v2/write/cases-bulk.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 13,46-48
+src/operations-v2/meta/tool-help.test.ts
+  s_4e036c75b3a542::t_095999b353b67d 32-37
+src/operations-v2/read/list.test.ts
+  s_4e036c75b3a542::t_095999b353b67d 570-578
+src/utils/tool-telemetry.test.ts
+  s_4e036c75b3a542::t_095999b353b67d 302-309
+src/operations-v2/qql/route-metrics.test.ts
+  s_4e036c75b3a542::t_c3aced69133619 107-114,116-123,127-132
+  s_4e036c75b3a542::t_b6a8fbe497c002 115,124-126
+src/operations-v2/meta/tool-help.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 19-29,32
+src/operations-v2/read/list.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 2,245-246
+src/utils/arg-aliases.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 1-25
+src/utils/tool-telemetry.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 96
+src/operations-v2/write/cases.test.ts
+  s_4e036c75b3a542::t_095999b353b67d 222-244
+src/operations-v2/read/get.test.ts
+  s_4e036c75b3a542::t_ded98eecba6697 224,230
+  s_4e036c75b3a542::t_095999b353b67d 231,233-243
+  s_4e036c75b3a542::t_63f50bfa5b6b7d 232
+src/operations-v2/qql/autocorrect.ts
+  s_4e036c75b3a542::t_75c05162830bc1 141-150,154-177,181-186,562-566
+  s_4e036c75b3a542::t_ded98eecba6697 567
+  s_4e036c75b3a542::t_b6a8fbe497c002 178-180
+src/utils/output-schemas.ts
+  s_4e036c75b3a542::t_75c05162830bc1 54-57
+src/operations-v2/write/cases.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 15
+  s_4e036c75b3a542::t_7d2b2f6f7543b3 41
+src/operations-v2/qql/index.ts
+  s_4e036c75b3a542::t_7d2b2f6f7543b3 174-195,197,227,304-307
+src/operations-v2/qql/autocorrect.test.ts
+  s_4e036c75b3a542::t_b6a8fbe497c002 351-355
+  s_4e036c75b3a542::t_c3aced69133619 379-409
+CHANGELOG.md
+  s_4e036c75b3a542::t_d11303795bb9f7 8-19
+docs/hosting.md
+  s_4e036c75b3a542::t_1a2981b9a3ef4b 211-212
+package-lock.json
+  s_4e036c75b3a542::t_f61bf46ef06e8d 3,9
+package.json
+  s_4e036c75b3a542::t_3824072cedebd1 3
+server.json
+  s_4e036c75b3a542::t_0e9aa87ea9cd19 18,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b2585ebc4c15664a609531bdf72e0daca6d558ed",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

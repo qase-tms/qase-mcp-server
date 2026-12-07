@@ -112,16 +112,6 @@ export const ReviewUpdateOutput: OutputSchema = {
   required: ['review_id', 'approvals_reset'],
 };
 
-export const ReviewListOutput: OutputSchema = {
-  type: 'object',
-  properties: {
-    total: { type: 'integer', description: 'Reviews matching the filters' },
-    returned: { type: 'integer', description: 'Reviews in this response — page for the rest' },
-    entities: { type: 'array', items: { type: 'object' }, description: 'The reviews' },
-  },
-  required: ['total', 'returned', 'entities'],
-};
-
 export const ReviewBulkCreateOutput: OutputSchema = {
   type: 'object',
   properties: {

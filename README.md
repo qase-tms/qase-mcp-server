@@ -36,7 +36,7 @@ The Qase MCP Server lets AI assistants (Claude, Cursor, Codex, and any other MCP
 - **Short descriptions, documentation on demand** — every tool is listed from the first request; `qase_tool_help` returns a tool's full documentation when the agent first reaches for it, and `qase_discover_tools` searches the catalogue by task
 - **Hosted or self-run** — connect to `https://mcp.qase.io/mcp` (or `https://mcp-eu.qase.io/mcp` on the EU cluster) with just your Qase login, or run the server locally with your own API token
 - **Tenant-safe caching & HTTP resilience** — two-tier cache (in-memory + optional Redis), connection pooling, retry with backoff
-- **Deprecated in 3.4.0** — the generic `qase_api` call and the `*_upsert` tools still work and name their replacement in every answer; see [docs/tools.md](docs/tools.md#deprecated-tools)
+- **Removed in 4.0.0** — the generic `qase_api` call, `qase_review_list` and the `*_upsert` tools no longer run; they stay listed for one more release and answer with the call to make instead; see [docs/tools.md](docs/tools.md#removed-tools)
 
 ## Use Cases
 

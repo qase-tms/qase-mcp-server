@@ -102,11 +102,11 @@ Composite tools chain several underlying operations into one call, so an agent a
 | `qase_regression_run` | Set up a regression test run in one call. Accepts case selection by suite IDs, explicit case IDs, or plan ID. Creates the run and adds all matching cases. Replaces the multi-step workflow of find cases → create run → add cases. | `code`, `title` (1-255 chars), `description`, `environment_id`, `milestone_id`, `plan_id`, `suite_ids` (array), `include_cases` (array) |
 | `qase_triage_defect` | Create a defect from a test failure. `title`, `actual_result`, and `severity` are all required by the API. The API offers no way to attach runs or results to a defect — the `runs`/`results` arrays seen on a defect are populated by the test runner when a result is reported as a defect — so reference failing results in `actual_result` instead. (`run_id` and `failed_result_ids` were removed in 2.1.0: they were accepted and ignored.) | `code`, `title` (1-255 chars), `actual_result` (required), `severity` (required, enum, see [below](#case-enum-values)), `description`, `tags`, `attachments`, `custom_field` |
 
-## Deprecated tools
+## Removed tools
 
-These still work in 3.4.x. Each one is marked deprecated in the tool list and ends every answer with the call to make instead. In 4.0.0 they stop calling the API and answer only with that pointer; they are removed in the release after.
+Deprecated in 3.4.0 and removed in 4.0.0. They stay in the tool list for one more release, marked removed and read-only, so an agent working from an old prompt learns what to call: a call reaches no API, changes nothing, and answers with an error carrying the replacement call built from its arguments. They leave the tool list in the release after.
 
-| Deprecated | Use instead |
+| Removed | Use instead |
 | --- | --- |
 | `qase_case_upsert` | `qase_case_create` / `qase_case_update` |
 | `qase_defect_upsert` | `qase_defect_create` / `qase_defect_update` |
@@ -118,7 +118,7 @@ These still work in 3.4.x. Each one is marked deprecated in the tool list and en
 | `qase_environment_upsert` | `qase_environment_create` / `qase_environment_update` |
 | `qase_custom_field_upsert` | `qase_custom_field_create` / `qase_custom_field_update` |
 | `qase_review_list` | `qase_list` with `entity: "review"` (same filters) |
-| `qase_api` | the dedicated tool for the endpoint — `qase_list`, `qase_get`, a `_create` / `_update` / `_delete` tool, or one of the tools added in 3.4.0. Each `qase_api` answer names the tool for the route it was called with. |
+| `qase_api` | the dedicated tool for the endpoint — `qase_list`, `qase_get`, a `_create` / `_update` / `_delete` tool, or one of the tools added in 3.4.0. Each `qase_api` answer names the tool for the route it was called with; an endpoint no tool covers is no longer reachable through this server. |
 
 ## Meta
 

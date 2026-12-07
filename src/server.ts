@@ -6,7 +6,7 @@
  * transport on import.
  */
 
-import { withDeprecation } from './utils/deprecation.js';
+import { removalAnswer } from './utils/deprecation.js';
 import { Server, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { ServerContext } from '@modelcontextprotocol/server';
 import { performance } from 'node:perf_hooks';
@@ -259,7 +259,11 @@ export function createServer(): Server {
       throw error;
     } finally {
       const bytes = content ? Buffer.byteLength(JSON.stringify(content)) : 0;
-      if (record.outcome === undefined || record.outcome === 'tool_error') {
+      if (
+        record.outcome === undefined ||
+        record.outcome === 'tool_error' ||
+        record.outcome === 'removed'
+      ) {
         trackFollowup(callerKey(), record);
       }
       flushCall(record, clientLabel(ctx), performance.now() - startedAt, bytes);
@@ -287,6 +291,9 @@ export function createServer(): Server {
           const confirmToken = typeof rawToken === 'string' ? rawToken : undefined;
 
           const runCall = async () => {
+            const removed = toolRegistry.getRemoval(name);
+            if (removed) return removalAnswer(name, removed, args);
+
             // Get tool handler from registry
             const handler = toolRegistry.getHandler(name);
             if (!handler) {
@@ -298,14 +305,10 @@ export function createServer(): Server {
             if (held) return held;
 
             try {
-              const result = await handler(args);
-              const deprecated = toolRegistry.getDeprecation(name);
-              const answer = toCallResult(result);
-              return deprecated ? withDeprecation(answer, name, deprecated, args) : answer;
+              return toCallResult(await handler(args));
             } catch (error) {
-              // Not a failure: the gate inside a tool handler (qase_api's
-              // DELETE branch) is asking for confirmation. Let it past the
-              // error mapping below, to the catch that returns it.
+              // Not a failure: a confirmation gate is asking for input. Let it
+              // past the error mapping below, to the catch that returns it.
               if (error instanceof InputRequiredSignal) throw error;
 
               // Handle tool execution errors (expected failures like validation, API errors)

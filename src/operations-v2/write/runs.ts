@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const RunFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Run title'),
@@ -44,14 +43,6 @@ const UpdateSchema = z.object({
   ...RunFieldsSchema.partial().shape,
 });
 
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe(
-    'Run ID — if provided, this is an update (note: Qase API has limited run update support)',
-  ),
-  ...RunFieldsSchema.shape,
-});
-
 const CompleteSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema,
@@ -83,8 +74,6 @@ export async function updateRun(args: z.infer<typeof UpdateSchema>) {
     },
   );
 }
-
-const upsert = routeUpsert(UpsertSchema, 'id', createRun, updateRun);
 
 async function complete(args: z.infer<typeof CompleteSchema>) {
   const client = getApiClient();
@@ -143,25 +132,6 @@ toolRegistry.register({
 });
 
 toolRegistry.register({
-  name: 'qase_run_upsert',
-  title: 'Create or update test run',
-  description:
-    'Create or update a test run — the container results are recorded into, so open it before qase_result_record. Scope it to a milestone, environment, plan or case list. To build one from a suite or plan use qase_regression_run; for a finished CI job use qase_ci_report, which opens, records and closes in one call. Cost: one API call, about 0.5s.',
-  help:
-    'Create or update a test run. Without `id` it opens a new run; with `id` it updates that one. ' +
-    'A run is the container results are recorded into, so open it before calling ' +
-    'qase_result_record. Optionally scope it to a milestone, an environment, a plan, or an ' +
-    'explicit list of case IDs. To build a run from a suite or plan without listing cases ' +
-    'yourself, use qase_regression_run. For a CI job that has already finished, use ' +
-    'qase_ci_report instead — it opens the run, files the results and closes it in one call, so ' +
-    'no half-finished run is left behind. Cost: one API call, about 0.5s.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('run'),
-});
-
-toolRegistry.register({
   name: 'qase_run_complete',
   title: 'Complete test run',
   description:
@@ -177,7 +147,7 @@ toolRegistry.register({
   schema: CompleteSchema,
   handler: complete,
   effect: 'update',
-  // Core: it closes the run loop whose other two steps — qase_run_upsert and
+  // Core: it closes the run loop whose other two steps — qase_run_create and
   // qase_result_record — are core, and qase_ci_report's description names it.
 });
 

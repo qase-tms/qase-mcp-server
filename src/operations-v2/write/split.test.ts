@@ -226,20 +226,10 @@ describe.each(CASES)('$entity', ({ entity, create, update, identity }) => {
     expect(update.fn).not.toHaveBeenCalled();
   });
 
-  it('upsert with a null identity creates, and sends no identity', async () => {
+  it('the removed upsert names the create call for a null identity', () => {
     const key = 'hash' in identity ? 'hash' : 'id';
-    // The custom-field upsert has always parsed its arguments and refused a null id.
-    if (entity === 'custom_field') {
-      await expect(call(`qase_${entity}_upsert`, { ...create.args, id: null })).rejects.toThrow(
-        /id/,
-      );
-      return;
-    }
-    await call(`qase_${entity}_upsert`, { ...create.args, [key]: null });
-    expect(create.fn).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(create.fn.mock.calls[0])).not.toContain(`"${key}"`);
     expect(
-      toolRegistry.getDeprecation(`qase_${entity}_upsert`)!.hint({ ...create.args, [key]: null }),
+      toolRegistry.getRemoval(`qase_${entity}_upsert`)!.hint({ ...create.args, [key]: null }),
     ).toMatch(new RegExp(`^qase_${entity}_create `));
   });
 
@@ -256,14 +246,6 @@ describe.each(CASES)('$entity', ({ entity, create, update, identity }) => {
       /Unknown field "name_typo"/,
     );
     expect(update.fn).not.toHaveBeenCalled();
-  });
-
-  it('upsert keeps working through the split functions', async () => {
-    // The old upserts required a title on update too.
-    await call(`qase_${entity}_upsert`, { title: 'Kept', ...update.args });
-    expect(update.fn).toHaveBeenCalledTimes(1);
-    await call(`qase_${entity}_upsert`, create.args);
-    expect(create.fn).toHaveBeenCalledTimes(1);
   });
 });
 

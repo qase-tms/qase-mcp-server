@@ -24,11 +24,10 @@ import {
   normalizeParameters,
   resolveSharedStepRefs,
 } from './case-fields.js';
-import { richResult, summaryBlock, dataBlock, markdownTable } from '../../utils/rich-response.js';
+import { richResult, summaryBlock, dataBlock } from '../../utils/rich-response.js';
 import {
   ReviewCreateOutput,
   ReviewUpdateOutput,
-  ReviewListOutput,
   ReviewBulkCreateOutput,
 } from '../../utils/output-schemas.js';
 
@@ -207,21 +206,6 @@ const UpdateSchema = z.object({
   ...ProposedCaseSchema.shape,
 });
 
-const ListSchema = z.object({
-  code: ProjectCodeSchema,
-  status: z.enum(['open', 'merged', 'declined']).optional().describe('Only reviews in this state'),
-  type: z
-    .enum(['create', 'edit'])
-    .optional()
-    .describe('"create" proposes a new case, "edit" proposes changes to an existing one'),
-  case_id: IdSchema.optional().describe('Only reviews of this test case'),
-  author_uuid: z.string().optional().describe('Only reviews opened by this author UUID'),
-  reviewer_uuid: z.string().optional().describe('Only reviews this author UUID is a reviewer on'),
-  search: z.string().optional().describe('Substring match on the review title'),
-  limit: z.number().int().positive().max(100).optional().describe('Default 25, max 100'),
-  offset: z.number().int().nonnegative().optional().describe('Skip this many reviews, for paging'),
-});
-
 const GetIdSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Review ID'),
@@ -309,55 +293,6 @@ async function update(args: z.infer<typeof UpdateSchema>) {
       approvals_reset: hasProposalChange,
     }),
     (e) => reviewError(e, 'review update'),
-  );
-}
-
-async function list(args: z.infer<typeof ListSchema>) {
-  const client = getApiClient();
-  const { code, status, type, case_id, author_uuid, reviewer_uuid, search, limit, offset } = args;
-
-  const result = await toResultAsync(
-    client.reviews.getReviews(
-      code,
-      status,
-      type,
-      case_id,
-      author_uuid,
-      reviewer_uuid,
-      search,
-      limit ?? 25,
-      offset ?? 0,
-    ),
-  );
-
-  return result.match(
-    (r) => {
-      const res = r.data.result;
-      const entities: any[] = res?.entities ?? [];
-      const total = res?.total ?? entities.length;
-
-      const lines = [`Found **${total}** reviews (showing ${entities.length})`];
-
-      if (entities.length > 0) {
-        const rows = entities.map((rev: any) => [
-          String(rev.id ?? '?'),
-          (rev.title || '-').substring(0, 50),
-          String(rev.type ?? '-'),
-          String(rev.status ?? '-'),
-          rev.case_id ? `#${rev.case_id}` : '-',
-          String((rev.reviewers ?? []).length),
-        ]);
-        lines.push('', markdownTable(['ID', 'Title', 'Type', 'Status', 'Case', 'Reviewers'], rows));
-      }
-
-      if (entities.length < total) {
-        lines.push('', `_Showing ${entities.length} of ${total} — page with limit/offset._`);
-      }
-
-      const structured = { total, returned: entities.length, entities };
-      return richResult([summaryBlock(lines.join('\n')), dataBlock(structured)], structured);
-    },
-    (e) => reviewError(e, 'review list'),
   );
 }
 
@@ -466,38 +401,6 @@ toolRegistry.register({
   handler: update,
   effect: 'update',
   outputSchema: ReviewUpdateOutput,
-});
-
-toolRegistry.register({
-  name: 'qase_review_list',
-  title: 'List case reviews',
-  description:
-    "List a project's reviews with their current state — the only way to learn what happened to a review you opened, since the API has no endpoints for approving or merging — those are UI-only. Filter by status to see what is still open. For one review by ID, qase_get is cheaper. Cost: one API call, about 0.5s.",
-  help:
-    'List the reviews in a project, with their current state, so you can see what is waiting on a ' +
-    'human. Filter by status to find what is still open. Use this rather than guessing whether a ' +
-    'proposal went through: since approving and merging are UI-only, the state here is the only ' +
-    'way to know what happened to a review you opened. For one review whose ID you already have, ' +
-    'qase_get with entity "review" is cheaper. Cost: one API call, about 0.5s, growing with the ' +
-    'number of reviews returned.',
-  schema: ListSchema,
-  handler: list,
-  effect: 'read',
-  deprecated: {
-    replacedBy: ['qase_list'],
-    hint: (args) => {
-      const { code, limit, offset, ...filters } = args;
-      const set = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined));
-      return `qase_list ${JSON.stringify({
-        entity: 'review',
-        code,
-        ...(Object.keys(set).length && { filters: set }),
-        ...(limit !== undefined && { limit }),
-        ...(offset !== undefined && { offset }),
-      })}`;
-    },
-  },
-  outputSchema: ReviewListOutput,
 });
 
 toolRegistry.register({

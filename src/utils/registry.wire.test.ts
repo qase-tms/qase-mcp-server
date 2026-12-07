@@ -37,12 +37,11 @@ describe('the wire projection of a tool', () => {
   it('still omits idempotentHint when it equals the default', () => {
     expect(wire('qase_case_delete').annotations?.idempotentHint).toBe(true);
     expect(annotationsFor('upsert').idempotentHint).toBe(false);
-    expect(wire('qase_case_upsert').annotations).not.toHaveProperty('idempotentHint');
   });
 
-  it('marks only qase_api as reaching beyond the workspace', () => {
+  it('marks no tool as reaching beyond the workspace', () => {
     const open = toolRegistry.getTools().filter((t) => t.annotations?.openWorldHint);
-    expect(open.map((t) => t.name)).toEqual(['qase_api']);
+    expect(open.map((t) => t.name)).toEqual([]);
   });
 
   it('keeps a hint that departs from the default, so a non-destructive write is still marked', () => {

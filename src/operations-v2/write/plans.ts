@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const PlanFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Test plan title'),
@@ -18,12 +17,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Plan ID'),
   ...PlanFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe('Plan ID — if provided, updates; if omitted, creates'),
-  ...PlanFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -52,8 +45,6 @@ export async function updatePlan(args: z.infer<typeof UpdateSchema>) {
     },
   );
 }
-
-const upsert = routeUpsert(UpsertSchema, 'id', createPlan, updatePlan);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
@@ -86,24 +77,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updatePlan,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_plan_upsert',
-  title: 'Create or update test plan',
-  description:
-    'Create or update a test plan — a named, reusable set of case IDs such as a smoke or regression pack. With `id` it updates, without it creates. qase_regression_run turns a plan into a run in one call. Cost: one API call, about 0.5s, growing with the number of cases.',
-  help:
-    'Create or update a test plan — a named, reusable set of cases to run together, such as a ' +
-    'smoke or regression pack. Without `id` it creates, with `id` it updates, and the case list ' +
-    'is given explicitly. Once a plan exists, qase_regression_run turns it into a run in one ' +
-    'call, which is the point of having one. Find the cases to put in it with qql_search rather ' +
-    'than fetching them one by one. Cost: one API call, about 0.5s, growing with the number of ' +
-    'cases in the plan.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('plan'),
 });
 
 toolRegistry.register({

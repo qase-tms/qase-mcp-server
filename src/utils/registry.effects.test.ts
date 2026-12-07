@@ -41,27 +41,27 @@ const EXPECTED: Record<string, ToolEffect> = {
   qase_shared_step_update: 'update',
   qase_custom_field_create: 'create',
   qase_custom_field_update: 'update',
-  qase_api: 'any',
+  qase_api: 'read',
   qase_attachment_delete: 'delete',
   qase_attachment_upload: 'create',
   qase_case_bulk_create: 'create',
   qase_case_delete: 'delete',
-  qase_case_upsert: 'upsert',
+  qase_case_upsert: 'read',
   qase_ci_report: 'create',
   qase_custom_field_delete: 'delete',
-  qase_custom_field_upsert: 'upsert',
+  qase_custom_field_upsert: 'read',
   qase_defect_delete: 'delete',
-  qase_defect_upsert: 'upsert',
+  qase_defect_upsert: 'read',
   qase_discover_tools: 'read',
   qase_environment_delete: 'delete',
-  qase_environment_upsert: 'upsert',
+  qase_environment_upsert: 'read',
   qase_external_issue_link: 'update',
   qase_get: 'read',
   qase_list: 'read',
   qase_milestone_delete: 'delete',
-  qase_milestone_upsert: 'upsert',
+  qase_milestone_upsert: 'read',
   qase_plan_delete: 'delete',
-  qase_plan_upsert: 'upsert',
+  qase_plan_upsert: 'read',
   qase_project_context: 'read',
   qase_project_create: 'create',
   qase_project_delete: 'delete',
@@ -75,11 +75,11 @@ const EXPECTED: Record<string, ToolEffect> = {
   qase_review_update: 'update',
   qase_run_complete: 'update',
   qase_run_delete: 'delete',
-  qase_run_upsert: 'upsert',
+  qase_run_upsert: 'read',
   qase_shared_step_delete: 'delete',
-  qase_shared_step_upsert: 'upsert',
+  qase_shared_step_upsert: 'read',
   qase_suite_delete: 'delete',
-  qase_suite_upsert: 'upsert',
+  qase_suite_upsert: 'read',
   qase_tool_help: 'read',
   qase_triage_defect: 'create',
   qql_help: 'read',
@@ -110,15 +110,12 @@ describe('declared tool effects', () => {
   });
 
   // The findings the OpenAI validator reported, kept as a regression check.
-  it.each([
-    'qase_case_upsert',
-    'qase_shared_step_upsert',
-    'qase_review_update',
-    'qase_external_issue_link',
-    'qase_api',
-  ])('%s is no longer published as non-destructive', (name) => {
-    expect(toolRegistry.getTool(name)?.annotations?.destructiveHint).toBe(true);
-  });
+  it.each(['qase_review_update', 'qase_external_issue_link'])(
+    '%s is no longer published as non-destructive',
+    (name) => {
+      expect(toolRegistry.getTool(name)?.annotations?.destructiveHint).toBe(true);
+    },
+  );
 });
 
 describe('server-side confirmation', () => {
@@ -140,8 +137,7 @@ describe('server-side confirmation', () => {
   it('advertises confirm_token exactly where a token can be issued', () => {
     for (const t of toolRegistry.getTools()) {
       const props = (t.inputSchema.properties ?? {}) as Record<string, unknown>;
-      const fallback =
-        toolRegistry.getConfirmation(t.name) === 'token-fallback' || t.name === 'qase_api';
+      const fallback = toolRegistry.getConfirmation(t.name) === 'token-fallback';
       expect([t.name, 'confirm_token' in props]).toEqual([t.name, fallback]);
     }
   });

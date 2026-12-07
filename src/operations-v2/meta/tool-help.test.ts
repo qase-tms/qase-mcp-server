@@ -8,8 +8,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { toolRegistry, DEPRECATION_META_KEY } from '../../utils/registry.js';
-import { z } from 'zod';
+import { toolRegistry } from '../../utils/registry.js';
 import '../index.js';
 
 const call = async (args: Record<string, unknown>) =>
@@ -34,32 +33,20 @@ describe('qase_tool_help', () => {
     'mcp__qase-hosted__qase_attachment_upload',
     // Seen in the server logs (2026-12-04): a client that prefixes its server name with a dash.
     'qase-mcp-qase_attachment_upload',
-  ])(
-    'finds the tool when the name carries a client prefix (%s)',
-    async (name) => {
-      const r = await call({ tool: name });
-      expect(r.tool).toBe('qase_attachment_upload');
-    },
-  );
+  ])('finds the tool when the name carries a client prefix (%s)', async (name) => {
+    const r = await call({ tool: name });
+    expect(r.tool).toBe('qase_attachment_upload');
+  });
 
-  it('says a deprecated tool is deprecated and what replaces it', async () => {
-    toolRegistry.register({
-      name: 'qase_test_old_help',
-      title: 'Old',
-      description: 'Old thing. Cost: none.',
-      help: 'Long help for the old thing.',
-      schema: z.object({}),
-      handler: async () => ({}),
-      effect: 'read',
-      deprecated: { replacedBy: ['qase_get'], hint: () => 'qase_get {}' },
+  it('says a removed tool is removed and what replaces it', async () => {
+    toolRegistry.registerRemoved('qase_test_old_help', 'Old', {
+      replacedBy: ['qase_get'],
+      hint: () => 'qase_get {}',
     });
     try {
       const r = await call({ tool: 'qase_test_old_help' });
-      expect(r.deprecated).toEqual({ replaced_by: ['qase_get'] });
-      expect(r.help as string).toMatch(
-        /^DEPRECATED — use qase_get instead; it stops working in 4\.0\.0\. Long help/,
-      );
-      expect(DEPRECATION_META_KEY).toBe('io.qase/deprecated');
+      expect(r.removed).toEqual({ replaced_by: ['qase_get'] });
+      expect(r.help).toBe('REMOVED in 4.0.0 — calling it changes nothing. Use qase_get.');
     } finally {
       toolRegistry.unregister('qase_test_old_help');
     }
@@ -76,6 +63,8 @@ describe('every tool', () => {
       .getDefinitions()
       // The help tool is its own documentation; everything else must say more in help.
       .filter((t) => t.name !== 'qase_tool_help')
+      // A removed tool's help is its one-line notice.
+      .filter((t) => !toolRegistry.getRemoval(t.name))
       .map((t) => ({
         name: t.name,
         help: toolRegistry.getHelp(t.name),

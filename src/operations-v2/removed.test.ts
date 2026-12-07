@@ -1,20 +1,16 @@
 /**
- * Stage one of retiring qase_api, qase_review_list and the nine upserts: they
- * keep working, every surface names the replacement, and nothing current
- * sends an agent to them.
+ * Stage two of retiring qase_api, qase_review_list and the nine upserts (4.0.0):
+ * they stay listed with no handler, each answers with the call to make
+ * instead, and nothing current sends an agent to them.
  */
 
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 import { setTestEnv } from '../utils/test-helpers.js';
 
 setTestEnv();
 
-const updateCase = jest.fn();
-const getReviews = jest.fn();
 jest.mock('../client/index.js', () => ({
   getApiClient: () => ({
-    cases: { updateCase, createCase: jest.fn() },
-    reviews: { getReviews },
     systemFields: { getSystemFields: jest.fn().mockResolvedValue({ data: { result: [] } }) },
   }),
 }));
@@ -23,6 +19,7 @@ import './index.js';
 import { toolRegistry } from '../utils/registry.js';
 import { SERVER_INSTRUCTIONS } from '../server-instructions.js';
 import { qaseApiReplacement } from './escape/api-replacements.js';
+import { callRecordStorage, type CallRecord } from '../utils/tool-telemetry.js';
 
 const UPSERTED = [
   'case',
@@ -35,28 +32,24 @@ const UPSERTED = [
   'shared_step',
   'custom_field',
 ];
-const DEPRECATED = ['qase_api', 'qase_review_list', ...UPSERTED.map((e) => `qase_${e}_upsert`)];
-const NAMED = new RegExp(`\\b(${DEPRECATED.join('|')})\\b`);
+const REMOVED = ['qase_api', 'qase_review_list', ...UPSERTED.map((e) => `qase_${e}_upsert`)];
+const NAMED = new RegExp(`\\b(${REMOVED.join('|')})\\b`);
 
-beforeEach(() => {
-  updateCase.mockReset().mockResolvedValue({ data: { status: true, result: { id: 1 } } });
-});
-
-describe('the deprecated set', () => {
-  it('marks exactly the 11 tools deprecated', () => {
+describe('the removed set', () => {
+  it('marks exactly the 11 tools removed', () => {
     const marked = toolRegistry
       .getDefinitions()
       .map((t) => t.name)
-      .filter((n) => toolRegistry.getDeprecation(n));
-    expect(marked.sort()).toEqual([...DEPRECATED].sort());
+      .filter((n) => toolRegistry.getRemoval(n));
+    expect(marked.sort()).toEqual([...REMOVED].sort());
   });
 
-  it('peaks at 70 tools', () => {
+  it('still lists all 70 tools', () => {
     expect(toolRegistry.getToolCount()).toBe(70);
   });
 
   it.each(UPSERTED)('qase_%s_upsert is replaced by its create and update tools', (e) => {
-    expect(toolRegistry.getDeprecation(`qase_${e}_upsert`)!.replacedBy).toEqual([
+    expect(toolRegistry.getRemoval(`qase_${e}_upsert`)!.replacedBy).toEqual([
       `qase_${e}_create`,
       `qase_${e}_update`,
     ]);
@@ -67,7 +60,7 @@ describe('nothing current points at a deprecated tool', () => {
   it('no current tool description or help names one', () => {
     const offenders = toolRegistry
       .getDefinitions()
-      .filter((t) => !toolRegistry.getDeprecation(t.name))
+      .filter((t) => !toolRegistry.getRemoval(t.name))
       .filter((t) => NAMED.test(`${t.description} ${toolRegistry.getHelp(t.name) ?? ''}`))
       .map(
         (t) =>
@@ -92,25 +85,32 @@ describe('nothing current points at a deprecated tool', () => {
 });
 
 describe('the hint in the answer', () => {
-  it('upsert still updates and hints at _update', async () => {
-    const dep = toolRegistry.getDeprecation('qase_case_upsert')!;
-    await toolRegistry.getHandler('qase_case_upsert')!({ code: 'DEMO', id: 1, title: 'T' });
-    expect(updateCase).toHaveBeenCalledTimes(1);
+  it('records the qase_api route still asked for, by template', () => {
+    const record: CallRecord = { tool: 'qase_api' };
+    callRecordStorage.run(record, () =>
+      toolRegistry.getRemoval('qase_api')!.observe!({ method: 'patch', path: '/v1/case/DEMO/7' }),
+    );
+    expect(record.api).toEqual({ method: 'PATCH', route: '/v1/case/{code}/{id}' });
+  });
+
+  it('upsert runs nothing and hints at _update', () => {
+    const dep = toolRegistry.getRemoval('qase_case_upsert')!;
+    expect(toolRegistry.getHandler('qase_case_upsert')).toBeUndefined();
     expect(dep.hint({ code: 'DEMO', id: 1, title: 'T' })).toBe(
       'qase_case_update {"code":"DEMO","id":1} with the fields to change (title)',
     );
   });
 
   it('upsert without an id hints at _create', () => {
-    expect(
-      toolRegistry.getDeprecation('qase_suite_upsert')!.hint({ code: 'DEMO', title: 'A' }),
-    ).toBe('qase_suite_create {"code":"DEMO","title":"A"}');
+    expect(toolRegistry.getRemoval('qase_suite_upsert')!.hint({ code: 'DEMO', title: 'A' })).toBe(
+      'qase_suite_create {"code":"DEMO","title":"A"}',
+    );
   });
 
   it('shared step upsert hints by hash', () => {
     expect(
       toolRegistry
-        .getDeprecation('qase_shared_step_upsert')!
+        .getRemoval('qase_shared_step_upsert')!
         .hint({ code: 'DEMO', hash: 'abc', title: 'x' }),
     ).toBe(
       'qase_shared_step_update {"code":"DEMO","hash":"abc"} with the fields to change (title)',
@@ -120,7 +120,7 @@ describe('the hint in the answer', () => {
   it('review list hints at qase_list with the same filters', () => {
     expect(
       toolRegistry
-        .getDeprecation('qase_review_list')!
+        .getRemoval('qase_review_list')!
         .hint({ code: 'DEMO', status: 'open', limit: 10 }),
     ).toBe('qase_list {"entity":"review","code":"DEMO","filters":{"status":"open"},"limit":10}');
   });
@@ -167,7 +167,7 @@ describe('the hint in the answer', () => {
 
   it('qase_api falls back to discovery for an unmapped route', () => {
     expect(
-      toolRegistry.getDeprecation('qase_api')!.hint({ method: 'GET', path: '/v1/unknown/x' }),
+      toolRegistry.getRemoval('qase_api')!.hint({ method: 'GET', path: '/v1/unknown/x' }),
     ).toBe(
       'the dedicated tool for this endpoint — search qase_discover_tools if you do not know its name',
     );

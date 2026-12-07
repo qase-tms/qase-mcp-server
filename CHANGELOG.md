@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0]
+
+### Removed
+
+- `qase_api`, `qase_review_list` and the nine `*_upsert` tools (`case`, `suite`, `run`, `defect`, `plan`, `milestone`, `environment`, `shared_step`, `custom_field`), deprecated in 3.4.0, no longer run. They stay in the tool list for this release, titled "(removed)", read-only and without an argument schema; a call reaches no API, changes nothing and answers with an error carrying the call to make instead, built from its arguments (`qase_case_upsert` with an `id` → `qase_case_update`, without one → `qase_case_create`; `qase_api` → the dedicated tool for its route). They leave the tool list in the next release. See [docs/migration.md](docs/migration.md#3x--400).
+- `qase_discover_tools` no longer returns removed tools, and `qase_tool_help` answers for one with its replacement only.
+
+### Changed
+
+- A call to a removed tool is counted as `outcome="removed"` and `kind="tool_removed"`, apart from tool errors, so the error rate does not move when an old prompt still names one; `qase_mcp_error_next_tool_total` shows whether the agent took the replacement next, and `qase_mcp_api_escape_total` keeps counting the `qase_api` routes still asked for.
+
 ## [3.5.8]
 
 ### Fixed

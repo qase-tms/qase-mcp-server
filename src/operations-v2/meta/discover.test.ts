@@ -114,29 +114,9 @@ describe('qase_discover_tools — categories', () => {
   });
 });
 
-describe('deprecated tools in discovery', () => {
-  it('flags a deprecated tool and names its replacement', async () => {
-    toolRegistry.register({
-      name: 'probe_old_tool',
-      effect: 'read',
-      title: 'Probe old tool',
-      description: 'An old probe.',
-      schema: z.object({}),
-      handler: async () => ({}),
-      deprecated: { replacedBy: ['probe_secondary_tool'], hint: () => '' },
-    });
-    try {
-      const r = (await invoke({ query: 'probe' })) as unknown as {
-        tools: { name: string; deprecated?: boolean; replaced_by?: string[] }[];
-      };
-      const old = r.tools.find((t) => t.name === 'probe_old_tool')!;
-      const current = r.tools.find((t) => t.name === 'probe_secondary_tool')!;
-
-      expect(old.deprecated).toBe(true);
-      expect(old.replaced_by).toEqual(['probe_secondary_tool']);
-      expect(current.deprecated).toBeUndefined();
-    } finally {
-      toolRegistry.unregister('probe_old_tool');
-    }
+describe('removed tools in discovery', () => {
+  it('never offers a removed tool', async () => {
+    const r = (await invoke({ query: 'upsert' })) as unknown as { tools: { name: string }[] };
+    expect(r.tools.map((t) => t.name)).not.toContain('qase_case_upsert');
   });
 });

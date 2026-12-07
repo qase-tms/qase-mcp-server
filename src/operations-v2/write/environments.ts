@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const EnvironmentFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Environment title'),
@@ -19,12 +18,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Environment ID'),
   ...EnvironmentFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe('Environment ID — if provided, updates; if omitted, creates'),
-  ...EnvironmentFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -63,8 +56,6 @@ export async function updateEnvironment(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-const upsert = routeUpsert(UpsertSchema, 'id', createEnvironment, updateEnvironment);
-
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
   const result = await toResultAsync(client.environment.deleteEnvironment(args.code, args.id));
@@ -96,24 +87,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updateEnvironment,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_environment_upsert',
-  title: 'Create or update environment',
-  description:
-    'Create or update an environment — a named target such as staging or production that runs are attributed to. With `id` it updates, without it creates. Existing environments come back from qase_project_context. Cost: one API call, about 0.5s.',
-  help:
-    'Create or update an environment — a named target that runs can be attributed to, such as ' +
-    'staging or production. Without `id` it creates, with `id` it updates; `slug` and `host` are ' +
-    'optional. Attach the environment ID when opening a run so results can later be filtered by ' +
-    'where they ran, which is how "did this fail only on staging" gets answered through ' +
-    'qql_search. Existing environments come back from qase_project_context. Cost: one API call, ' +
-    'about 0.5s.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('environment'),
 });
 
 toolRegistry.register({

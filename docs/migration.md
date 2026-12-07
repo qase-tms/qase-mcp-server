@@ -1,6 +1,22 @@
 # Migration Guide
 
-Three migrations are covered here: [2.x → 3.0.0](#2x--300) — the protocol, deployment and tool-API changes in the current release — the smaller [2.0.x → 2.1.0](#20x--210) change to `qase_triage_defect`, and the v1 → v2 tool rename (the bulk of this document).
+Four migrations are covered here: [3.x → 4.0.0](#3x--400) — the removed tools — then [2.x → 3.0.0](#2x--300) — the protocol, deployment and tool-API changes — the smaller [2.0.x → 2.1.0](#20x--210) change to `qase_triage_defect`, and the v1 → v2 tool rename (the bulk of this document).
+
+---
+
+## 3.x → 4.0.0
+
+4.0.0 removes the eleven tools deprecated in 3.4.0: `qase_api`, `qase_review_list` and the nine `*_upsert` tools. **Nothing else changed** — no other tool, argument or response shape.
+
+The removed tools stay in the tool list for this release, marked removed and read-only. A call to one reaches no API and changes nothing: it answers with an error that carries the call to make instead, built from the arguments it was given — `qase_case_upsert` with an `id` points at `qase_case_update`, without one at `qase_case_create`, and `qase_api` names the dedicated tool for its route. They leave the tool list in the next release. [docs/tools.md](tools.md#removed-tools) lists each one with its replacement.
+
+| You | What you have to do |
+|---|---|
+| Use the hosted server, prompts name only current tools | Nothing. |
+| Have prompts, skills or scripts that call a removed tool | Replace the call with the one the answer names; the table in [docs/tools.md](tools.md#removed-tools) has them all. |
+| Reached an endpoint through `qase_api` that no tool covers | It is no longer reachable through this server; call the Qase REST API directly. |
+
+In telemetry, a call to a removed tool counts as `outcome="removed"` in `qase_mcp_tool_calls_total` and `kind="tool_removed"` in `qase_mcp_tool_errors_total`, apart from tool errors; `qase_mcp_api_escape_total` keeps counting the `qase_api` routes still asked for.
 
 ---
 
@@ -218,7 +234,7 @@ The API has always required both. They were optional in the tool schema, which m
 | Area | v1 | v2 |
 |---|---|---|
 | Tool count | 83 | 29 task-oriented (30 total) |
-| Naming convention | snake_case verbs (`list_cases`, `create_run`) | `qase_` prefix + noun+verb (`qase_case_upsert`) |
+| Naming convention | snake_case verbs (`list_cases`, `create_run`) | `qase_` prefix + noun+verb (`qase_case_create`) |
 | Read tools | One tool per entity type | `qase_get` handles all entity types |
 | List/search | Separate `list_*` per entity | `qql_search` with `entity=` parameter |
 | Metadata bootstrap | 6 separate list calls | `qase_project_context` (single call, cached) |
@@ -231,7 +247,7 @@ The API has always required both. They were optional in the tool schema, which m
 
 ## Tool mapping table
 
-All 83 v1 tools mapped to their equivalents in the **current** tool set, not the one v2.0.0 shipped with. Several rows that used to send you to the `qase_api` escape hatch now name a dedicated tool that has been added since — projects, external issue links and custom fields among them. Where a row still names `qase_api`, no dedicated tool covers that endpoint yet.
+All 83 v1 tools mapped to their equivalents in the **current** tool set, not the one v2.0.0 shipped with. Rows that used to send you to the `qase_api` escape hatch name the dedicated tool added since; `qase_api` itself was removed in 4.0.0. A row marked *not available* has no tool — call the Qase REST API directly.
 
 ### Projects
 
@@ -241,8 +257,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 | `get_project` | `qase_project_context` | `qase_get` has no `project` entity. Context returns the project with its suites, milestones, environments, custom fields and users |
 | `create_project` | `qase_project_create` | Code must be unique in the workspace; there is no update endpoint afterwards |
 | `delete_project` | `qase_project_delete` | Takes everything in the project with it, with no trash to recover from |
-| `grant_project_access` | `qase_api` | Use escape hatch: `POST /project/{code}/access` |
-| `revoke_project_access` | `qase_api` | Use escape hatch: `DELETE /project/{code}/access` |
+| `grant_project_access` | `qase_project_access_grant` | — |
+| `revoke_project_access` | `qase_project_access_revoke` | — |
 
 ### Test Cases
 
@@ -250,8 +266,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_cases` | `qql_search` with `entity="case"` | Supports full QQL filters |
 | `get_case` | `qase_get` with `entity="case"` | Supports `fields` projection |
-| `create_case` | `qase_case_upsert` (omit `id`) | Pass all case fields; no `id` = create |
-| `update_case` | `qase_case_upsert` (include `id`) | Include `id` to update existing case |
+| `create_case` | `qase_case_create` | — |
+| `update_case` | `qase_case_update` | Only the fields you pass change |
 | `delete_case` | `qase_case_delete` | — |
 | `bulk_create_cases` | `qase_case_bulk_create` | Same shape: `cases` array, up to 100 per call |
 | `attach_external_issue` | `qase_external_issue_link` with `action="link"` | Jira Cloud and Jira Server only; works on cases and runs |
@@ -263,8 +279,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_suites` | `qase_project_context` | Suites tree is included in context response |
 | `get_suite` | `qase_get` with `entity="suite"` | — |
-| `create_suite` | `qase_suite_upsert` (omit `id`) | — |
-| `update_suite` | `qase_suite_upsert` (include `id`) | — |
+| `create_suite` | `qase_suite_create` | — |
+| `update_suite` | `qase_suite_update` | — |
 | `delete_suite` | `qase_suite_delete` | — |
 
 ### Test Runs
@@ -273,11 +289,11 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_runs` | `qql_search` with `entity="run"` | — |
 | `get_run` | `qase_get` with `entity="run"` | — |
-| `create_run` | `qase_run_upsert` (omit `id`) | Or use `qase_ci_report` / `qase_regression_run` composites |
+| `create_run` | `qase_run_create` | Or use `qase_ci_report` / `qase_regression_run` composites |
 | `delete_run` | `qase_run_delete` | — |
 | `complete_run` | `qase_run_complete` | — |
-| `get_run_public_link` | `qase_api` | Use escape hatch: `GET /run/{code}/{id}/public-link` |
-| `delete_run_public_link` | `qase_api` | Use escape hatch: `DELETE /run/{code}/{id}/public-link` |
+| `get_run_public_link` | `qase_run_publicity` | — |
+| `delete_run_public_link` | `qase_run_publicity` | — |
 
 ### Test Results
 
@@ -287,7 +303,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 | `get_result` | `qase_get` with `entity="result"` | — |
 | `create_result` | `qase_result_record` | Accepts single result or array via `results` |
 | `create_results_bulk` | `qase_result_record` | Same tool handles bulk via `results` array |
-| `update_result` | `qase_api` | Use escape hatch: `PATCH /result/{code}/{id}` |
+| `update_result` | `qase_result_update` | — |
 | `delete_result` | `qase_result_delete` | — |
 
 ### Test Plans
@@ -296,8 +312,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_plans` | `qql_search` with `entity="plan"` | — |
 | `get_plan` | `qase_get` with `entity="plan"` | — |
-| `create_plan` | `qase_plan_upsert` (omit `id`) | — |
-| `update_plan` | `qase_plan_upsert` (include `id`) | — |
+| `create_plan` | `qase_plan_create` | — |
+| `update_plan` | `qase_plan_update` | — |
 | `delete_plan` | `qase_plan_delete` | — |
 
 ### Defects
@@ -306,11 +322,11 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_defects` | `qql_search` with `entity="defect"` | — |
 | `get_defect` | `qase_get` with `entity="defect"` | — |
-| `create_defect` | `qase_defect_upsert` (omit `id`) | Or use `qase_triage_defect` composite |
-| `update_defect` | `qase_defect_upsert` (include `id`) | — |
+| `create_defect` | `qase_defect_create` | Or use `qase_triage_defect` composite |
+| `update_defect` | `qase_defect_update` | — |
 | `delete_defect` | `qase_defect_delete` | — |
-| `resolve_defect` | `qase_defect_upsert` with `status="resolved"` | Pass `id` + `status` field |
-| `update_defect_status` | `qase_defect_upsert` with `status` field | Pass `id` + desired `status` |
+| `resolve_defect` | `qase_defect_update` with `status="resolved"` | Pass `id` + `status` field |
+| `update_defect_status` | `qase_defect_update` with `status` field | Pass `id` + desired `status` |
 
 ### Milestones
 
@@ -318,8 +334,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_milestones` | `qase_project_context` | Milestones are included in context response |
 | `get_milestone` | `qase_get` with `entity="milestone"` | — |
-| `create_milestone` | `qase_milestone_upsert` (omit `id`) | — |
-| `update_milestone` | `qase_milestone_upsert` (include `id`) | — |
+| `create_milestone` | `qase_milestone_create` | — |
+| `update_milestone` | `qase_milestone_update` | — |
 | `delete_milestone` | `qase_milestone_delete` | — |
 
 ### Environments
@@ -328,8 +344,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_environments` | `qase_project_context` | Environments are included in context response |
 | `get_environment` | `qase_get` with `entity="environment"` | — |
-| `create_environment` | `qase_environment_upsert` (omit `id`) | — |
-| `update_environment` | `qase_environment_upsert` (include `id`) | — |
+| `create_environment` | `qase_environment_create` | — |
+| `update_environment` | `qase_environment_update` | — |
 | `delete_environment` | `qase_environment_delete` | — |
 
 ### Shared Steps
@@ -338,8 +354,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_shared_steps` | `qql_search` with `entity="shared_step"` | — |
 | `get_shared_step` | `qase_get` with `entity="shared_step"` | — |
-| `create_shared_step` | `qase_shared_step_upsert` (omit `id`) | — |
-| `update_shared_step` | `qase_shared_step_upsert` (include `id`) | — |
+| `create_shared_step` | `qase_shared_step_create` | — |
+| `update_shared_step` | `qase_shared_step_update` | — |
 | `delete_shared_step` | `qase_shared_step_delete` | — |
 
 ### Shared Parameters
@@ -353,7 +369,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
-| `list_attachments` | `qase_api` | Use escape hatch: `GET /attachment` |
+| `list_attachments` | `qase_list` with `entity: "attachment"` | — |
 | `get_attachment` | `qase_get` with `entity="attachment"` | Pass hash as `id` |
 | `upload_attachment` | `qase_attachment_upload` | Pass `file_base64` (or `file_path` for a server running locally). The single `file` argument still works but is deprecated |
 | `delete_attachment` | `qase_attachment_delete` | — |
@@ -362,7 +378,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
-| `list_authors` | `qase_api` | Use escape hatch: `GET /author` |
+| `list_authors` | `qase_list` with `entity: "author"` | — |
 | `get_author` | `qase_get` with `entity="author"` | — |
 
 ### Custom Fields
@@ -371,23 +387,23 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 |---|---|---|
 | `list_custom_fields` | `qase_project_context` | Custom fields are included in context response |
 | `get_custom_field` | `qase_get` with `entity="custom_field"` | — |
-| `create_custom_field` | `qase_custom_field_upsert` (omit `id`) | `entity` and `type` are required on create and fixed forever |
-| `update_custom_field` | `qase_custom_field_upsert` (include `id`) | `entity` and `type` cannot be changed |
+| `create_custom_field` | `qase_custom_field_create` | `entity` and `type` are required on create and fixed forever |
+| `update_custom_field` | `qase_custom_field_update` | `entity` and `type` cannot be changed |
 | `delete_custom_field` | `qase_custom_field_delete` | Workspace-wide: it disappears from every project, with the values entered for it |
 
 ### System Fields
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
-| `list_system_fields` | `qase_api` | Use escape hatch: `GET /system-field` |
+| `list_system_fields` | `qase_list` with `entity: "system_field"` | — |
 
 ### Configurations
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
 | `list_configurations` | `qase_get` with `entity="configuration"` | Returns all config groups for a project |
-| `create_configuration_group` | `qase_api` | Use escape hatch: `POST /configuration/{code}` |
-| `delete_configuration_group` | `qase_api` | Use escape hatch: `DELETE /configuration/{code}/{id}` |
+| `create_configuration_group` | `qase_configuration_group_create` | — |
+| `delete_configuration_group` | *not available* | No tool; `qase_api` was removed in 4.0.0 |
 
 ### Users
 
@@ -538,28 +554,18 @@ create_case { code: "PROJ", title: "Login happy path", priority: "high" }
 update_case { code: "PROJ", id: 55, title: "Login happy path v2" }
 ```
 
-**v2 (single upsert tool)**
+**Current (separate create and update tools)**
 
 ```
-# Create (no id):
-qase_case_upsert { code: "PROJ", title: "Login happy path", priority: "high" }
+# Create:
+qase_case_create { code: "PROJ", title: "Login happy path", priority: "high" }
 
-# Update (with id):
-qase_case_upsert { code: "PROJ", id: 55, title: "Login happy path v2" }
+# Update — only the fields you pass change:
+qase_case_update { code: "PROJ", id: 55, title: "Login happy path v2" }
 ```
 
 ---
 
 ## Escape hatch for unsupported operations
 
-For v1 operations that have no direct v2 equivalent (project management, configuration groups, system fields, etc.), use `qase_api`:
-
-```
-qase_api {
-  method: "GET",
-  path: "/system-field",
-  query: {}
-}
-```
-
-This gives direct access to any Qase REST API endpoint. See the `qase_api` tool description for full parameter documentation.
+`qase_api`, the generic call to any REST endpoint, was deprecated in 3.4.0 and removed in 4.0.0: the endpoints agents reached through it now have dedicated tools (see the mapping table above). For an endpoint no tool covers, call the Qase REST API directly.

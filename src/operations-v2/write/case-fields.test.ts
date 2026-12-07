@@ -16,7 +16,7 @@ type Schema = Record<string, any>;
 
 /** Every tool whose arguments carry a case body, and so the step tree. */
 const TOOLS_WITH_STEPS = [
-  'qase_case_upsert',
+  'qase_case_create',
   'qase_case_bulk_create',
   'qase_review_create',
   'qase_review_update',
@@ -27,7 +27,7 @@ const schemaOf = (tool: string) => toolRegistry.getTool(tool)!.inputSchema as Sc
 
 describe('the shared case schema', () => {
   it('documents the step fields once, in $defs', () => {
-    const step = schemaOf('qase_case_upsert').$defs?.step;
+    const step = schemaOf('qase_case_create').$defs?.step;
 
     expect(step).toBeDefined();
     expect(step.properties.action.description).toBeTruthy();
@@ -35,7 +35,7 @@ describe('the shared case schema', () => {
   });
 
   it('reaches substeps by reference, so the definition is never copied', () => {
-    const schema = schemaOf('qase_case_upsert');
+    const schema = schemaOf('qase_case_create');
 
     // The case points at the definition…
     expect(schema.properties.steps.items).toEqual({ $ref: '#/$defs/step' });
@@ -77,7 +77,7 @@ describe('case parameters', () => {
   });
 
   it('states that sending the list replaces it', () => {
-    const description = schemaOf('qase_case_upsert').properties.parameters.description;
+    const description = schemaOf('qase_case_create').properties.parameters.description;
     expect(description).toMatch(/Replaces the whole list/);
   });
 });

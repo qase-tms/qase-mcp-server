@@ -4,8 +4,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 import { normalizeEnumFields } from '../../utils/case-enums.js';
 
 /**
@@ -49,12 +48,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Defect ID'),
   ...DefectFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe('Defect ID — if provided, updates; if omitted, creates'),
-  ...DefectFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -105,8 +98,6 @@ export async function updateDefect(args: z.infer<typeof UpdateSchema>) {
   return updated;
 }
 
-const upsert = routeUpsert(UpsertSchema, 'id', createDefect, updateDefect);
-
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
   const result = await toResultAsync(client.defects.deleteDefect(args.code, args.id));
@@ -153,29 +144,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updateDefect,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_defect_upsert',
-  title: 'Create or update defect',
-  description:
-    'Create or update a defect: with `id` it updates, without it creates, and then `title`, `actual_result` and `severity` are required. Severity and status are labels ("blocker", "open"…), mapped for you. For a defect born from a specific test failure use qase_triage_defect; search with qql_search before filing a duplicate. Cost: one API call, about 0.5s.',
-  help:
-    'Create or update a defect — a tracked problem found by testing. Without `id` it creates, ' +
-    'with `id` it updates. Creating one requires `title`, `actual_result` and `severity`; the ' +
-    'API rejects a defect missing any of the three. Severity is given as a label ("blocker", ' +
-    '"critical", "major", "normal", "minor", "trivial") and the server maps it to the ' +
-    'workspace\'s numeric ID, custom options included. Status is a label too ("open", ' +
-    '"in_progress", "resolved", "invalid") and passes through as written; setting it to ' +
-    '"resolved" on an existing defect goes through the dedicated resolve endpoint. When the ' +
-    'defect comes from a specific test failure, use qase_triage_defect instead. The API has no ' +
-    'way to attach runs or results to a defect, so reference the failing results in the text ' +
-    'rather than expecting a link. Find existing defects with qql_search before filing a ' +
-    'duplicate. Cost: one API call, about 0.5s, plus a cached lookup of the severity options.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('defect'),
 });
 
 toolRegistry.register({

@@ -31,22 +31,3 @@ export function changesOf<T extends Record<string, unknown>>(
   }
   return kept as T;
 }
-
-/**
- * A deprecated upsert, routed through the split tools: unknown keys dropped as
- * the API dropped them before, and a missing, null or zero identity meaning
- * create — the identity is never sent in a create body.
- */
-export function routeUpsert<A extends Record<string, unknown>>(
-  schema: z.ZodObject,
-  key: 'id' | 'hash',
-  create: (args: any) => Promise<unknown>, // eslint-disable-line @typescript-eslint/no-explicit-any
-  update: (args: any) => Promise<unknown>, // eslint-disable-line @typescript-eslint/no-explicit-any
-) {
-  const known = Object.keys(schema.shape);
-  return (args: A) => {
-    const picked = Object.fromEntries(Object.entries(args).filter(([k]) => known.includes(k)));
-    const { [key]: identity, ...rest } = picked;
-    return identity ? update({ ...rest, [key]: identity }) : create(rest);
-  };
-}

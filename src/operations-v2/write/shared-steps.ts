@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, HashSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const StepContentSchema = z.object({
   action: z.string().describe('Step action description'),
@@ -24,14 +23,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   hash: HashSchema.describe('Shared step hash'),
   ...SharedStepFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  hash: HashSchema.optional().describe(
-    'Shared step hash — if provided, updates; if omitted, creates',
-  ),
-  ...SharedStepFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -102,8 +93,6 @@ export async function updateSharedStep(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-const upsert = routeUpsert(UpsertSchema, 'hash', createSharedStep, updateSharedStep);
-
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
   const result = await toResultAsync(client.sharedSteps.deleteSharedStep(args.code, args.hash));
@@ -135,23 +124,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updateSharedStep,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_shared_step_upsert',
-  title: 'Create or update shared step',
-  description:
-    "Create or update a shared step — a block of steps written once and reused across cases. With `hash` it updates, without it creates; shared steps are identified by hash, which qase_case_upsert takes in a step's `shared` field. Updating changes every referencing case. Cost: one API call, about 0.5s.",
-  help:
-    'Create or update a shared step — a block of steps written once and reused across many cases, ' +
-    'so a change to a login flow is made in one place. Without `hash` it creates, with `hash` it ' +
-    'updates. Shared steps are identified by hash, not by numeric ID, and that hash is what ' +
-    "qase_case_upsert takes in a step's `shared` field. Updating a shared step changes every case " +
-    'that references it, which is the point, and also the risk. Cost: one API call, about 0.5s.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('shared_step', 'hash'),
 });
 
 toolRegistry.register({

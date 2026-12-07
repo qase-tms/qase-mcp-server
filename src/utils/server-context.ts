@@ -58,10 +58,10 @@ const CONFIRM_KEY = 'confirm';
  * Thrown by the destructive-action gate to hand an input-required result up to
  * the `tools/call` handler.
  *
- * Multi-round-trip works by RETURNING the request, but the gate is called from
- * inside plain tool handlers (`(args) => Promise<R>`) several frames below the
- * handler that does the returning — see src/operations-v2/escape/api.ts. An
- * exception is the only way up that does not change every handler's signature.
+ * Multi-round-trip works by RETURNING the request, but the gate runs several
+ * frames below the handler that does the returning, and may be called from a
+ * plain tool handler (`(args) => Promise<R>`). An exception is the only way up
+ * that does not change every handler's signature.
  */
 export class InputRequiredSignal extends Error {
   constructor(readonly result: InputRequiredResult) {

@@ -1,5 +1,5 @@
 /**
- * Tests for qase_defect_upsert.
+ * Tests for qase_defect_create and qase_defect_update.
  *
  * The defect API takes `severity` as the numeric ID from the workspace's
  * `severity` system field and rejects the label outright — with nothing but
@@ -28,7 +28,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { __setCaseEnumCacheForTest } from '../../utils/case-enums.js';
 
 function invoke(args: Record<string, unknown>) {
-  return toolRegistry.getHandler('qase_defect_upsert')!(args);
+  return toolRegistry.getHandler(args.id ? 'qase_defect_update' : 'qase_defect_create')!(args);
 }
 
 const createdBody = () => mockCreate.mock.calls[0][1] as Record<string, unknown>;

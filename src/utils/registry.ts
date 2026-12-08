@@ -77,8 +77,9 @@ export interface OutputSchema {
  * - `read`: changes nothing.
  * - `create`: only adds records; nothing that existed before is changed.
  * - `update`: changes existing records in place; earlier values can be lost.
- * - `upsert`: creates or updates depending on the arguments — the worst case
- *   of both, so destructive and not idempotent.
+ * - `upsert`: creates or overwrites — by its arguments, or by a project setting
+ *   (a result that updates its case) — the worst case of both, so destructive
+ *   and not idempotent.
  * - `delete`: removes records.
  * - `any`: the generic API escape hatch, which can do all of the above.
  */
@@ -159,6 +160,8 @@ export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
   schema: T;
   handler: ToolHandler;
   effect: ToolEffect;
+  /** Reaches past the workspace, such as a public link anyone can open. */
+  openWorld?: boolean;
   /** Server-side confirmation before the handler runs; absent means none. */
   confirmation?: ConfirmationPolicy;
   /** JSON Schema describing the tool's output — enables clients to process results programmatically */
@@ -251,7 +254,10 @@ export class ToolRegistry {
   register<T extends z.ZodType>(definition: ToolDefinition<T>): void {
     const { name, title, description, schema, handler, effect, confirmation, outputSchema, help } =
       definition;
-    const annotations = annotationsFor(effect);
+    const annotations = {
+      ...annotationsFor(effect),
+      ...(definition.openWorld && { openWorldHint: true }),
+    };
 
     // Convert the Zod schema to JSON Schema for the MCP protocol.
     //

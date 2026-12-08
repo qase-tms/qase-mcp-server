@@ -155,11 +155,11 @@ toolRegistry.register({
   name: 'qase_run_delete',
   title: 'Delete test run',
   description:
-    'Delete a test run by project code and ID, together with every result in it; this cannot be undone. Rarely what you want: to stop accepting results use qase_run_complete, to fix one result use qase_result_delete. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
+    'Delete a test run by project code and ID, together with every result in it; this cannot be undone. Rarely what you want: to mark it finished use qase_run_complete, to fix one result use qase_result_delete. Asks the user for confirmation first. Cost: one API call, about 0.4s.',
   help:
     'Delete a test run by project code and run ID. This removes the run together with every ' +
     'result recorded into it, and cannot be undone — the execution history for those cases goes ' +
-    'with it. Deleting is rarely what you want: to stop a run from accepting results use ' +
+    'with it. Deleting is rarely what you want: to mark a run finished use ' +
     'qase_run_complete, and to correct a single wrong result use qase_result_delete. Deletion ' +
     'asks the user for confirmation and does not proceed without it. Cost: one API call, about ' +
     '0.4s.',
@@ -201,4 +201,5 @@ toolRegistry.register({
   schema: PublicitySchema,
   handler: publicity,
   effect: 'update',
+  openWorld: true,
 });

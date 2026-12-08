@@ -208,6 +208,6 @@ toolRegistry.register({
     'with the number of results rather than with the number of round trips.',
   schema: Schema,
   handler,
-  effect: 'create',
+  effect: 'upsert',
   outputSchema: CiReportOutput,
 });

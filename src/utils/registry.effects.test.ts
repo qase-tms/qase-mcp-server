@@ -47,7 +47,7 @@ const EXPECTED: Record<string, ToolEffect> = {
   qase_case_bulk_create: 'create',
   qase_case_delete: 'delete',
   qase_case_upsert: 'read',
-  qase_ci_report: 'create',
+  qase_ci_report: 'upsert',
   qase_custom_field_delete: 'delete',
   qase_custom_field_upsert: 'read',
   qase_defect_delete: 'delete',
@@ -67,7 +67,7 @@ const EXPECTED: Record<string, ToolEffect> = {
   qase_project_delete: 'delete',
   qase_regression_run: 'create',
   qase_result_delete: 'delete',
-  qase_result_record: 'create',
+  qase_result_record: 'upsert',
   qase_review_bulk_create: 'create',
   qase_review_create: 'create',
   qase_review_delete: 'delete',
@@ -86,6 +86,9 @@ const EXPECTED: Record<string, ToolEffect> = {
   qql_search: 'read',
 };
 
+/** Tools that reach past the workspace: a public link anyone can open. */
+const OPEN_WORLD = ['qase_run_publicity'];
+
 /** Removals too large to let a model confirm on its own. */
 const STRICT = ['qase_custom_field_delete', 'qase_project_delete'];
 
@@ -98,7 +101,10 @@ describe('declared tool effects', () => {
 
   it.each(Object.entries(EXPECTED))('%s does %s', (name, effect) => {
     expect(toolRegistry.getEffect(name)).toBe(effect);
-    expect(toolRegistry.getTool(name)?.annotations).toEqual(annotationsFor(effect));
+    expect(toolRegistry.getTool(name)?.annotations).toEqual({
+      ...annotationsFor(effect),
+      ...(OPEN_WORLD.includes(name) && { openWorldHint: true }),
+    });
   });
 
   it('marks every tool that can overwrite or remove data as destructive', () => {
@@ -110,12 +116,35 @@ describe('declared tool effects', () => {
   });
 
   // The findings the OpenAI validator reported, kept as a regression check.
-  it.each(['qase_review_update', 'qase_external_issue_link'])(
-    '%s is no longer published as non-destructive',
-    (name) => {
-      expect(toolRegistry.getTool(name)?.annotations?.destructiveHint).toBe(true);
-    },
-  );
+  it.each([
+    'qase_review_update',
+    'qase_external_issue_link',
+    // A project that updates cases from results lets a result overwrite its case.
+    'qase_result_record',
+    'qase_ci_report',
+  ])('%s is no longer published as non-destructive', (name) => {
+    expect(toolRegistry.getTool(name)?.annotations?.destructiveHint).toBe(true);
+  });
+});
+
+describe('open world', () => {
+  it('is declared only for tools that expose data outside the workspace', () => {
+    for (const name of names()) {
+      const open = toolRegistry.getTool(name)?.annotations?.openWorldHint;
+      expect([name, open]).toEqual([name, OPEN_WORLD.includes(name)]);
+    }
+  });
+});
+
+describe('descriptions', () => {
+  // qase_run_complete is a reporting state, not a lock; the validator read the
+  // contradiction as an unclear description on both tools.
+  it('never promise that completing a run stops it accepting results', () => {
+    for (const name of names()) {
+      const text = `${toolRegistry.getTool(name)?.description} ${toolRegistry.getHelp(name) ?? ''}`;
+      expect([name, /stop\w* (a run from )?accepting results/i.test(text)]).toEqual([name, false]);
+    }
+  });
 });
 
 describe('server-side confirmation', () => {

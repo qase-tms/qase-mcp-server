@@ -107,7 +107,7 @@ toolRegistry.register({
     'Cost: one API call for the whole list, about 0.5s for a small batch.',
   schema: RecordSchema,
   handler: record,
-  effect: 'create',
+  effect: 'upsert',
 });
 
 toolRegistry.register({

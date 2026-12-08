@@ -39,9 +39,9 @@ describe('the wire projection of a tool', () => {
     expect(annotationsFor('upsert').idempotentHint).toBe(false);
   });
 
-  it('marks no tool as reaching beyond the workspace', () => {
+  it('marks only the public run link as reaching beyond the workspace', () => {
     const open = toolRegistry.getTools().filter((t) => t.annotations?.openWorldHint);
-    expect(open.map((t) => t.name)).toEqual([]);
+    expect(open.map((t) => t.name)).toEqual(['qase_run_publicity']);
   });
 
   it('keeps a hint that departs from the default, so a non-destructive write is still marked', () => {

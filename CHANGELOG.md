@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1]
+
+### Fixed
+
+- `qase_result_record` and `qase_ci_report` are published with `destructiveHint: true`: in a project that updates cases from results, a recorded result overwrites its case's title, steps and fields. No server-side confirmation is added; clients that honour the hint may ask before the call.
+- `qase_run_publicity` is published with `openWorldHint: true`: a public link opens the run report to anyone outside the workspace.
+- `qase_run_delete` no longer suggests `qase_run_complete` as a way to stop a run accepting results; completing marks a run finished, and results recorded afterwards still land.
+
 ## [4.0.0]
 
 ### Removed

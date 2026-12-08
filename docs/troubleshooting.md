@@ -181,7 +181,7 @@ Only `http` and `https` are recognised; any other value falls back to `https`, s
 1. Update to 2.2.0 or later, where the upload tool is always listed: `npm update -g @qase/mcp-server` (the hosted connector always runs the latest version)
 2. On an older version, ask the agent to run `qase_discover_tools` with `"attachment"` first
 3. Pass the file as `file_base64`. `file_path` only works when the server runs on the same machine as the file — the hosted connector cannot read your filesystem
-4. To attach the result to a case, pass the returned hash in the `attachments` array of `qase_case_upsert` (or `qase_result_record`, `qase_ci_report`, `qase_defect_upsert`, `qase_triage_defect`)
+4. To attach the result to a case, pass the returned hash in the `attachments` array of `qase_case_create` or `qase_case_update` (or `qase_result_record`, `qase_ci_report`, `qase_defect_create`, `qase_triage_defect`)
 
 ## Review tools fail or aren't listed
 

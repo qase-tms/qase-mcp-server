@@ -22,7 +22,8 @@ const MAX = 2000; // what Claude reads; past this the tail is wasted
 let tools: Tool[];
 
 beforeAll(() => {
-  tools = toolRegistry.getDefinitions();
+  // A removed tool's description is its one-line notice.
+  tools = toolRegistry.getDefinitions().filter((t) => !toolRegistry.getRemoval(t.name));
 });
 
 function describeOf(name: string): string {

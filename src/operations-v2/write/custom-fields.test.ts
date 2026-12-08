@@ -1,5 +1,5 @@
 /**
- * Tests for qase_custom_field_upsert / qase_custom_field_delete.
+ * Tests for qase_custom_field_create, qase_custom_field_update and qase_custom_field_delete.
  *
  * The API speaks numeric codes for `entity` and `type`; the tools speak labels
  * and map them, so a model never has to guess that a selectbox is a 3.
@@ -51,7 +51,8 @@ beforeEach(() => {
 describe('registration', () => {
   it('registers both tools, listed from the start', () => {
     const listed = toolRegistry.getTools().map((t) => t.name);
-    expect(listed).toContain('qase_custom_field_upsert');
+    expect(listed).toContain('qase_custom_field_create');
+    expect(listed).toContain('qase_custom_field_update');
     expect(listed).toContain('qase_custom_field_delete');
   });
 
@@ -64,7 +65,7 @@ describe('registration', () => {
 
 describe('creating a custom field', () => {
   it('maps the entity and type labels to the numbers the API wants', async () => {
-    const result = await invoke('qase_custom_field_upsert', {
+    const result = await invoke('qase_custom_field_create', {
       title: 'Component',
       entity: 'case',
       type: 'string',
@@ -81,7 +82,7 @@ describe('creating a custom field', () => {
       ['defect', 2],
     ] as const) {
       mockCreate.mockClear();
-      await invoke('qase_custom_field_upsert', { title: 'F', entity: label, type: 'string' });
+      await invoke('qase_custom_field_create', { title: 'F', entity: label, type: 'string' });
       expect(mockCreate.mock.calls[0][0]).toMatchObject({ entity: code });
     }
   });
@@ -102,13 +103,13 @@ describe('creating a custom field', () => {
       mockCreate.mockClear();
       const args: Record<string, unknown> = { title: 'F', entity: 'case', type: label };
       if (['selectbox', 'radio', 'multiselect'].includes(label)) args.value = ['a', 'b'];
-      await invoke('qase_custom_field_upsert', args);
+      await invoke('qase_custom_field_create', args);
       expect(mockCreate.mock.calls[0][0]).toMatchObject({ type: code });
     }
   });
 
   it('turns a list of option titles into the shape the API expects', async () => {
-    await invoke('qase_custom_field_upsert', {
+    await invoke('qase_custom_field_create', {
       title: 'Component',
       entity: 'case',
       type: 'selectbox',
@@ -120,20 +121,20 @@ describe('creating a custom field', () => {
 
   it('refuses a selectbox with no options, before calling the API', async () => {
     await expect(
-      invoke('qase_custom_field_upsert', { title: 'C', entity: 'case', type: 'selectbox' }),
+      invoke('qase_custom_field_create', { title: 'C', entity: 'case', type: 'selectbox' }),
     ).rejects.toThrow(/value/i);
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('requires entity and type when creating', async () => {
-    await expect(invoke('qase_custom_field_upsert', { title: 'C' })).rejects.toThrow(
+    await expect(invoke('qase_custom_field_create', { title: 'C' })).rejects.toThrow(
       /entity|type/i,
     );
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('passes the flags and project scoping through', async () => {
-    await invoke('qase_custom_field_upsert', {
+    await invoke('qase_custom_field_create', {
       title: 'C',
       entity: 'case',
       type: 'string',
@@ -147,46 +148,6 @@ describe('creating a custom field', () => {
       is_filterable: true,
       projects_codes: ['DEMO'],
     });
-  });
-});
-
-describe('updating a custom field', () => {
-  it('updates by id and never sends entity or type — the API cannot change them', async () => {
-    const result = await invoke('qase_custom_field_upsert', {
-      id: 7,
-      title: 'Renamed',
-      entity: 'case',
-      type: 'string',
-    });
-
-    expect(mockUpdate.mock.calls[0][0]).toBe(7);
-    expect(updated()).toMatchObject({ title: 'Renamed' });
-    expect(updated()).not.toHaveProperty('entity');
-    expect(updated()).not.toHaveProperty('type');
-    expect(mockCreate).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ id: 7 });
-  });
-
-  it('says so when the caller asks for a type that cannot be changed', async () => {
-    // The field is a string; the caller asks for datetime.
-    const result = (await invoke('qase_custom_field_upsert', {
-      id: 7,
-      title: 'Renamed',
-      type: 'datetime',
-    })) as { warning?: string };
-
-    expect(result.warning).toMatch(/type/i);
-    expect(updated()).not.toHaveProperty('type');
-  });
-
-  it('stays quiet when the given type matches what the field already is', async () => {
-    const result = (await invoke('qase_custom_field_upsert', {
-      id: 7,
-      title: 'Renamed',
-      type: 'string',
-    })) as { warning?: string };
-
-    expect(result.warning).toBeUndefined();
   });
 });
 
@@ -209,7 +170,7 @@ describe('updating a field whose type needs options', () => {
   });
 
   it('carries the existing options over when the caller sends none', async () => {
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated().value).toEqual([
       { id: 1, title: 'API' },
@@ -218,13 +179,13 @@ describe('updating a field whose type needs options', () => {
   });
 
   it('keeps the option ids, so values already chosen on cases survive', async () => {
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect((updated().value as Array<{ id?: number }>).every((o) => o.id !== undefined)).toBe(true);
   });
 
   it('uses the options the caller sent instead, when there are any', async () => {
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed', value: ['Only'] });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed', value: ['Only'] });
 
     expect(updated().value).toEqual([{ title: 'Only' }]);
   });
@@ -234,7 +195,7 @@ describe('updating a field whose type needs options', () => {
       data: { status: true, result: { id: 7, entity: 'case', type: 'string' } },
     });
 
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated()).not.toHaveProperty('value');
   });
@@ -247,7 +208,7 @@ describe('updating a field whose type needs options', () => {
       },
     });
 
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated().value).toEqual([{ id: 1, title: 'API' }]);
   });
@@ -255,7 +216,7 @@ describe('updating a field whose type needs options', () => {
   it('still updates when the current options cannot be read', async () => {
     mockGet.mockRejectedValue(new Error('nope'));
 
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(mockUpdate).toHaveBeenCalled();
   });
@@ -286,13 +247,13 @@ describe('updating carries over what the caller did not mention', () => {
   });
 
   it('keeps the field scoped to the projects it already applied to', async () => {
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated().projects_codes).toEqual(['DEMO', 'NP']);
   });
 
   it('keeps the flags, placeholder and default value', async () => {
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated()).toMatchObject({
       placeholder: 'ph',
@@ -305,7 +266,7 @@ describe('updating carries over what the caller did not mention', () => {
   });
 
   it('lets the caller override any of them', async () => {
-    await invoke('qase_custom_field_upsert', {
+    await invoke('qase_custom_field_update', {
       id: 7,
       title: 'Renamed',
       is_required: false,
@@ -316,7 +277,7 @@ describe('updating carries over what the caller did not mention', () => {
   });
 
   it('sends the new title, not the old one', async () => {
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated().title).toBe('Renamed');
   });
@@ -324,7 +285,7 @@ describe('updating carries over what the caller did not mention', () => {
   it('updates with what it was given when the field cannot be read', async () => {
     mockGet.mockRejectedValue(new Error('nope'));
 
-    await invoke('qase_custom_field_upsert', { id: 7, title: 'Renamed' });
+    await invoke('qase_custom_field_update', { id: 7, title: 'Renamed' });
 
     expect(updated()).toEqual({ title: 'Renamed' });
   });

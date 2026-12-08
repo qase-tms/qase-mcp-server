@@ -34,5 +34,5 @@ import './composites/regression-run.js';
 import './meta/discover.js';
 import './meta/tool-help.js';
 
-// Escape hatch
-import './escape/api.js';
+// Removed in 4.0.0, answered with their replacement
+import './removed.js';

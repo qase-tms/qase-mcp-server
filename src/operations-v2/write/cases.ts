@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
 import {
   CaseFieldsSchema,
@@ -21,14 +20,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Case ID'),
   ...CaseFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe(
-    'Case ID — if provided, updates the case; if omitted, creates a new one',
-  ),
-  ...CaseFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -73,8 +64,6 @@ export async function updateCase(args: z.infer<typeof UpdateSchema>) {
     },
   );
 }
-
-const upsert = routeUpsert(UpsertSchema, 'id', createCase, updateCase);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
@@ -124,29 +113,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updateCase,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_case_upsert',
-  title: 'Create or update test case',
-  description:
-    'Create or update a single test case: with `id` it updates, without it creates. Enum fields accept a label such as "high" or the project\'s numeric ID. Writing more than one case? Use qase_case_bulk_create — one request instead of one per case. If the project has "Test case review" enabled, writes may need a review — run qase_discover_tools with "review". Cost: one API call, about 0.6s to create, 0.4s to update.',
-  help:
-    'Create or update a single test case. With `id` it updates that case, without `id` it creates ' +
-    'a new one. Enum fields (priority, severity, type, layer, behavior, automation, is_flaky) ' +
-    'accept either a label such as "high" or "blocker" or the project\'s numeric ID — the server ' +
-    'normalizes both. Steps can be classic action/expected pairs or Gherkin, and may reference ' +
-    `shared steps by hash. ${PARAMETERS_HELP} ` +
-    'Writing more than one case? Use qase_case_bulk_create instead: it takes ' +
-    'a list and sends one request. If the project has "Test case review" enabled, direct writes ' +
-    'may need to go through a review — run qase_discover_tools with "review" for those tools. ' +
-    'Cost: one API call, about 0.6s to create and 0.4s to update. Ten sequential calls measured ' +
-    '5.6s against 1.2s for one qase_case_bulk_create writing the same ten, so a loop is roughly ' +
-    'four times slower.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('case'),
 });
 
 toolRegistry.register({

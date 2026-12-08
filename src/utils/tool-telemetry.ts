@@ -21,6 +21,8 @@ export type CallOutcome =
   /** First leg of a confirmation prompt; the retry is counted on its own. */
   | 'input_required'
   | 'confirm_token_issued'
+  /** A tool removed in 4.0.0, answered with its replacement (utils/deprecation.ts). */
+  | 'removed'
   | `refused_${string}`;
 
 /** Why a call failed, from a fixed list: a label of the errors metric. */
@@ -40,6 +42,7 @@ export type ErrorKind =
   | 'qql_unsupported_entity'
   | 'qql_too_complex'
   | 'qql_invalid'
+  | 'tool_removed'
   | 'other';
 
 export interface CallRecord {

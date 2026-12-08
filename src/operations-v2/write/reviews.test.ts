@@ -15,7 +15,6 @@ setTestEnv();
 
 const mockCreateReview = jest.fn();
 const mockUpdateReview = jest.fn();
-const mockGetReviews = jest.fn();
 const mockDeleteReview = jest.fn();
 const mockBulkCreate = jest.fn();
 const mockGetAuthors = jest.fn();
@@ -25,7 +24,6 @@ jest.mock('../../client/index.js', () => ({
     reviews: {
       createReview: mockCreateReview,
       updateReview: mockUpdateReview,
-      getReviews: mockGetReviews,
       deleteReview: mockDeleteReview,
       bulkCreateReviews: mockBulkCreate,
     },
@@ -61,21 +59,17 @@ beforeEach(() => {
       data: { status: true, result: { items: [{ review_id: 11 }, { review_id: 12 }] } },
     }),
   );
-  mockGetReviews.mockReturnValue(
-    Promise.resolve({ data: { status: true, result: { total: 0, entities: [] } } }),
-  );
 });
 
 describe('review tools — registration', () => {
   const tools = [
     'qase_review_create',
     'qase_review_update',
-    'qase_review_list',
     'qase_review_delete',
     'qase_review_bulk_create',
   ];
 
-  it('registers all five, listed from the start', () => {
+  it('registers all four, listed from the start', () => {
     const listed = toolRegistry.getTools().map((t) => t.name);
     for (const name of tools) expect(listed).toContain(name);
   });
@@ -275,55 +269,6 @@ describe('qase_review_update', () => {
       /Nothing to update/,
     );
     expect(mockUpdateReview).not.toHaveBeenCalled();
-  });
-});
-
-describe('qase_review_list', () => {
-  it('passes filters through in the order the client expects', async () => {
-    await invoke('qase_review_list', {
-      code: 'DEMO',
-      status: 'open',
-      type: 'edit',
-      case_id: 42,
-      author_uuid: 'a-1',
-      reviewer_uuid: 'r-1',
-      search: 'login',
-      limit: 10,
-      offset: 20,
-    });
-
-    expect(mockGetReviews).toHaveBeenCalledWith(
-      'DEMO',
-      'open',
-      'edit',
-      42,
-      'a-1',
-      'r-1',
-      'login',
-      10,
-      20,
-    );
-  });
-
-  it('reports the total alongside what was returned', async () => {
-    mockGetReviews.mockReturnValue(
-      Promise.resolve({
-        data: {
-          status: true,
-          result: {
-            total: 130,
-            entities: [{ id: 1, title: 'a', type: 'edit', status: 'open', case_id: 42 }],
-          },
-        },
-      }),
-    );
-
-    const result: any = await invoke('qase_review_list', { code: 'DEMO' });
-    const text = result.content.map((b: any) => b.text).join('\n');
-
-    expect(result.structuredContent).toMatchObject({ total: 130, returned: 1 });
-    expect(text).toContain('130');
-    expect(text).toMatch(/Showing 1 of 130/);
   });
 });
 

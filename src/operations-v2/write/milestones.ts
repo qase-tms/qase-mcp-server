@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const MilestoneFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Milestone title'),
@@ -19,12 +18,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Milestone ID'),
   ...MilestoneFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe('Milestone ID — if provided, updates; if omitted, creates'),
-  ...MilestoneFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -61,8 +54,6 @@ export async function updateMilestone(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-const upsert = routeUpsert(UpsertSchema, 'id', createMilestone, updateMilestone);
-
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
   const result = await toResultAsync(client.milestones.deleteMilestone(args.code, args.id));
@@ -94,23 +85,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updateMilestone,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_milestone_upsert',
-  title: 'Create or update milestone',
-  description:
-    'Create or update a milestone — a dated marker, typically a release, that runs and cases are grouped under. With `id` it updates, without it creates. Existing milestones come back from qase_project_context. Cost: one API call, about 0.5s.',
-  help:
-    'Create or update a milestone — a dated marker that runs and cases can be grouped under, ' +
-    'typically a release. Without `id` it creates, with `id` it updates. Use the milestone ID ' +
-    'when opening a run to tie that execution to the release, which is what makes "is this ' +
-    'release ready" answerable later through qql_search. Existing milestones for a project come ' +
-    'back from qase_project_context. Cost: one API call, about 0.5s.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('milestone'),
 });
 
 toolRegistry.register({

@@ -129,23 +129,26 @@ const EFFECT_ANNOTATIONS: Readonly<Record<ToolEffect, ToolAnnotations>> = {
   any: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
 };
 
-/** The annotations a tool with this effect is published with. */
-export function deprecationPrefix(deprecated: Deprecation): string {
-  return `DEPRECATED — use ${deprecated.replacedBy.join(' / ')} instead; it stops working in 4.0.0.`;
+/** All a removed tool says about itself in the list: it does nothing, and what to use. */
+export function removalNotice(removed: Deprecation): string {
+  return `REMOVED in 4.0.0 — calling it changes nothing. Use ${removed.replacedBy.join(' or ')}.`;
 }
 
+/** The annotations a tool with this effect is published with. */
 export function annotationsFor(effect: ToolEffect): ToolAnnotations {
   return { ...EFFECT_ANNOTATIONS[effect] };
 }
 
-/** Where a client finds the deprecation of a tool in its `_meta`. */
+/** Where a client finds the removal of a tool in its `_meta`. */
 export const DEPRECATION_META_KEY = 'io.qase/deprecated';
 
-/** A tool on its way out: still working, but every surface names the replacement. */
+/** A removed tool: still listed so a caller learns the replacement, but it runs nothing. */
 export interface Deprecation {
   replacedBy: string[];
   /** The replacement call for these arguments, ready to copy. */
   hint: (args: Record<string, unknown>) => string;
+  /** Telemetry for a call that still arrives: which qase_api routes agents keep asking for. */
+  observe?: (args: Record<string, unknown>) => void;
 }
 
 export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
@@ -169,7 +172,6 @@ export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
    * here, where it costs nothing until it is asked for.
    */
   help?: string;
-  deprecated?: Deprecation;
 }
 
 /**
@@ -247,18 +249,8 @@ export class ToolRegistry {
    * ```
    */
   register<T extends z.ZodType>(definition: ToolDefinition<T>): void {
-    const {
-      name,
-      title,
-      description,
-      schema,
-      handler,
-      effect,
-      confirmation,
-      outputSchema,
-      help,
-      deprecated,
-    } = definition;
+    const { name, title, description, schema, handler, effect, confirmation, outputSchema, help } =
+      definition;
     const annotations = annotationsFor(effect);
 
     // Convert the Zod schema to JSON Schema for the MCP protocol.
@@ -303,18 +295,13 @@ export class ToolRegistry {
       };
     }
 
-    // Stated in the title and the first words of the description because that
-    // is what a model reads when it picks a tool; `_meta` is for clients.
     this.tools.set(name, {
       name,
-      title: deprecated ? `${title} (deprecated)` : title,
-      description: deprecated ? `${deprecationPrefix(deprecated)} ${description}` : description,
+      title,
+      description,
       inputSchema,
       annotations,
       ...(outputSchema && { outputSchema }),
-      ...(deprecated && {
-        _meta: { [DEPRECATION_META_KEY]: { replaced_by: deprecated.replacedBy } },
-      }),
     });
 
     // Store handler function
@@ -323,11 +310,32 @@ export class ToolRegistry {
     this.effects.set(name, effect);
     if (confirmation) this.confirmations.set(name, confirmation);
     else this.confirmations.delete(name);
-    if (deprecated) this.deprecations.set(name, deprecated);
-    else this.deprecations.delete(name);
+    this.deprecations.delete(name);
 
     // Log registration for debugging (to stderr)
     console.error(`[Registry] Registered tool: ${name}`);
+  }
+
+  /**
+   * List a removed tool without a handler. It takes any arguments, because
+   * they are only read to name the replacement call; the server answers it
+   * with that call instead of running anything (see utils/deprecation.ts).
+   */
+  registerRemoved(name: string, title: string, removed: Deprecation): void {
+    const notice = removalNotice(removed);
+    this.tools.set(name, {
+      name,
+      title: `${title} (removed)`,
+      description: notice,
+      inputSchema: { type: 'object' },
+      annotations: annotationsFor('read'),
+      _meta: { [DEPRECATION_META_KEY]: { removed: true, replaced_by: removed.replacedBy } },
+    });
+    this.handlers.delete(name);
+    this.help.set(name, notice);
+    this.effects.set(name, 'read');
+    this.confirmations.delete(name);
+    this.deprecations.set(name, removed);
   }
 
   /**
@@ -344,7 +352,7 @@ export class ToolRegistry {
     return this.help.get(name);
   }
 
-  getDeprecation(name: string): Deprecation | undefined {
+  getRemoval(name: string): Deprecation | undefined {
     return this.deprecations.get(name);
   }
 
@@ -389,28 +397,25 @@ export class ToolRegistry {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return [];
 
-    const scored = this.getDefinitions().map((tool) => {
-      const name = tool.name.toLowerCase();
-      const haystack = `${name} ${tool.description ?? ''}`.toLowerCase();
-      const hits = words.filter((word) => haystack.includes(word));
-      return { tool, hits: hits.length, nameHits: hits.filter((w) => name.includes(w)).length };
-    });
-
-    // A deprecated tool still matches, but after its replacement.
-    const current = (s: { tool: Tool }) => (this.deprecations.has(s.tool.name) ? 1 : 0);
+    // A removed tool runs nothing, so search never offers it.
+    const scored = this.getDefinitions()
+      .filter((tool) => !this.deprecations.has(tool.name))
+      .map((tool) => {
+        const name = tool.name.toLowerCase();
+        const haystack = `${name} ${tool.description ?? ''}`.toLowerCase();
+        const hits = words.filter((word) => haystack.includes(word));
+        return { tool, hits: hits.length, nameHits: hits.filter((w) => name.includes(w)).length };
+      });
 
     const complete = scored.filter((s) => s.hits === words.length);
-    if (complete.length) {
-      complete.sort((a, b) => current(a) - current(b));
-      return complete.map((s) => s.tool);
-    }
+    if (complete.length) return complete.map((s) => s.tool);
 
     // An agent that cannot see a tool describes the job in a sentence, and a
     // sentence rarely shares every word with one tool. Requiring all of them
     // answered "found 0" and the agent concluded the tool did not exist.
     return scored
       .filter((s) => s.hits > 0)
-      .sort((a, b) => current(a) - current(b) || b.hits - a.hits || b.nameHits - a.nameHits)
+      .sort((a, b) => b.hits - a.hits || b.nameHits - a.nameHits)
       .slice(0, PARTIAL_MATCH_LIMIT)
       .map((s) => s.tool);
   }

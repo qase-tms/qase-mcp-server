@@ -3,7 +3,6 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { IdSchema, ProjectCodeSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
 import { changesOf } from './update-guard.js';
 
 const CONTEXT = 'custom field operation';
@@ -58,11 +57,6 @@ const FieldSchema = z.object({
     .describe('Projects the field applies to. Ignored when is_enabled_for_all_projects is true'),
 });
 
-const UpsertSchema = z.object({
-  id: IdSchema.optional().describe('Custom field ID — if provided, updates; if omitted, creates'),
-  ...FieldSchema.shape,
-});
-
 const CreateSchema = FieldSchema.extend({
   entity: FieldSchema.shape.entity
     .unwrap()
@@ -90,16 +84,11 @@ function parseArgs<S extends z.ZodType>(schema: S, rawArgs: unknown): z.infer<S>
   return parsed.data;
 }
 
-export async function updateCustomField(rawArgs: unknown, type?: TypeLabel) {
+export async function updateCustomField(rawArgs: unknown) {
   const { id, value, ...rest } = parseArgs(UpdateSchema, rawArgs);
   const client = getApiClient();
   const options = value?.map((title) => ({ title }));
   const current = await readField(id);
-
-  // `entity` and `type` are fixed at creation — the update endpoint has no
-  // field for either. Accepting them silently would let a caller believe a
-  // field changed shape when it did not, so say what was ignored.
-  const warning = describeIgnoredShape(current, type);
 
   // The endpoint replaces the record instead of patching it, so everything
   // the caller left out has to be sent back as it stands. Renaming a field
@@ -116,7 +105,7 @@ export async function updateCustomField(rawArgs: unknown, type?: TypeLabel) {
   };
   const result = await toResultAsync(client.customFields.updateCustomField(id, body as never));
   return result.match(
-    () => ({ id, ...(warning && { warning }) }),
+    () => ({ id }),
     (e) => {
       throw createToolError(e, CONTEXT);
     },
@@ -156,13 +145,6 @@ export async function createCustomField(rawArgs: unknown) {
       throw createToolError(e, CONTEXT);
     },
   );
-}
-
-/** The dedicated update refuses `entity` and `type`; this old entry point only warns. */
-async function upsert(rawArgs: unknown) {
-  const { id, entity: _entity, type, ...rest } = parseArgs(UpsertSchema, rawArgs);
-  if (id) return updateCustomField({ id, ...rest }, type);
-  return createCustomField(rawArgs);
 }
 
 async function update(rawArgs: unknown) {
@@ -261,23 +243,6 @@ function safeParseJson(raw: string): unknown {
   }
 }
 
-/**
- * Report a type the caller asked for that the field cannot be given. Returns
- * undefined when nothing was asked for, when it matches, or when the current
- * shape cannot be read — a warning is a courtesy, never a reason to fail.
- */
-function describeIgnoredShape(current: CurrentField, type?: TypeLabel): string | undefined {
-  if (type === undefined) return undefined;
-
-  const currentLabel = currentTypeLabel(current);
-  if (currentLabel === undefined || currentLabel === type) return undefined;
-
-  return (
-    `The field stays a ${currentLabel}: a custom field's type is fixed when it is created, ` +
-    `so "${type}" was ignored. Delete and recreate the field to change its type.`
-  );
-}
-
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
   const result = await toResultAsync(client.customFields.deleteCustomField(args.id));
@@ -323,29 +288,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: update,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_custom_field_upsert',
-  title: 'Create or update custom field',
-  description:
-    'Create or update a custom field. On create, `entity` (case, run, defect) and `type` are required and fixed forever — the update endpoint cannot change them. Fields are workspace-wide; scope with `projects_codes` or is_enabled_for_all_projects. Read existing fields with qase_project_context or qase_get. Cost: one call to create, two to update, 0.5-0.9s.',
-  help:
-    'Create or update a custom field. With `id` it updates that field, without `id` it creates ' +
-    'one, and `entity` ("case", "run" or "defect") and `type` ("number", "string", "text", ' +
-    '"selectbox", "checkbox", "radio", "multiselect", "url", "user", "datetime") are then ' +
-    'required. Both are fixed at creation: the update endpoint cannot change them, and passing a ' +
-    'different `type` to an update returns a warning rather than silently doing nothing. Options ' +
-    'for selectbox, radio and multiselect are given as a plain list of titles. Custom fields are ' +
-    'workspace-wide, not per-project: scope them with `projects_codes` or set ' +
-    'is_enabled_for_all_projects. Anything left out of an update is carried over from the current ' +
-    'field, so a rename does not empty the rest. Read existing fields with qase_project_context ' +
-    'or qase_get. Cost: one API call to create, two to update (the current field is read first), ' +
-    'about 0.5-0.9s.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('custom_field'),
 });
 
 toolRegistry.register({

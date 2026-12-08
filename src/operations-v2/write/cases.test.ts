@@ -1,5 +1,5 @@
 /**
- * Tests for qase_case_upsert — focused on referencing shared steps from a case.
+ * Tests for qase_case_create and qase_case_update — focused on referencing shared steps from a case.
  *
  * The API links a step to a shared step through the `shared` property holding
  * the shared step hash; on read the same link comes back as
@@ -27,8 +27,8 @@ import { __setCaseEnumCacheForTest } from '../../utils/case-enums.js';
 const HASH = '9f8f0ce2660523589bfd34889c47e0647a1460c0';
 
 function invoke(args: Record<string, unknown>) {
-  const handler = toolRegistry.getHandler('qase_case_upsert')!;
-  return handler(args);
+  const tool = args.id ? 'qase_case_update' : 'qase_case_create';
+  return toolRegistry.getHandler(tool)!(args);
 }
 
 /** Steps as they were sent to the API on the last create call. */
@@ -50,7 +50,7 @@ beforeEach(() => {
     .mockImplementation(() => Promise.resolve({ data: { status: true, result: { id: 1 } } }));
 });
 
-describe('qase_case_upsert — shared step references', () => {
+describe('qase_case_create — shared step references', () => {
   it('passes `shared` through on a top-level step', async () => {
     await invoke({ code: 'DEMO', title: 'Case', steps: [{ shared: HASH }] });
     expect(sentSteps()[0]).toEqual({ shared: HASH });
@@ -85,7 +85,7 @@ describe('qase_case_upsert — shared step references', () => {
   });
 });
 
-describe('qase_case_upsert — shared_step_hash alias', () => {
+describe('qase_case_create — shared_step_hash alias', () => {
   // The read side of the API reports the link as `shared_step_hash`, so callers
   // reach for that name on write. The API only accepts `shared`.
   it('translates `shared_step_hash` into `shared`', async () => {
@@ -121,7 +121,7 @@ describe('qase_case_upsert — shared_step_hash alias', () => {
   });
 });
 
-describe('qase_case_upsert — regressions', () => {
+describe('qase_case_create — regressions', () => {
   it('leaves ordinary steps untouched', async () => {
     await invoke({
       code: 'DEMO',
@@ -150,7 +150,7 @@ describe('qase_case_upsert — regressions', () => {
   });
 });
 
-describe('qase_case_upsert — is_flaky', () => {
+describe('qase_case_create — is_flaky', () => {
   // is_flaky is a dictionary field (0=No, 1=Yes) like priority or severity, not
   // the JSON boolean its name suggests. The API rejects a boolean with an error
   // that names no field, so both spellings have to resolve to the option id.
@@ -192,7 +192,7 @@ describe('qase_case_upsert — is_flaky', () => {
   });
 });
 
-describe('qase_case_upsert — parameters', () => {
+describe('qase_case_create — parameters', () => {
   it('sends parameters in the shape the API writes, also when copied from a read', async () => {
     await invoke({
       code: 'DEMO',

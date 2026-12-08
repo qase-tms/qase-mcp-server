@@ -3,8 +3,7 @@ import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
-import { upsertDeprecation } from './upsert-deprecation.js';
-import { changesOf, routeUpsert } from './update-guard.js';
+import { changesOf } from './update-guard.js';
 
 const SuiteFieldsSchema = z.object({
   title: z.string().min(1).max(255).describe('Suite title'),
@@ -25,12 +24,6 @@ const UpdateSchema = z.object({
   code: ProjectCodeSchema,
   id: IdSchema.describe('Suite ID'),
   ...SuiteFieldsSchema.partial().shape,
-});
-
-const UpsertSchema = z.object({
-  code: ProjectCodeSchema,
-  id: IdSchema.optional().describe('Suite ID — if provided, updates; if omitted, creates'),
-  ...SuiteFieldsSchema.shape,
 });
 
 const DeleteSchema = z.object({
@@ -66,8 +59,6 @@ export async function updateSuite(args: z.infer<typeof UpdateSchema>) {
     },
   );
 }
-
-const upsert = routeUpsert(UpsertSchema, 'id', createSuite, updateSuite);
 
 async function del(args: z.infer<typeof DeleteSchema>) {
   const client = getApiClient();
@@ -110,25 +101,6 @@ toolRegistry.register({
   schema: UpdateSchema,
   handler: updateSuite,
   effect: 'update',
-});
-
-toolRegistry.register({
-  name: 'qase_suite_upsert',
-  title: 'Create or update suite',
-  description:
-    'Create or update a test suite — the folder cases live in. With `id` it updates, without it creates; nest with `parent_id`. The existing tree comes back from qase_project_context, so read it rather than guess parent IDs. Cost: one API call, about 0.5s.',
-  help:
-    'Create or update a test suite — the folder cases live in. Without `id` it creates, with `id` ' +
-    'it updates. Nest a suite by passing `parent_id`; the whole existing tree comes back from ' +
-    'qase_project_context, so read that first rather than guessing at parent IDs. Building a deep ' +
-    'tree means one call per node, so create parents before children and reuse the IDs returned. ' +
-    'Cost: one API call, about 0.5s.',
-  schema: UpsertSchema,
-  handler: upsert,
-  effect: 'upsert',
-  deprecated: upsertDeprecation('suite'),
-  // Core: a case needs a suite to live in, so this is part of the first write
-  // any project needs, not a secondary operation.
 });
 
 toolRegistry.register({

@@ -87,8 +87,8 @@ describe('Schema-API Contract Tests', () => {
     });
   }
 
-  // ── qase_case_upsert ──────────────────────────────────────────────────
-  describe('qase_case_upsert — enum fields accept string labels', () => {
+  // ── qase_case_create ──────────────────────────────────────────────────
+  describe('qase_case_create — enum fields accept string labels', () => {
     const caseEnumFields = [
       'severity',
       'priority',
@@ -104,16 +104,16 @@ describe('Schema-API Contract Tests', () => {
       'is_flaky',
     ];
 
-    it('qase_case_upsert: enum fields should be string type', () => {
-      const props = getSchemaProperties('qase_case_upsert');
+    it('qase_case_create: enum fields should be string type', () => {
+      const props = getSchemaProperties('qase_case_create');
       for (const field of caseEnumFields) {
         expect(props[field]?.type).toBe('string');
       }
     });
   });
 
-  describe('qase_case_upsert — steps_type field', () => {
-    assertFieldsExist([['qase_case_upsert', 'steps_type']]);
+  describe('qase_case_create — steps_type field', () => {
+    assertFieldsExist([['qase_case_create', 'steps_type']]);
   });
 
   // ── qase_attachment_upload ────────────────────────────────────────────
@@ -170,10 +170,10 @@ describe('Schema-API Contract Tests', () => {
     });
   });
 
-  // ── qase_defect_upsert ────────────────────────────────────────────────
-  describe('qase_defect_upsert — severity should be string enum', () => {
+  // ── qase_defect_create ────────────────────────────────────────────────
+  describe('qase_defect_create — severity should be string enum', () => {
     it('severity should be a string enum', () => {
-      const props = getSchemaProperties('qase_defect_upsert');
+      const props = getSchemaProperties('qase_defect_create');
       expect(props.severity?.type).toBe('string');
       expect(props.severity?.enum).toEqual(
         expect.arrayContaining(['blocker', 'critical', 'major', 'normal', 'minor', 'trivial']),
@@ -194,37 +194,37 @@ describe('Schema-API Contract Tests', () => {
     });
   });
 
-  // ── qase_run_upsert ───────────────────────────────────────────────────
-  describe('qase_run_upsert — field types', () => {
+  // ── qase_run_create ───────────────────────────────────────────────────
+  describe('qase_run_create — field types', () => {
     assertFieldsExist([
-      ['qase_run_upsert', 'title'],
-      ['qase_run_upsert', 'code'],
+      ['qase_run_create', 'title'],
+      ['qase_run_create', 'code'],
     ]);
   });
 
-  // ── qase_milestone_upsert ─────────────────────────────────────────────
-  describe('qase_milestone_upsert — field types', () => {
-    assertFieldsExist([['qase_milestone_upsert', 'title']]);
+  // ── qase_milestone_create ─────────────────────────────────────────────
+  describe('qase_milestone_create — field types', () => {
+    assertFieldsExist([['qase_milestone_create', 'title']]);
   });
 
-  // ── qase_suite_upsert ─────────────────────────────────────────────────
-  describe('qase_suite_upsert — field types', () => {
-    assertFieldsExist([['qase_suite_upsert', 'title']]);
+  // ── qase_suite_create ─────────────────────────────────────────────────
+  describe('qase_suite_create — field types', () => {
+    assertFieldsExist([['qase_suite_create', 'title']]);
   });
 
-  // ── qase_environment_upsert ───────────────────────────────────────────
-  describe('qase_environment_upsert — field types', () => {
-    assertFieldsExist([['qase_environment_upsert', 'title']]);
+  // ── qase_environment_create ───────────────────────────────────────────
+  describe('qase_environment_create — field types', () => {
+    assertFieldsExist([['qase_environment_create', 'title']]);
   });
 
-  // ── qase_plan_upsert ──────────────────────────────────────────────────
-  describe('qase_plan_upsert — field types', () => {
-    assertFieldsExist([['qase_plan_upsert', 'title']]);
+  // ── qase_plan_create ──────────────────────────────────────────────────
+  describe('qase_plan_create — field types', () => {
+    assertFieldsExist([['qase_plan_create', 'title']]);
   });
 
-  // ── qase_shared_step_upsert ───────────────────────────────────────────
-  describe('qase_shared_step_upsert — field types', () => {
-    assertFieldsExist([['qase_shared_step_upsert', 'title']]);
+  // ── qase_shared_step_create ───────────────────────────────────────────
+  describe('qase_shared_step_create — field types', () => {
+    assertFieldsExist([['qase_shared_step_create', 'title']]);
   });
 
   // ── qase_get ──────────────────────────────────────────────────────────
@@ -267,24 +267,24 @@ describe('Schema-API Contract Tests', () => {
   // ── Cross-cutting: required code field ───────────────────────────────
   describe('required code field across tools', () => {
     const toolsRequiringCode = [
-      'qase_case_upsert',
+      'qase_case_create',
       'qase_case_delete',
-      'qase_defect_upsert',
+      'qase_defect_create',
       'qase_defect_delete',
-      'qase_run_upsert',
+      'qase_run_create',
       'qase_run_complete',
       'qase_run_delete',
       'qase_result_record',
       'qase_result_delete',
-      'qase_suite_upsert',
+      'qase_suite_create',
       'qase_suite_delete',
-      'qase_milestone_upsert',
+      'qase_milestone_create',
       'qase_milestone_delete',
-      'qase_plan_upsert',
+      'qase_plan_create',
       'qase_plan_delete',
-      'qase_environment_upsert',
+      'qase_environment_create',
       'qase_environment_delete',
-      'qase_shared_step_upsert',
+      'qase_shared_step_create',
       'qase_shared_step_delete',
       'qase_attachment_upload',
     ];
@@ -320,8 +320,8 @@ describe('Tool Smoke Tests', () => {
     allToolNames = allTools.map((t) => t.name);
   });
 
-  // Peaks at 70 while the deprecated tools still run beside their replacements.
-  it('registers the whole catalogue, deprecated tools included', () => {
+  // 70 while the removed tools are still listed beside their replacements.
+  it('registers the whole catalogue, removed tools included', () => {
     expect(allTools.length).toBeGreaterThanOrEqual(25);
     expect(allTools.length).toBeLessThanOrEqual(70);
     console.error(
@@ -335,25 +335,25 @@ describe('Tool Smoke Tests', () => {
       'qase_get',
       'qql_search',
       'qql_help',
-      'qase_case_upsert',
+      'qase_case_create',
       'qase_case_bulk_create',
       'qase_case_delete',
-      'qase_run_upsert',
+      'qase_run_create',
       'qase_run_complete',
       'qase_run_delete',
       'qase_result_record',
       'qase_result_delete',
-      'qase_defect_upsert',
+      'qase_defect_create',
       'qase_defect_delete',
-      'qase_suite_upsert',
+      'qase_suite_create',
       'qase_suite_delete',
-      'qase_milestone_upsert',
+      'qase_milestone_create',
       'qase_milestone_delete',
-      'qase_plan_upsert',
+      'qase_plan_create',
       'qase_plan_delete',
-      'qase_shared_step_upsert',
+      'qase_shared_step_create',
       'qase_shared_step_delete',
-      'qase_environment_upsert',
+      'qase_environment_create',
       'qase_environment_delete',
       'qase_attachment_upload',
       'qase_attachment_delete',
@@ -376,10 +376,10 @@ describe('Tool Smoke Tests', () => {
       'qase_get',
       'qql_search',
       'qql_help',
-      'qase_case_upsert',
-      'qase_run_upsert',
+      'qase_case_create',
+      'qase_run_create',
       'qase_result_record',
-      'qase_defect_upsert',
+      'qase_defect_create',
       'qase_ci_report',
       'qase_triage_defect',
       'qase_regression_run',
@@ -392,7 +392,7 @@ describe('Tool Smoke Tests', () => {
       // core descriptions — sends the agent to each of these by name, and a
       // tool a client has not listed is a tool it cannot dispatch.
       'qase_case_bulk_create',
-      'qase_suite_upsert',
+      'qase_suite_create',
       'qase_run_complete',
     ];
     for (const name of expectedCore) {
@@ -405,13 +405,13 @@ describe('Tool Smoke Tests', () => {
     for (const name of [
       'qase_case_delete',
       'qase_suite_delete',
-      'qase_milestone_upsert',
+      'qase_milestone_create',
       'qase_milestone_delete',
-      'qase_plan_upsert',
+      'qase_plan_create',
       'qase_plan_delete',
-      'qase_shared_step_upsert',
+      'qase_shared_step_create',
       'qase_shared_step_delete',
-      'qase_environment_upsert',
+      'qase_environment_create',
       'qase_environment_delete',
       'qase_run_delete',
       'qase_result_delete',
@@ -426,7 +426,7 @@ describe('Tool Smoke Tests', () => {
   it('lists every tool from the start — nothing is hidden behind discovery', () => {
     const visibleTools = toolRegistry.getTools().map((t) => t.name);
     expect(visibleTools).toContain('qase_case_delete');
-    expect(visibleTools).toContain('qase_milestone_upsert');
+    expect(visibleTools).toContain('qase_milestone_create');
     expect(visibleTools).toHaveLength(toolRegistry.getDefinitions().length);
   });
 
@@ -470,7 +470,7 @@ describe('Tool Smoke Tests', () => {
   });
 
   it('every tool has a handler', () => {
-    for (const name of allToolNames) {
+    for (const name of allToolNames.filter((n) => !toolRegistry.getRemoval(n))) {
       const handler = toolRegistry.getHandler(name);
       expect(handler).toBeDefined();
       expect(typeof handler).toBe('function');

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.2]
+
+### Fixed
+
+- `qase_result_record` records one result passed at the top level (`case_id`, `status`, … beside `code` and `run_id`) instead of refusing it for a missing `results` array; passing both forms is refused.
+- Every tool that takes a project `code` also reads it from `project` or `project_code`, as `qase_get` and `qase_list` already did; a call without one is refused with "Project code is required" before reaching the API, instead of "Required parameter code was null or undefined".
+- `qase_list` takes `include` as a one-element list (`["cases"]`), which was refused with "Allowed: cases".
+- `qase_list` on runs takes `from_start_time` and `to_start_time` as a date, "YYYY-MM-DD HH:MM:SS" (UTC) or ISO 8601, converted to the unix seconds the API expects.
+- `qql_search` turns `now("-Nh")` with hours that are not whole days into the UTC time they mean; QQL's `now()` takes only days, weeks and months.
+- `qase_case_create` and `qase_case_bulk_create` name a required case custom field by its title when the API reports it only by id, and say how to pass it.
+- `qql_search` answers an empty one-word `~` search with where else to look: the entity's other text fields not already searched (`description`, `preconditions`, `postconditions` on a case; `actual_result` on a defect), a shorter stem, and fewer conditions.
+- The empty-phrase hint of 3.5.8 no longer fires on a query with two one-word `~` terms, where it read the text between them as a phrase.
+- A rate-limited call (429) no longer reads "exceeded.. Please try again later.", says how long to wait when the API sends `Retry-After`, and advises reading pages one after another rather than in parallel.
+
 ## [4.0.1]
 
 ### Fixed
@@ -118,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - a suite id on a case (`suite = 70`, `suite_id = 70`, `suiteTree = 70`, `suite in (…)`) → the suite's title, when no other suite in the project has the same title. Otherwise the query is sent as written and the hint explains the fix.
 
   The response carries `corrected_query` and `corrections`, so the agent sees what ran and learns the right form.
+
 - A rejected query is logged by its shape only (values replaced), so the remaining failures can be studied without logging user data.
 
 ## [3.5.1]
@@ -377,7 +392,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   **An HTTP `402 Payment Required` is now read as a plan refusal on its own**, without consulting the message at all. That is the status the Qase API already uses for plan gates elsewhere (`ApiCheckFeatureAccess` and the rest of that family), and the hosted connector's gate is moving onto it. Both paths — the 402 status and a 403 recognized by code or text — produce byte-identical wording, so the two cannot drift apart as the backend migrates. Until it does, the 403 path keeps carrying every refusal.
 
-  The two are told apart by the message text — `current plan`, `your plan`, `upgrade`, `plan tier` — and by a machine-readable `errorCode` of `plan_required` on the response body, which takes precedence when it is present. Today every such refusal is recognized by its text; the code is read so that a future API release can make the classification independent of the wording. The text pattern is deliberately narrow: a 403 on a *test* plan ("you do not have access to this test plan") is still a permissions error, and a test holds that line.
+  The two are told apart by the message text — `current plan`, `your plan`, `upgrade`, `plan tier` — and by a machine-readable `errorCode` of `plan_required` on the response body, which takes precedence when it is present. Today every such refusal is recognized by its text; the code is read so that a future API release can make the classification independent of the wording. The text pattern is deliberately narrow: a 403 on a _test_ plan ("you do not have access to this test plan") is still a permissions error, and a test holds that line.
 
 ## [2.7.2]
 
@@ -505,11 +520,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Entities were deleted without the confirmation the server thought it was asking for.** On the HTTP transports — that is, on the hosted connector — the destructive-action gate never worked. A client that does not declare the `elicitation` capability was waved straight through (`return true`), and a client that *does* declare it fared no better: the prompt was sent without a `relatedRequestId`, so the SDK routed it to the standalone SSE stream opened by `GET /mcp`, which MCP clients do not open. With no event store configured the request was dropped in silence, `elicitInput()` waited out its 60-second timeout, and the `catch` around it treated the timeout as a reason to proceed. Every deletion therefore either happened unasked, or froze for a minute and then happened unasked. The confirmation users did see in some clients came from the client's own `destructiveHint` gate, never from this server.
+- **Entities were deleted without the confirmation the server thought it was asking for.** On the HTTP transports — that is, on the hosted connector — the destructive-action gate never worked. A client that does not declare the `elicitation` capability was waved straight through (`return true`), and a client that _does_ declare it fared no better: the prompt was sent without a `relatedRequestId`, so the SDK routed it to the standalone SSE stream opened by `GET /mcp`, which MCP clients do not open. With no event store configured the request was dropped in silence, `elicitInput()` waited out its 60-second timeout, and the `catch` around it treated the timeout as a reason to proceed. Every deletion therefore either happened unasked, or froze for a minute and then happened unasked. The confirmation users did see in some clients came from the client's own `destructiveHint` gate, never from this server.
 
-  Three changes make the prompt arrive and make an unanswered prompt mean *no*: `confirmDestructiveAction()` now passes `relatedRequestId`, so the request travels on the stream of the very `tools/call` that triggered it; the streamable-http transport no longer sets `enableJsonResponse`, because a JSON response cannot carry a server→client request mid-call; and the gate is now fail-closed — it returns a reason (`declined`, `unsupported`, `undeliverable`) instead of a bare boolean, and only an explicit yes lets the deletion run.
+  Three changes make the prompt arrive and make an unanswered prompt mean _no_: `confirmDestructiveAction()` now passes `relatedRequestId`, so the request travels on the stream of the very `tools/call` that triggered it; the streamable-http transport no longer sets `enableJsonResponse`, because a JSON response cannot carry a server→client request mid-call; and the gate is now fail-closed — it returns a reason (`declined`, `unsupported`, `undeliverable`) instead of a bare boolean, and only an explicit yes lets the deletion run.
 
-  The prompt asks for no form fields. Accepting it *is* the confirmation, and the client's own decline button is the refusal — an extra "Confirm deletion" checkbox inside the form (which is what this originally sent) only produced false refusals: people accepted the dialog, left the box at its default `false`, and were told they had declined. Verified against Claude Code, which does declare the `elicitation` capability.
+  The prompt asks for no form fields. Accepting it _is_ the confirmation, and the client's own decline button is the refusal — an extra "Confirm deletion" checkbox inside the form (which is what this originally sent) only produced false refusals: people accepted the dialog, left the box at its default `false`, and were told they had declined. Verified against Claude Code, which does declare the `elicitation` capability.
 
   A refusal explains itself. `unsupported` (the client cannot be asked) and `undeliverable` (the prompt went unanswered) come back with `isError: true` and say what to do about it; a plain `declined` does not, because a human saying no is a decision rather than a failure. Clients that cannot be asked are refused in milliseconds instead of hanging for a minute.
 
@@ -526,7 +541,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Per-producer attribution.** An integration built on top of this server can now say not only *who* it is but *which of its parts* made the call — a skill, a slash command, an agent — and where that call sits in the run. Two hidden arguments carry it: `_qase_integration` (`<name>/<version>`, the same marker the session header takes) and `_qase_producer` (`<producer>/<seq>/<entrypoint>`, entrypoint being one of `skill`, `command`, `agent`). They become three headers on the outbound Qase API request, beside the existing pair: `X-MCP-Integration-Producer`, `X-MCP-Integration-Seq`, `X-MCP-Integration-Entrypoint`.
+- **Per-producer attribution.** An integration built on top of this server can now say not only _who_ it is but _which of its parts_ made the call — a skill, a slash command, an agent — and where that call sits in the run. Two hidden arguments carry it: `_qase_integration` (`<name>/<version>`, the same marker the session header takes) and `_qase_producer` (`<producer>/<seq>/<entrypoint>`, entrypoint being one of `skill`, `command`, `agent`). They become three headers on the outbound Qase API request, beside the existing pair: `X-MCP-Integration-Producer`, `X-MCP-Integration-Seq`, `X-MCP-Integration-Entrypoint`.
 
   The arguments travel in the call rather than in a header because a header cannot vary per call — the HTTP transport captures the integration marker once, when the session opens, and one session runs many producers in sequence. They are deliberately absent from every tool's input schema: they are not parameters, and no model should be asked to supply them. Both are stripped before the tool handler runs.
 
@@ -768,6 +783,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 #### Core Infrastructure
+
 - Initial release of Qase MCP Server
 - Full TypeScript implementation with strict type checking
 - Comprehensive error handling with user-friendly messages
@@ -779,77 +795,95 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Entity Operations (83 tools total)
 
 **Projects Management** (6 tools)
+
 - List, get, create, and delete projects
 - Grant and revoke project access
 
 **Test Cases** (8 tools)
+
 - Full CRUD operations for test cases
 - Bulk creation support
 - External issue integration (Jira, GitHub, etc.)
 - Support for test steps, attachments, and custom fields
 
 **Test Suites** (5 tools)
+
 - Hierarchical suite organization
 - Full CRUD operations
 
 **Test Runs** (7 tools)
+
 - Create and manage test runs
 - Complete runs and track progress
 - Public link sharing support
 
 **Test Results** (6 tools)
+
 - Record test execution results
 - Bulk result creation for performance
 - Step-by-step execution tracking
 - Attachment and stacktrace support
 
 **Test Plans** (5 tools)
+
 - Define and manage test plans
 - Link test cases to plans
 
 **Defects** (7 tools)
+
 - Full defect lifecycle management
 - Severity and status tracking
 - Resolution workflow
 
 **Milestones** (5 tools)
+
 - Sprint and release organization
 - Due date tracking
 
 **Environments** (5 tools)
+
 - Test environment configuration
 - Link runs to environments
 
 **Shared Steps** (5 tools)
+
 - Reusable test step definitions
 - Cross-case step sharing
 
 **Shared Parameters** (5 tools)
+
 - Data-driven testing support
 - Reusable test data parameters
 
 **Attachments** (4 tools)
+
 - File upload and management
 - Base64 encoding support
 
 **Authors** (2 tools)
+
 - Author information retrieval
 
 **Custom Fields** (5 tools)
+
 - Custom metadata definitions
 - Support for multiple field types
 
 **System Fields** (1 tool)
+
 - System field configuration viewing
 
 **Configurations** (3 tools)
+
 - Browser, OS, device configurations
 - Configuration group management
 
 **Users** (2 tools)
+
 - User information retrieval
 
 #### QQL (Qase Query Language) Support
+
 - `qql_search` tool for powerful cross-project queries
 - `qql_help` tool with comprehensive syntax documentation
 - QQL query builder utility for programmatic query construction
@@ -862,6 +896,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Tests by author/milestone
 
 #### Testing & Quality
+
 - 72 unit tests with Jest
 - 82.48% code coverage
 - Comprehensive test coverage for:
@@ -873,6 +908,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mock utilities for testing
 
 #### Development Tools
+
 - ESLint configuration with TypeScript support
 - Prettier code formatting
 - MCP Inspector integration for debugging
@@ -880,6 +916,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test coverage reporting
 
 #### Documentation
+
 - Comprehensive README with installation guides
 - Integration instructions for:
   - Claude Desktop

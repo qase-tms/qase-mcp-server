@@ -128,6 +128,7 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
 /** Checked here, not by the schema, like the filters. */
 function checkInclude(name: string, entity: ListEntity, include: unknown): string | undefined {
   if (include === undefined) return undefined;
+  if (Array.isArray(include) && include.length === 1) include = include[0];
   const allowed = entity.include ?? [];
   if (typeof include !== 'string' || !allowed.includes(include)) {
     throw new ToolExecutionError(

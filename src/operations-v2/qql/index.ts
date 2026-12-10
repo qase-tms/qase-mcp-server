@@ -176,7 +176,7 @@ const GetQqlHelpSchema = z.object({
  * so a phrase of keywords finds only records with those words in that order.
  */
 function phraseHint(query: string): string | undefined {
-  const m = /([A-Za-z_][\w.]*)\s*~\s*"([^"]*\S\s+\S[^"]*)"/.exec(query);
+  const m = /([A-Za-z_][\w.]*)\s*~\s*"([^"]*[^"\s]\s+[^"\s][^"]*)"/.exec(query);
   if (!m) return undefined;
   const words = m[2].trim().split(/\s+/).slice(0, 4);
   const split = words.map((w) => `${m[1]} ~ "${w}"`).join(' and ');
@@ -184,6 +184,45 @@ function phraseHint(query: string): string | undefined {
     `\`~\` matches "${m[2]}" as one phrase, exactly as written (case aside). ` +
     `To find the words anywhere in the field, split it: ${split}.`
   );
+}
+
+/** Free-text fields per entity, in QQL's names. */
+const TEXT_FIELDS: Record<string, string[]> = {
+  case: ['title', 'description', 'preconditions', 'postconditions'],
+  defect: ['title', 'actual_result'],
+  run: ['title', 'description'],
+  plan: ['title', 'description'],
+  requirement: ['title', 'description'],
+};
+
+/**
+ * An empty one-word `~` is where agents most often gave up (2026-12-07..10):
+ * they retried other words in the same field rather than other fields. The word
+ * is called absent only when no other condition could have emptied the result.
+ */
+function wordHint(query: string): string | undefined {
+  const terms = [...query.matchAll(/([A-Za-z_][\w.]*)\s*~\s*"([^"\s]+)"/g)];
+  if (!terms.length) return undefined;
+  const [, field, word] = terms[0];
+  const searched = new Set(terms.filter((t) => t[2] === word).map((t) => t[1].toLowerCase()));
+  const entity = /entity\s*=\s*"(\w+)"/i.exec(query)?.[1]?.toLowerCase() ?? '';
+  const others = (TEXT_FIELDS[entity] ?? []).filter((f) => !searched.has(f.toLowerCase()));
+  const rest = query
+    .replace(/([A-Za-z_][\w.]*)\s*~\s*"[^"]*"/g, '')
+    .replace(/\b(?:entity|project)\s*(?:=|in)\s*(?:"[^"]*"|\[[^\]]*\]|\([^)]*\))/gi, '')
+    .replace(/\b(?:and|or)\b|[()\s]/gi, '');
+  const sameWord = terms.every((t) => t[2] === word);
+  const lead =
+    rest === '' && sameWord
+      ? `Nothing has "${word}" in ${[...new Set(terms.map((t) => t[1]))].join(' or ')}.`
+      : `No match for ${field} ~ "${word}" with these conditions.`;
+  const elsewhere = others.map((f) => f + ' ~ "' + word + '"').join(' or ');
+  const tips = [
+    ...(others.length ? [`another field (${elsewhere})`] : []),
+    'a shorter stem, since `~` matches a substring',
+    'fewer conditions, such as no project, to see whether it exists elsewhere',
+  ];
+  return `${lead} Try ${tips.join('; ')}.`;
 }
 
 function renderSearch(
@@ -303,7 +342,7 @@ async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
       const r = response.data.result;
       const total = r?.total ?? 0;
       noteQuery('qql', query, 'ok', startedAt, total);
-      const hint = total === 0 ? phraseHint(query) : undefined;
+      const hint = total === 0 ? (phraseHint(query) ?? wordHint(query)) : undefined;
       return renderSearch(query, corrections, total, r?.entities ?? [], hint);
     },
     (error) => {

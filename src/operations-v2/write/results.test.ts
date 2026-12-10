@@ -122,6 +122,25 @@ describe('qase_result_record — routing', () => {
     expect(mockCreateResult).not.toHaveBeenCalled();
     expect(result).toEqual({ success: true, count: 3 });
   });
+
+  // Seen in the logs (2026-12-09): one result's fields at the top level, retried up to five times.
+  it('records one result passed at the top level, without `results`', async () => {
+    await invoke({ code: 'DEMO', run_id: 7, case_id: 12, status: 'failed', comment: 'boom' });
+
+    expect(mockCreateResult).toHaveBeenCalledTimes(1);
+    expect(mockCreateResult.mock.calls[0][2]).toMatchObject({
+      testops_ids: [12],
+      execution: { status: 'failed' },
+      message: 'boom',
+    });
+  });
+
+  it('refuses top-level result fields next to `results`', async () => {
+    await expect(
+      invoke({ code: 'DEMO', run_id: 7, status: 'failed', results: passing(1) }),
+    ).rejects.toThrow(/either/i);
+    expect(mockCreateResult).not.toHaveBeenCalled();
+  });
 });
 
 describe('qase_result_record — validation', () => {

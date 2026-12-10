@@ -323,6 +323,23 @@ describe('Error Utilities', () => {
       expect(formatted).toContain('Rate limit exceeded');
     });
 
+    // Seen in the logs (2026-12-08): "API rate limit exceeded.. Please try again later."
+    it('says how long to wait on a 429, without a doubled full stop', () => {
+      const error = {
+        response: {
+          status: 429,
+          data: { message: 'API rate limit exceeded.' },
+          headers: { 'retry-after': '12' },
+        },
+        message: 'Request failed',
+        isAxiosError: true,
+      } as unknown as AxiosError;
+
+      expect(formatApiError(error)).toBe(
+        'Rate limit exceeded: API rate limit exceeded. Retry after 12s.',
+      );
+    });
+
     it('should format server error (500)', () => {
       const error = {
         response: {
@@ -531,6 +548,12 @@ describe('Error Utilities', () => {
     it('should create error with rate limit suggestion', () => {
       const error = createToolError('Rate limit exceeded: Too many requests');
       expect(error.suggestion).toContain('Wait');
+    });
+
+    it('tells an agent paging in parallel to read larger pages one after another', () => {
+      const error = createToolError('Rate limit exceeded: API rate limit exceeded.');
+      expect(error.suggestion).toMatch(/parallel/);
+      expect(error.suggestion).toMatch(/limit 100/);
     });
 
     it('should create error with server error suggestion', () => {

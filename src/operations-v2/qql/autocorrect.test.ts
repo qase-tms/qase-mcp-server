@@ -5,7 +5,7 @@
  * live workspace (DEVX, 2026-12-02).
  */
 
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { setTestEnv } from '../../utils/test-helpers.js';
 
 setTestEnv();
@@ -367,13 +367,42 @@ describe('correctSyntax — values (3.5.6)', () => {
   it.each([
     // An offset changes the instant; QQL takes no zone, so it is left for the hint.
     'entity = "case" and updated >= "2026-11-01T00:00:00+03:00"',
-    // Hours that are not whole days have no day form.
-    'entity = "result" and ended >= now("-6h")',
     'entity = "case" and title ~ "runId = \\"12\\" at 2026-11-01T00:00:00Z"',
     'entity = "case" and project = "P" and title ~ "entity = case"',
     'entity = "case" and project = "P" and status = Actual',
   ])('leaves %s alone', (q) => {
     expect(correctSyntax(q)).toEqual({ query: q, corrections: [] });
+  });
+});
+
+// Seen in the logs (2026-12-09): now("-30h"), now("-3h"), now("-1h"). QQL compares to the second (DEVX/CVT, 2026-12-10).
+describe('correctSyntax — hours that are not whole days', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-10T12:34:56.789Z') });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    [
+      'entity = "result" and ended >= now("-6h")',
+      'entity = "result" and ended >= "2026-12-10 06:34:56"',
+    ],
+    [
+      'entity = "run" and started >= now( "-30h" )',
+      'entity = "run" and started >= "2026-12-09 06:34:56"',
+    ],
+  ])('turns %s into the UTC time', (from, to) => {
+    const r = correctSyntax(from);
+    expect(r.query).toBe(to);
+    expect(r.corrections.map((c) => c.kind)).toEqual(['relative_date']);
+  });
+
+  it('keeps whole days as days', () => {
+    expect(correctSyntax('entity = "result" and ended >= now("-24h")').query).toBe(
+      'entity = "result" and ended >= now("-1d")',
+    );
   });
 });
 

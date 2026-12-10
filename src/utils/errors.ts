@@ -170,8 +170,11 @@ export function formatApiError(error: unknown): string {
         return `Invalid request: ${message}`;
       case 422:
         return `Validation error: ${message}`;
-      case 429:
-        return `Rate limit exceeded: ${message}. Please try again later.`;
+      case 429: {
+        const wait = Number(axiosError.response?.headers?.['retry-after']);
+        const after = wait > 0 ? ` Retry after ${wait}s.` : ' Please try again later.';
+        return `Rate limit exceeded: ${String(message ?? '').replace(/\.+$/, '')}.${after}`;
+      }
       case 507:
         return `Insufficient storage: ${message}. The Qase team account has no free space left for attachments.`;
       case 500:
@@ -334,7 +337,11 @@ function getSuggestionForError(error: string, context?: string): string | undefi
 
   // Rate limiting
   if (lowerError.includes('rate limit') || lowerError.includes('429')) {
-    return 'Wait a moment and try again, or reduce the frequency of requests.';
+    return (
+      'Wait a moment before retrying, and do not page through a list in parallel: read the ' +
+      'pages one after another with limit 100, narrowed by filters (a run, a status, a time ' +
+      'range) so fewer pages are needed.'
+    );
   }
 
   // Server errors

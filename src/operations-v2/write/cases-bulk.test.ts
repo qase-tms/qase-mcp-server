@@ -9,10 +9,13 @@ setTestEnv();
 
 const mockBulk = jest.fn();
 const mockCreateCase = jest.fn();
+const mockGetCustomFields = jest.fn();
 
 jest.mock('../../client/index.js', () => ({
   getApiClient: () => ({
     cases: { bulk: mockBulk, createCase: mockCreateCase },
+    customFieldsV2: { getCustomFieldsV2: mockGetCustomFields },
+    customFields: {},
   }),
 }));
 
@@ -182,7 +185,9 @@ describe('qase_case_bulk_create — enum normalisation', () => {
   it('refuses an unknown value before the API, naming the case and the labels', async () => {
     await expect(
       invoke({ code: 'DEMO', cases: [{ title: 'A' }, { title: 'B', priority: 'urgent' }] }),
-    ).rejects.toThrow(/cases\.1\.priority: "urgent" is not a value of this workspace\. Use one of: high, medium, low/);
+    ).rejects.toThrow(
+      /cases\.1\.priority: "urgent" is not a value of this workspace\. Use one of: high, medium, low/,
+    );
     expect(mockBulk).not.toHaveBeenCalled();
   });
 });
@@ -275,5 +280,60 @@ describe('qase_case_bulk_create — parameters', () => {
 
     expect(sentCases()[0].parameters).toEqual([{ title: 'os', values: ['mac'] }]);
     expect(sentCases()[1]).not.toHaveProperty('parameters');
+  });
+});
+
+// Seen in the logs (2026-12-09): the API names a required field only by its id.
+describe('qase_case_bulk_create — required custom fields', () => {
+  const required = (ids: number[]) =>
+    Promise.reject({
+      isAxiosError: true,
+      message: 'Request failed',
+      response: {
+        status: 422,
+        data: {
+          message: 'This custom field is required',
+          errors: Object.fromEntries(
+            ids.map((id) => [`custom_field.${id}`, ['This custom field is required']]),
+          ),
+        },
+      },
+    });
+
+  beforeEach(() => {
+    mockGetCustomFields.mockReset().mockImplementation(() =>
+      Promise.resolve({
+        data: {
+          result: {
+            total: 2,
+            entities: [
+              { id: 49, title: 'Component' },
+              { id: 50, title: 'Team' },
+            ],
+          },
+        },
+      }),
+    );
+  });
+
+  it('names each required field by its title and says how to pass it', async () => {
+    mockBulk.mockImplementation(() => required([49, 50]));
+
+    const error = (await invoke({ code: 'DEMO', cases: [{ title: 'A' }] }).catch(
+      (e: unknown) => e,
+    )) as { message: string; suggestion?: string };
+
+    expect(error.message).toMatch(/^Validation error/);
+    expect(error.suggestion).toContain('"Component" (49), "Team" (50)');
+    expect(error.suggestion).toContain('custom_field');
+  });
+
+  it('keeps the API error when the field titles cannot be read', async () => {
+    mockBulk.mockImplementation(() => required([49]));
+    mockGetCustomFields.mockImplementation(() => Promise.reject(new Error('down')));
+
+    await expect(invoke({ code: 'DEMO', cases: [{ title: 'A' }] })).rejects.toThrow(
+      /custom_field\.49/,
+    );
   });
 });

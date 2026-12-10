@@ -118,7 +118,7 @@ Deprecated in 3.4.0, stopped running in 4.0.0, and left the tool list in 4.1.0. 
 | `qase_environment_upsert` | `qase_environment_create` / `qase_environment_update` |
 | `qase_custom_field_upsert` | `qase_custom_field_create` / `qase_custom_field_update` |
 | `qase_review_list` | `qase_list` with `entity: "review"` (same filters) |
-| `qase_api` | the dedicated tool for the endpoint — `qase_list`, `qase_get`, a `_create` / `_update` / `_delete` tool, or one of the tools added in 3.4.0. Each `qase_api` answer names the tool for the route it was called with; an endpoint no tool covers is no longer reachable through this server. |
+| `qase_api` | the dedicated tool for the endpoint — `qase_list`, `qase_get`, a `_create` / `_update` / `_delete` tool, or one of the tools added in 3.4.0. An endpoint no tool covers is not reachable through this server. |
 
 ## Meta
 

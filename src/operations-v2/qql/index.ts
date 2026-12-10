@@ -197,23 +197,32 @@ const TEXT_FIELDS: Record<string, string[]> = {
 
 /**
  * An empty one-word `~` is where agents most often gave up (2026-12-07..10):
- * they retried other words in the same field rather than other fields.
+ * they retried other words in the same field rather than other fields. The word
+ * is called absent only when no other condition could have emptied the result.
  */
 function wordHint(query: string): string | undefined {
   const terms = [...query.matchAll(/([A-Za-z_][\w.]*)\s*~\s*"([^"\s]+)"/g)];
   if (!terms.length) return undefined;
   const [, field, word] = terms[0];
-  const searched = new Set(terms.map((t) => t[1].toLowerCase()));
+  const searched = new Set(terms.filter((t) => t[2] === word).map((t) => t[1].toLowerCase()));
   const entity = /entity\s*=\s*"(\w+)"/i.exec(query)?.[1]?.toLowerCase() ?? '';
   const others = (TEXT_FIELDS[entity] ?? []).filter((f) => !searched.has(f.toLowerCase()));
+  const rest = query
+    .replace(/([A-Za-z_][\w.]*)\s*~\s*"[^"]*"/g, '')
+    .replace(/\b(?:entity|project)\s*(?:=|in)\s*(?:"[^"]*"|\[[^\]]*\]|\([^)]*\))/gi, '')
+    .replace(/\b(?:and|or)\b|[()\s]/gi, '');
+  const sameWord = terms.every((t) => t[2] === word);
+  const lead =
+    rest === '' && sameWord
+      ? `Nothing has "${word}" in ${[...new Set(terms.map((t) => t[1]))].join(' or ')}.`
+      : `No match for ${field} ~ "${word}" with these conditions.`;
+  const elsewhere = others.map((f) => f + ' ~ "' + word + '"').join(' or ');
   const tips = [
-    ...(others.length
-      ? [`another field (${others.map((f) => `${f} ~ "${word}"`).join(' or ')})`]
-      : []),
+    ...(others.length ? [`another field (${elsewhere})`] : []),
     'a shorter stem, since `~` matches a substring',
     'fewer conditions, such as no project, to see whether it exists elsewhere',
   ];
-  return `Nothing has "${word}" in ${field}. Try ${tips.join('; ')}.`;
+  return `${lead} Try ${tips.join('; ')}.`;
 }
 
 function renderSearch(

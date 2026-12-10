@@ -149,8 +149,24 @@ describe('qql_search — empty result with a one-word ~', () => {
 
   it('does not offer a field the query already searches', async () => {
     const h = await hint('entity = "case" and (title ~ "login" or description ~ "login")');
+    expect(h).toMatch(/^Nothing has "login" in title or description\./);
     expect(h).not.toContain('description ~ "login"');
     expect(h).toContain('preconditions ~ "login"');
+  });
+
+  it('says the word is absent only when nothing else could have emptied the result', async () => {
+    expect(await hint('entity = "case" and project = "P" and title ~ "login"')).toMatch(
+      /^Nothing has "login" in title\./,
+    );
+    const h = await hint('entity = "case" and status = "Draft" and title ~ "login"');
+    expect(h).toMatch(/^No match for title ~ "login" with these conditions\./);
+    expect(h).not.toContain('Nothing has');
+  });
+
+  it('still offers a field another term searched for a different word', async () => {
+    const h = await hint('entity = "case" and title ~ "login" and description ~ "oauth"');
+    expect(h).toMatch(/^No match for title ~ "login" with these conditions\./);
+    expect(h).toContain('description ~ "login"');
   });
 
   it("offers each entity's own text fields", async () => {

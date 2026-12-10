@@ -44,10 +44,30 @@ const DeleteSchema = z.object({
   hash: z.string().min(1).describe('Result hash to delete'),
 });
 
+const RESULT_FIELDS = new Set(Object.keys(ResultInputSchema.shape));
+
+/** Agents send one result's fields beside code and run_id; that is a batch of one. */
+function wrapSingle(rawArgs: unknown): unknown {
+  if (!rawArgs || typeof rawArgs !== 'object') return rawArgs;
+  const args = rawArgs as Record<string, unknown>;
+  const single = Object.keys(args).filter((k) => RESULT_FIELDS.has(k));
+  if (single.length === 0) return rawArgs;
+  if (args.results !== undefined) {
+    throw createToolError(
+      `Pass either \`results\` or one result's fields (${single.join(', ')}), not both.`,
+      CONTEXT,
+    );
+  }
+  const rest: Record<string, unknown> = {};
+  const result: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(args)) (RESULT_FIELDS.has(k) ? result : rest)[k] = v;
+  return { ...rest, results: [result] };
+}
+
 async function record(rawArgs: unknown) {
   // Tool handlers get raw MCP arguments — the registry only turns the schema
   // into JSON Schema for the protocol, so an oversized batch has to fail here.
-  const parsed = RecordSchema.safeParse(rawArgs);
+  const parsed = RecordSchema.safeParse(wrapSingle(rawArgs));
   if (!parsed.success) throw invalidArguments(parsed.error.issues, CONTEXT);
 
   const client = getApiClient();

@@ -4,6 +4,7 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
+import { withRequiredFieldNames } from './required-fields.js';
 import {
   CaseFieldsSchema,
   PARAMETERS_HELP,
@@ -59,15 +60,9 @@ async function handler(rawArgs: unknown) {
   const client = getApiClient();
   const result = await toResultAsync(client.cases.bulk(code, { cases: normalized } as any));
 
-  return result.match(
-    (r) => {
-      const ids: number[] = r.data.result?.ids ?? [];
-      return { created: ids.length, ids };
-    },
-    (e) => {
-      throw createToolError(e, CONTEXT);
-    },
-  );
+  if (result.isErr()) throw await withRequiredFieldNames(client, result.error, CONTEXT);
+  const ids: number[] = result.value.data.result?.ids ?? [];
+  return { created: ids.length, ids };
 }
 
 toolRegistry.register({

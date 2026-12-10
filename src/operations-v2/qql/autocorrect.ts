@@ -391,6 +391,16 @@ function correctValues(query: string): Corrected {
     kinds.add(fix.kind);
   }
 
+  // now() takes no hours, so hours that are not whole days become the UTC time they mean.
+  for (const m of masked.matchAll(/now\(\s*"\s*"\s*\)/gi)) {
+    const hours = /"-(\d+)h"/.exec(query.slice(m.index, m.index + m[0].length))?.[1];
+    if (!hours || Number(hours) % 24 === 0) continue;
+    const at = new Date(Date.now() - Number(hours) * 3600_000);
+    const text = `"${at.toISOString().slice(0, 19).replace('T', ' ')}"`;
+    edits.push({ at: m.index, length: m[0].length, text });
+    kinds.add('relative_date');
+  }
+
   for (const m of masked.matchAll(/(?<![\w.])(entity|project)(\s*!?=\s*)([a-z]\w*)(?![\w(])/gi)) {
     if (/^(?:and|or|not|in|is)$/i.test(m[3])) continue;
     const isEntity = m[1].toLowerCase() === 'entity';
@@ -406,7 +416,8 @@ function correctValues(query: string): Corrected {
 
   const TEXT: Record<string, string> = {
     datetime_format: 'ISO date-time → "YYYY-MM-DD HH:MM:SS": QQL rejects the T and zone forms.',
-    relative_date: 'now() in hours → days: now() takes d, w and m only.',
+    relative_date:
+      'now() in hours → days, or the UTC time when not whole days: now() takes d, w and m only.',
     unquoted_value: 'Quoted the entity or project: QQL needs strings in double quotes.',
     quoted_number: 'Unquoted the id: id, runId and caseId are numbers.',
   };

@@ -107,6 +107,16 @@ const endTime = z
   })
   .describe('a UTC time as "YYYY-MM-DD HH:MM:SS"; a date, ISO 8601 or unix seconds are converted');
 
+const startTime = z
+  .union([z.string(), num])
+  .transform((v, ctx) => {
+    const text = toApiDateTime(v);
+    const seconds = text === undefined ? NaN : Date.parse(text.replace(' ', 'T') + 'Z') / 1000;
+    if (Number.isNaN(seconds)) ctx.addIssue({ code: 'custom', message: 'unreadable date' });
+    return seconds;
+  })
+  .describe('unix seconds; a date, "YYYY-MM-DD HH:MM:SS" (UTC) or ISO 8601 are converted');
+
 /** One page out of the API's `{ total, filtered, entities }` envelope. */
 async function page(request: Promise<{ data: { result?: any } }>): Promise<Page> {
   const result = (await request).data.result ?? {};
@@ -179,8 +189,8 @@ export const LIST_ENTITIES = {
       status: str,
       milestone: num,
       environment: num,
-      from_start_time: num,
-      to_start_time: num,
+      from_start_time: startTime,
+      to_start_time: startTime,
     },
     defaultFields: ['id', 'title', 'status_text', 'start_time', 'end_time', 'stats'],
     include: ['cases'],

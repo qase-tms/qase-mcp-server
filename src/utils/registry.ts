@@ -10,6 +10,35 @@
  */
 import { Tool, ToolAnnotations } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { ToolExecutionError } from './errors.js';
+
+const CODE_ALIASES = ['project', 'project_code'];
+
+/**
+ * Agents name the project code `project` or `project_code` on any tool, and a
+ * call without it reached the API client as "Required parameter code was null".
+ */
+function withProjectCode(handler: ToolHandler, inputSchema: Record<string, unknown>): ToolHandler {
+  const properties = (inputSchema.properties ?? {}) as Record<string, unknown>;
+  if (!('code' in properties)) return handler;
+  const aliases = CODE_ALIASES.filter((a) => !(a in properties));
+  const required = ((inputSchema.required as string[] | undefined) ?? []).includes('code');
+  return async (args) => {
+    let call = args;
+    if (call?.code === undefined) {
+      const alias = aliases.find((a) => typeof call?.[a] === 'string');
+      if (alias) {
+        const { [alias]: code, ...rest } = call;
+        call = { ...rest, code };
+      } else if (required) {
+        throw new ToolExecutionError(
+          'Project code is required: pass `code`, the project code such as "DEMO".',
+        );
+      }
+    }
+    return handler(call);
+  };
+}
 
 /**
  * Tool handler function type
@@ -310,8 +339,7 @@ export class ToolRegistry {
       ...(outputSchema && { outputSchema }),
     });
 
-    // Store handler function
-    this.handlers.set(name, handler);
+    this.handlers.set(name, withProjectCode(handler, inputSchema));
     if (help) this.help.set(name, help);
     this.effects.set(name, effect);
     if (confirmation) this.confirmations.set(name, confirmation);

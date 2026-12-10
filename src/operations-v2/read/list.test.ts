@@ -401,6 +401,13 @@ describe('qase_list include', () => {
     expect(api.cases.getCases.mock.calls[0][12]).toBe('external_issues');
   });
 
+  // Seen in the logs (2026-12-09): the include as a one-element list, refused as "Allowed: cases".
+  it('takes include as a one-element list', async () => {
+    api.runs = { getRuns: endpoint(rows(1), 1, 7) };
+    await list({ entity: 'run', code: 'DEMO', order: 'oldest', include: ['cases'] });
+    expect(api.runs.getRuns.mock.calls[0][9]).toBe('cases');
+  });
+
   it('refuses include on an entity whose list has none', async () => {
     api.suites = { getSuites: endpoint(rows(1)) };
     await expect(list({ entity: 'suite', code: 'DEMO', include: 'cases' })).rejects.toThrow(
@@ -470,6 +477,24 @@ describe('qase_list result end-time filters', () => {
     });
     const call = api.results.getResults.mock.calls[0];
     expect([call[6], call[7]]).toEqual([sent, sent]);
+  });
+
+  // The run list takes unix seconds; agents pass dates (seen 2026-12-09).
+  it.each([
+    ['2026-12-01', 1796083200],
+    ['2026-12-01 00:00:00', 1796083200],
+    ['2026-12-01T03:00:00+03:00', 1796083200],
+    [1796083200, 1796083200],
+  ])('sends run from_start_time %j as %j', async (given, sent) => {
+    api.runs = { getRuns: endpoint(rows(1), 1, 7) };
+    await list({
+      entity: 'run',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { from_start_time: given, to_start_time: given },
+    });
+    const call = api.runs.getRuns.mock.calls[0];
+    expect([call[5], call[6]]).toEqual([sent, sent]);
   });
 
   it('refuses a date it cannot read and says the format', async () => {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getApiClient } from '../../client/index.js';
 import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
+import { withRequiredFieldNames } from './required-fields.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { changesOf } from './update-guard.js';
 import { normalizeCaseEnums } from '../../utils/case-enums.js';
@@ -41,15 +42,12 @@ async function toApiFields(data: Record<string, unknown>) {
 
 export async function createCase(args: z.infer<typeof CreateSchema>) {
   const { code, ...data } = args;
+  const client = getApiClient();
   const result = await toResultAsync(
-    getApiClient().cases.createCase(code, (await toApiFields(data)) as any),
+    client.cases.createCase(code, (await toApiFields(data)) as any),
   );
-  return result.match(
-    (r) => r.data.result,
-    (e) => {
-      throw createToolError(e, 'case operation');
-    },
-  );
+  if (result.isErr()) throw await withRequiredFieldNames(client, result.error, 'case operation');
+  return result.value.data.result;
 }
 
 export async function updateCase(args: z.infer<typeof UpdateSchema>) {

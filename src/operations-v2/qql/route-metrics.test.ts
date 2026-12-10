@@ -120,13 +120,42 @@ describe('qql_search — empty result with a multi-word ~', () => {
     expect(r.content[0].text).toContain('title ~ "login" and title ~ "valid"');
   });
 
-  it('says nothing for a one-word ~ or when something was found', async () => {
-    expect(
-      (await run('entity = "case" and title ~ "login"')).structuredContent.hint,
-    ).toBeUndefined();
+  it('says nothing when something was found', async () => {
     mockSearch.mockResolvedValue({ data: { result: { total: 1, entities: [{ id: 1 }] } } });
     expect(
       (await run('entity = "case" and title ~ "login valid"')).structuredContent.hint,
     ).toBeUndefined();
+  });
+});
+
+// One-word `~` came back empty in 38% of searches (2026-12-07..10), and a third of those
+// episodes ended there: agents retried other words in the same field instead of other fields.
+describe('qql_search — empty result with a one-word ~', () => {
+  beforeEach(() => {
+    mockSearch.mockReset().mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+  });
+  type Out = { structuredContent: { hint?: string } };
+  const hint = async (query: string) =>
+    ((await toolRegistry.getHandler('qql_search')!({ query })) as Out).structuredContent.hint;
+
+  it('suggests the other text fields of a case, a shorter stem and fewer conditions', async () => {
+    const h = await hint('entity = "case" and project = "P" and title ~ "logging"');
+    expect(h).toContain('description ~ "logging"');
+    expect(h).toContain('preconditions ~ "logging"');
+    expect(h).not.toContain('title ~ "logging" or');
+    expect(h).toMatch(/shorter/);
+    expect(h).toMatch(/project/);
+  });
+
+  it('does not offer a field the query already searches', async () => {
+    const h = await hint('entity = "case" and (title ~ "login" or description ~ "login")');
+    expect(h).not.toContain('description ~ "login"');
+    expect(h).toContain('preconditions ~ "login"');
+  });
+
+  it("offers each entity's own text fields", async () => {
+    const h = await hint('entity = "defect" and title ~ "crash"');
+    expect(h).toContain('actual_result ~ "crash"');
+    expect(h).not.toContain('description');
   });
 });

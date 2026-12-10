@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `qase_list` on runs takes `from_start_time` and `to_start_time` as a date, "YYYY-MM-DD HH:MM:SS" (UTC) or ISO 8601, converted to the unix seconds the API expects.
 - `qql_search` turns `now("-Nh")` with hours that are not whole days into the UTC time they mean; QQL's `now()` takes only days, weeks and months.
 - `qase_case_create` and `qase_case_bulk_create` name a required case custom field by its title when the API reports it only by id, and say how to pass it.
+- `qql_search` answers an empty one-word `~` search with where else to look: the entity's other text fields not already searched (`description`, `preconditions`, `postconditions` on a case; `actual_result` on a defect), a shorter stem, and fewer conditions.
+- The empty-phrase hint of 3.5.8 no longer fires on a query with two one-word `~` terms, where it read the text between them as a phrase.
 - A rate-limited call (429) no longer reads "exceeded.. Please try again later.", says how long to wait when the API sends `Retry-After`, and advises reading pages one after another rather than in parallel.
 
 ## [4.0.1]

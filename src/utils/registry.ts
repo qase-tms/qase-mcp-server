@@ -110,9 +110,8 @@ export interface OutputSchema {
  *   (a result that updates its case) — the worst case of both, so destructive
  *   and not idempotent.
  * - `delete`: removes records.
- * - `any`: the generic API escape hatch, which can do all of the above.
  */
-export type ToolEffect = 'read' | 'create' | 'update' | 'upsert' | 'delete' | 'any';
+export type ToolEffect = 'read' | 'create' | 'update' | 'upsert' | 'delete';
 
 /**
  * Whether the server itself asks a person before the call runs.
@@ -155,30 +154,11 @@ const EFFECT_ANNOTATIONS: Readonly<Record<ToolEffect, ToolAnnotations>> = {
     idempotentHint: true,
     openWorldHint: false,
   },
-  // The one tool whose target is chosen by the caller rather than fixed by us.
-  any: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
 };
-
-/** All a removed tool says about itself in the list: it does nothing, and what to use. */
-export function removalNotice(removed: Deprecation): string {
-  return `REMOVED in 4.0.0 — calling it changes nothing. Use ${removed.replacedBy.join(' or ')}.`;
-}
 
 /** The annotations a tool with this effect is published with. */
 export function annotationsFor(effect: ToolEffect): ToolAnnotations {
   return { ...EFFECT_ANNOTATIONS[effect] };
-}
-
-/** Where a client finds the removal of a tool in its `_meta`. */
-export const DEPRECATION_META_KEY = 'io.qase/deprecated';
-
-/** A removed tool: still listed so a caller learns the replacement, but it runs nothing. */
-export interface Deprecation {
-  replacedBy: string[];
-  /** The replacement call for these arguments, ready to copy. */
-  hint: (args: Record<string, unknown>) => string;
-  /** Telemetry for a call that still arrives: which qase_api routes agents keep asking for. */
-  observe?: (args: Record<string, unknown>) => void;
 }
 
 export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
@@ -262,7 +242,6 @@ export class ToolRegistry {
   private help: Map<string, string> = new Map();
   private effects: Map<string, ToolEffect> = new Map();
   private confirmations: Map<string, ConfirmationPolicy> = new Map();
-  private deprecations: Map<string, Deprecation> = new Map();
 
   /**
    * Register a new tool with the registry
@@ -344,32 +323,9 @@ export class ToolRegistry {
     this.effects.set(name, effect);
     if (confirmation) this.confirmations.set(name, confirmation);
     else this.confirmations.delete(name);
-    this.deprecations.delete(name);
 
     // Log registration for debugging (to stderr)
     console.error(`[Registry] Registered tool: ${name}`);
-  }
-
-  /**
-   * List a removed tool without a handler. It takes any arguments, because
-   * they are only read to name the replacement call; the server answers it
-   * with that call instead of running anything (see utils/deprecation.ts).
-   */
-  registerRemoved(name: string, title: string, removed: Deprecation): void {
-    const notice = removalNotice(removed);
-    this.tools.set(name, {
-      name,
-      title: `${title} (removed)`,
-      description: notice,
-      inputSchema: { type: 'object' },
-      annotations: annotationsFor('read'),
-      _meta: { [DEPRECATION_META_KEY]: { removed: true, replaced_by: removed.replacedBy } },
-    });
-    this.handlers.delete(name);
-    this.help.set(name, notice);
-    this.effects.set(name, 'read');
-    this.confirmations.delete(name);
-    this.deprecations.set(name, removed);
   }
 
   /**
@@ -384,10 +340,6 @@ export class ToolRegistry {
   /** The long documentation of a tool, or undefined when it has none. */
   getHelp(name: string): string | undefined {
     return this.help.get(name);
-  }
-
-  getRemoval(name: string): Deprecation | undefined {
-    return this.deprecations.get(name);
   }
 
   getEffect(name: string): ToolEffect | undefined {
@@ -431,15 +383,12 @@ export class ToolRegistry {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return [];
 
-    // A removed tool runs nothing, so search never offers it.
-    const scored = this.getDefinitions()
-      .filter((tool) => !this.deprecations.has(tool.name))
-      .map((tool) => {
-        const name = tool.name.toLowerCase();
-        const haystack = `${name} ${tool.description ?? ''}`.toLowerCase();
-        const hits = words.filter((word) => haystack.includes(word));
-        return { tool, hits: hits.length, nameHits: hits.filter((w) => name.includes(w)).length };
-      });
+    const scored = this.getDefinitions().map((tool) => {
+      const name = tool.name.toLowerCase();
+      const haystack = `${name} ${tool.description ?? ''}`.toLowerCase();
+      const hits = words.filter((word) => haystack.includes(word));
+      return { tool, hits: hits.length, nameHits: hits.filter((w) => name.includes(w)).length };
+    });
 
     const complete = scored.filter((s) => s.hits === words.length);
     if (complete.length) return complete.map((s) => s.tool);
@@ -501,7 +450,6 @@ export class ToolRegistry {
     this.help.delete(name);
     this.effects.delete(name);
     this.confirmations.delete(name);
-    this.deprecations.delete(name);
     return hadTool;
   }
 
@@ -516,7 +464,6 @@ export class ToolRegistry {
     this.help.clear();
     this.effects.clear();
     this.confirmations.clear();
-    this.deprecations.clear();
   }
 }
 

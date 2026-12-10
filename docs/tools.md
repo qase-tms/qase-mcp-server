@@ -104,7 +104,7 @@ Composite tools chain several underlying operations into one call, so an agent a
 
 ## Removed tools
 
-Deprecated in 3.4.0 and removed in 4.0.0. They stay in the tool list for one more release, marked removed and read-only, so an agent working from an old prompt learns what to call: a call reaches no API, changes nothing, and answers with an error carrying the replacement call built from its arguments. They leave the tool list in the release after.
+Deprecated in 3.4.0, stopped running in 4.0.0, and left the tool list in 4.1.0. A call to one now fails as an unknown tool; use the tool in the right column.
 
 | Removed | Use instead |
 | --- | --- |

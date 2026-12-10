@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0]
+
+### Removed
+
+- `qase_api`, `qase_review_list` and the nine `*_upsert` tools, which stopped running in 4.0.0, leave the tool list. A call to one is refused as an unknown tool. [docs/tools.md](docs/tools.md#removed-tools) lists what replaces each; see [docs/migration.md](docs/migration.md#40x--410).
+- Telemetry for them: the `removed` outcome, the `tool_removed` error kind and `qase_mcp_api_escape_total`.
+
 ## [4.0.2]
 
 ### Fixed

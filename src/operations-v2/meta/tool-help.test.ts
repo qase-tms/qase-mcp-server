@@ -38,19 +38,6 @@ describe('qase_tool_help', () => {
     expect(r.tool).toBe('qase_attachment_upload');
   });
 
-  it('says a removed tool is removed and what replaces it', async () => {
-    toolRegistry.registerRemoved('qase_test_old_help', 'Old', {
-      replacedBy: ['qase_get'],
-      hint: () => 'qase_get {}',
-    });
-    try {
-      const r = await call({ tool: 'qase_test_old_help' });
-      expect(r.removed).toEqual({ replaced_by: ['qase_get'] });
-      expect(r.help).toBe('REMOVED in 4.0.0 — calling it changes nothing. Use qase_get.');
-    } finally {
-      toolRegistry.unregister('qase_test_old_help');
-    }
-  });
 
   it('names the available tools when asked about one that does not exist', async () => {
     await expect(call({ tool: 'qase_nope' })).rejects.toThrow(/qase_attachment_upload/);
@@ -63,8 +50,6 @@ describe('every tool', () => {
       .getDefinitions()
       // The help tool is its own documentation; everything else must say more in help.
       .filter((t) => t.name !== 'qase_tool_help')
-      // A removed tool's help is its one-line notice.
-      .filter((t) => !toolRegistry.getRemoval(t.name))
       .map((t) => ({
         name: t.name,
         help: toolRegistry.getHelp(t.name),

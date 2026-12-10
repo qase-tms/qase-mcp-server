@@ -110,7 +110,7 @@ class QaseApiClient {
     // The generated SDK puts its own `User-Agent: qase-api-client-js/x.y.z` into
     // Configuration.baseOptions, and the generator merges those headers over the
     // axios instance defaults — so setting the source as a default silently loses
-    // to it on every SDK call, leaving only the qase_api escape hatch correctly
+    // to it on every SDK call, leaving only direct `request` calls correctly
     // attributed. A request interceptor runs after that merge, so it is the one
     // place the header can be asserted for both paths.
     this.axiosInstance.interceptors.request.use((req) => {
@@ -241,9 +241,8 @@ class QaseApiClient {
 /**
  * Resolve a caller-supplied API path against the configured host.
  *
- * `path` reaches here from the qase_api escape hatch, so it is model-controlled
- * and anything the model reads — a case description, a defect, a linked issue —
- * can put text in it. Every request out of this client carries the Token or
+ * `path` may come from a model, so treat it as model-controlled: anything the
+ * model reads — a case description, a defect, a linked issue — can put text in it. Every request out of this client carries the Token or
  * Bearer header, so a path that reaches another host hands the credential to
  * whoever runs it.
  *

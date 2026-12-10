@@ -6,7 +6,6 @@
  * transport on import.
  */
 
-import { removalAnswer } from './utils/deprecation.js';
 import { Server, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { ServerContext } from '@modelcontextprotocol/server';
 import { performance } from 'node:perf_hooks';
@@ -259,11 +258,7 @@ export function createServer(): Server {
       throw error;
     } finally {
       const bytes = content ? Buffer.byteLength(JSON.stringify(content)) : 0;
-      if (
-        record.outcome === undefined ||
-        record.outcome === 'tool_error' ||
-        record.outcome === 'removed'
-      ) {
+      if (record.outcome === undefined || record.outcome === 'tool_error') {
         trackFollowup(callerKey(), record);
       }
       flushCall(record, clientLabel(ctx), performance.now() - startedAt, bytes);
@@ -291,9 +286,6 @@ export function createServer(): Server {
           const confirmToken = typeof rawToken === 'string' ? rawToken : undefined;
 
           const runCall = async () => {
-            const removed = toolRegistry.getRemoval(name);
-            if (removed) return removalAnswer(name, removed, args);
-
             // Get tool handler from registry
             const handler = toolRegistry.getHandler(name);
             if (!handler) {

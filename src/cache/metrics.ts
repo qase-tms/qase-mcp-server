@@ -170,5 +170,4 @@ function registerDefaults(m: Metrics): void {
     'qase_mcp_tool_detail_total',
     'Calls by a bounded per-tool detail: the entity qase_get read, the tool qase_tool_help explained',
   );
-  m.registerCounter('qase_mcp_api_escape_total', 'qase_api calls by method and route template');
 }

@@ -1,6 +1,20 @@
 # Migration Guide
 
-Four migrations are covered here: [3.x → 4.0.0](#3x--400) — the removed tools — then [2.x → 3.0.0](#2x--300) — the protocol, deployment and tool-API changes — the smaller [2.0.x → 2.1.0](#20x--210) change to `qase_triage_defect`, and the v1 → v2 tool rename (the bulk of this document).
+Five migrations are covered here: [4.0.x → 4.1.0](#40x--410) — the removed tools leave the list — [3.x → 4.0.0](#3x--400) — the removed tools — then [2.x → 3.0.0](#2x--300) — the protocol, deployment and tool-API changes — the smaller [2.0.x → 2.1.0](#20x--210) change to `qase_triage_defect`, and the v1 → v2 tool rename (the bulk of this document).
+
+---
+
+## 4.0.x → 4.1.0
+
+The eleven tools removed in 4.0.0 — `qase_api`, `qase_review_list` and the nine `*_upsert` tools — leave the tool list. Until now they were listed and answered with the call to make instead; a call to one is now refused as an unknown tool. Nothing else changed.
+
+| You | What you have to do |
+|---|---|
+| Prompts, skills or scripts name only current tools | Nothing. |
+| Something still calls a removed tool | Replace the call using the table in [docs/tools.md](tools.md#removed-tools). |
+| A client that cached the tool list (some app directories freeze it when the app is published) | Refresh or republish it so the list no longer offers the removed tools. |
+
+In telemetry, the `removed` outcome, the `tool_removed` error kind and `qase_mcp_api_escape_total` are gone; a call to a removed tool counts as `tool="unknown"`, `outcome="unknown_tool"`.
 
 ---
 

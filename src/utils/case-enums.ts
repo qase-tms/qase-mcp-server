@@ -197,7 +197,7 @@ export async function normalizeCaseEnums<T extends Record<string, unknown>>(
   caseData: T,
   where?: string,
 ): Promise<T> {
-  // qase_case_upsert and the review tools hand their arguments to the handler
+  // The review tools hand their arguments to the handler
   // without parsing them against the schema, so the coercion the schema
   // declares never runs for them — apply it here too.
   const data =

@@ -41,13 +41,11 @@ async function handler(rawArgs: Record<string, unknown>) {
   }
   // Which tools agents need help with is which descriptions fall short.
   noteDetail(tool);
-  const removed = toolRegistry.getRemoval(tool);
   return {
     tool,
     title: definition.title,
     description: definition.description,
     help,
-    ...(removed && { removed: { replaced_by: removed.replacedBy } }),
   };
 }
 

@@ -3,7 +3,6 @@ import { getMetrics, resetMetricsForTest } from '../cache/index.js';
 import {
   callRecordStorage,
   flushCall,
-  noteApiCall,
   noteDetail,
   noteOutcome,
   noteErrorKind,
@@ -49,7 +48,7 @@ describe('flushCall', () => {
   });
 
   const flushWith = (fill: () => void) => {
-    const record = { tool: 'qase_api' };
+    const record = { tool: 'qase_list' };
     callRecordStorage.run(record, fill);
     flushCall(record, 'claude-code', 250, 1200);
   };
@@ -58,7 +57,7 @@ describe('flushCall', () => {
     flushWith(() => noteOutcome('tool_error'));
     expect(
       getMetrics().getCounter('qase_mcp_tool_calls_total', {
-        tool: 'qase_api',
+        tool: 'qase_list',
         client: 'claude-code',
         outcome: 'tool_error',
       }),
@@ -69,7 +68,7 @@ describe('flushCall', () => {
     flushWith(() => {});
     expect(
       getMetrics().getCounter('qase_mcp_tool_calls_total', {
-        tool: 'qase_api',
+        tool: 'qase_list',
         client: 'claude-code',
         outcome: 'ok',
       }),
@@ -80,43 +79,32 @@ describe('flushCall', () => {
     flushWith(() => {});
     flushWith(() => {});
     const m = getMetrics();
-    expect(m.getCounter('qase_mcp_tool_duration_seconds_sum', { tool: 'qase_api' })).toBeCloseTo(
+    expect(m.getCounter('qase_mcp_tool_duration_seconds_sum', { tool: 'qase_list' })).toBeCloseTo(
       0.5,
     );
-    expect(m.getCounter('qase_mcp_tool_duration_seconds_count', { tool: 'qase_api' })).toBe(2);
-    expect(m.getCounter('qase_mcp_tool_response_bytes_sum', { tool: 'qase_api' })).toBe(2400);
-  });
-
-  it('counts the qase_api route by method and template', () => {
-    flushWith(() => noteApiCall('GET', '/v1/run/DEMO?limit=5'));
-    expect(
-      getMetrics().getCounter('qase_mcp_api_escape_total', {
-        method: 'GET',
-        route: '/v1/run/{code}',
-      }),
-    ).toBe(1);
+    expect(m.getCounter('qase_mcp_tool_duration_seconds_count', { tool: 'qase_list' })).toBe(2);
+    expect(m.getCounter('qase_mcp_tool_response_bytes_sum', { tool: 'qase_list' })).toBe(2400);
   });
 
   it('counts a detail, and ignores one that is not a plain identifier', () => {
     flushWith(() => noteDetail('run'));
     flushWith(() => noteDetail('Run; DROP'));
     const m = getMetrics();
-    expect(m.getCounter('qase_mcp_tool_detail_total', { tool: 'qase_api', detail: 'run' })).toBe(1);
+    expect(m.getCounter('qase_mcp_tool_detail_total', { tool: 'qase_list', detail: 'run' })).toBe(1);
     expect(m.renderPrometheus()).not.toContain('DROP');
   });
 
   it('writes one JSON log line with the same fields', () => {
     const log = console.error as unknown as jest.Mock;
-    flushWith(() => noteApiCall('DELETE', '/v1/case/DEMO/1'));
+    flushWith(() => {});
     const line = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
     expect(line).toEqual({
       evt: 'tool_call',
-      tool: 'qase_api',
+      tool: 'qase_list',
       client: 'claude-code',
       outcome: 'ok',
       ms: 250,
       bytes: 1200,
-      api: { method: 'DELETE', route: '/v1/case/{code}/{id}' },
     });
   });
 });

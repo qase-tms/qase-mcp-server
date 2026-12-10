@@ -21,8 +21,6 @@ export type CallOutcome =
   /** First leg of a confirmation prompt; the retry is counted on its own. */
   | 'input_required'
   | 'confirm_token_issued'
-  /** A tool removed in 4.0.0, answered with its replacement (utils/deprecation.ts). */
-  | 'removed'
   | `refused_${string}`;
 
 /** Why a call failed, from a fixed list: a label of the errors metric. */
@@ -42,7 +40,6 @@ export type ErrorKind =
   | 'qql_unsupported_entity'
   | 'qql_too_complex'
   | 'qql_invalid'
-  | 'tool_removed'
   | 'other';
 
 export interface CallRecord {
@@ -51,7 +48,6 @@ export interface CallRecord {
   errorKind?: ErrorKind;
   /** A bounded per-tool detail: the entity read, the tool asked about. */
   detail?: string;
-  api?: { method: string; route: string };
   /** Usage trace (usage-trace.ts): a per-day caller pseudonym, for the log line only. */
   trace?: string;
   /** Argument names, without values. */
@@ -201,11 +197,6 @@ export function noteDetail(detail: string): void {
   if (record && DETAIL_PATTERN.test(detail)) record.detail = detail;
 }
 
-export function noteApiCall(method: string, path: string): void {
-  const record = callRecordStorage.getStore();
-  if (record) record.api = { method, route: routeTemplate(path) };
-}
-
 /** Resources whose second segment is a project code. */
 const PROJECT_SCOPED = new Set([
   'case',
@@ -303,12 +294,6 @@ export function flushCall(
   if (record.detail) {
     metrics.incCounter('qase_mcp_tool_detail_total', { tool: record.tool, detail: record.detail });
   }
-  if (record.api) {
-    metrics.incCounter('qase_mcp_api_escape_total', {
-      method: record.api.method,
-      route: record.api.route,
-    });
-  }
 
   console.error(
     JSON.stringify({
@@ -319,7 +304,6 @@ export function flushCall(
       ms: Math.round(durationMs),
       bytes: responseBytes,
       ...(record.detail && { detail: record.detail }),
-      ...(record.api && { api: record.api }),
       ...(record.trace && { trace: record.trace }),
       ...(record.args?.length && { args: record.args }),
       ...(record.traceparent && { traceparent: true }),

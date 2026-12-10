@@ -226,12 +226,6 @@ describe.each(CASES)('$entity', ({ entity, create, update, identity }) => {
     expect(update.fn).not.toHaveBeenCalled();
   });
 
-  it('the removed upsert names the create call for a null identity', () => {
-    const key = 'hash' in identity ? 'hash' : 'id';
-    expect(
-      toolRegistry.getRemoval(`qase_${entity}_upsert`)!.hint({ ...create.args, [key]: null }),
-    ).toMatch(new RegExp(`^qase_${entity}_create `));
-  });
 
   it('refuses an update whose only fields are null', async () => {
     const field = Object.keys(update.body)[0];

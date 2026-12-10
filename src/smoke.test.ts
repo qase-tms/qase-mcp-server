@@ -358,7 +358,6 @@ describe('Tool Smoke Tests', () => {
       'qase_attachment_upload',
       'qase_attachment_delete',
       'qase_external_issue_link',
-      'qase_api',
       'qase_ci_report',
       'qase_triage_defect',
       'qase_regression_run',
@@ -383,7 +382,6 @@ describe('Tool Smoke Tests', () => {
       'qase_ci_report',
       'qase_triage_defect',
       'qase_regression_run',
-      'qase_api',
       'qase_discover_tools',
       // Core because the `attachments` field on the tools above is unusable
       // without it, and no other tool can send multipart/form-data.
@@ -470,7 +468,7 @@ describe('Tool Smoke Tests', () => {
   });
 
   it('every tool has a handler', () => {
-    for (const name of allToolNames.filter((n) => !toolRegistry.getRemoval(n))) {
+    for (const name of allToolNames) {
       const handler = toolRegistry.getHandler(name);
       expect(handler).toBeDefined();
       expect(typeof handler).toBe('function');

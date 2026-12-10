@@ -113,10 +113,3 @@ describe('qase_discover_tools — categories', () => {
     expect(result.found).toBe(toolRegistry.getTools().length);
   });
 });
-
-describe('removed tools in discovery', () => {
-  it('never offers a removed tool', async () => {
-    const r = (await invoke({ query: 'upsert' })) as unknown as { tools: { name: string }[] };
-    expect(r.tools.map((t) => t.name)).not.toContain('qase_case_upsert');
-  });
-});

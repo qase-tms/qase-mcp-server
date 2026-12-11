@@ -1,6 +1,6 @@
 # Tool Reference
 
-The Qase MCP Server exposes **42 tools** across 6 groups: Read (2), QQL (2), Write (32, including 5 review tools), Composite (3), Escape hatch (1), and Meta (2).
+The Qase MCP Server exposes **59 tools** across 5 groups: Read (3), QQL (2), Write (49, including 4 review tools), Composite (3), and Meta (2).
 
 ## All tools are listed
 
@@ -26,7 +26,7 @@ Every tool's schema uses "label or numeric ID" strings for Qase's configurable e
 ## Write tools
 
 <details>
-<summary>Write tools (23, excluding review — see below)</summary>
+<summary>Write tools (45, excluding review — see below)</summary>
 
 | Tool | Description | Key params |
 | --- | --- | --- |
@@ -61,10 +61,6 @@ Every tool's schema uses "label or numeric ID" strings for Qase's configurable e
 | `qase_attachment_upload` | Upload one or more files and get back their hashes, which every `attachments` field accepts. This is the only way to obtain such a hash — the endpoint needs `multipart/form-data`, which no other tool sends. Pass `files` to send several in a single request; hashes come back in the same order. Use `file_base64` whenever the server is not on the same machine as the file, including the hosted connector, where it is the only option. **Qase accepts at most 20 files, 32 MB per file and 128 MB per request** — a request over any of those is refused before anything is uploaded, so split it across calls. A 507 from the API means the team account is out of attachment storage. | `code`, `files` (array, 1-20 — each: `filename`, `file_base64`, `file_path`); or the single-file form: `filename`, `file_base64` (base64 content), `file_path` (absolute path, local servers only), `file` (deprecated alias accepting either) | **core** |
 | `qase_attachment_delete` | Delete an attachment by its hash. | `hash` |
 | `qase_external_issue_link` | Link or unlink test cases and test runs to issues in an external tracker (Jira Cloud or Jira Server). A case can be linked to several issues; a run can have only one link, and attaching a new issue replaces the previous one. Detaching a run clears its link. Read linked issues back with `qase_get`. | `code`, `entity` (enum: case, run), `action` (enum: attach, detach), `type` (enum: jira-cloud, jira-server), `links` (array: `id`, `issues` — issue keys such as `PROJ-1234`) |
-
-</details>
-
-To insert a shared step into a test case, pass its hash as `shared` on a step object in `qase_case_create`, `qase_case_update` or `qase_case_bulk_create`: `{"steps": [{"shared": "<hash>"}]}`. `action` is not required for such a step, and nesting is supported. The read side of the API reports the link as `shared_step_hash`; that spelling is accepted on write too and is translated automatically.
 | `qase_result_update` | Change a result already recorded in a run — status, comment, stack trace, time, step results, attachments. | `code`, `run_id`, `hash`, `status` (in_progress, passed, failed, blocked, skipped), `comment`, `stacktrace`, `time_ms`, `defect`, `steps`, `attachments` |
 | `qase_run_publicity` | Turn a run's public report link on or off; returns the URL when turned on. | `code`, `id`, `public` (boolean) |
 | `qase_project_access_grant` | Give a workspace user access to a project. | `code`, `member_id` (user ID) |
@@ -74,6 +70,15 @@ To insert a shared step into a test case, pass its hash as `shared` on a step ob
 | `qase_shared_parameter_delete` | Delete a shared parameter by ID. Asks for confirmation. | `id` (UUID) |
 | `qase_configuration_group_create` | Create a configuration group (e.g. Browser) in a project. | `code`, `title` |
 | `qase_configuration_create` | Add a configuration (e.g. Chrome) to a group. | `code`, `group_id`, `title` |
+| `qase_project_create` | Create a project. The code must be unique in the workspace and cannot be changed afterwards. | `title`, `code`, `description`, `access` (all, group, none), `group`, `settings` |
+| `qase_project_delete` | Delete a whole project with everything in it. Cannot be undone; asks for confirmation. | `code` |
+| `qase_custom_field_create` | Create a workspace-wide custom field. `entity` (case, run, defect) and `type` are fixed once created. | `title`, `entity`, `type`, `value` (options), `placeholder`, `default_value`, `is_filterable`, `is_visible`, `is_required`, `is_enabled_for_all_projects`, `projects_codes` |
+| `qase_custom_field_update` | Change a custom field by ID; what you leave out is kept. | `id`, the fields of `qase_custom_field_create` except `entity` and `type` |
+| `qase_custom_field_delete` | Delete a custom field from every project, with its values. Cannot be undone; asks for confirmation. | `id` |
+
+</details>
+
+To insert a shared step into a test case, pass its hash as `shared` on a step object in `qase_case_create`, `qase_case_update` or `qase_case_bulk_create`: `{"steps": [{"shared": "<hash>"}]}`. `action` is not required for such a step, and nesting is supported. The read side of the API reports the link as `shared_step_hash`; that spelling is accepted on write too and is translated automatically.
 
 ### Review tools
 

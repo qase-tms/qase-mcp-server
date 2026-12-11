@@ -101,21 +101,20 @@ The name must be on the allowlist in [`src/utils/integration-marker.ts`](src/uti
 
 **From 2.x to 3.0.0:** no tool was renamed and no argument changed, so prompts and automation keep working. What changed is the protocol underneath — the server speaks MCP 2026-07-28, sessions are gone, every tool is listed from the first request, and deleting takes two round trips. Self-hosting more than one replica now requires `QASE_MCP_REQUEST_STATE_KEY`.
 
-**From v1 to v2:** v2 consolidated 83 v1 tools into **29 task-oriented tools** (30 total, including a discovery tool), and has since grown to 40 (42 total). Tool names and response shapes have changed.
+**From v1 to v2:** v2 consolidated 83 v1 tools into **29 task-oriented tools** (30 total, including a discovery tool), and has since grown to 57 (59 total). Tool names and response shapes have changed.
 
 Both upgrades, with the complete v1 → v2 tool mapping table and before/after examples: **[docs/migration.md](docs/migration.md)**.
 
 ## Tools
 
-42 tools across 6 groups (40 task-oriented tools plus two meta tools: `qase_discover_tools` to search the catalogue and `qase_tool_help` to read a tool's full documentation). All of them are listed from the first request:
+59 tools across 5 groups (57 task-oriented tools plus two meta tools: `qase_discover_tools` to search the catalogue and `qase_tool_help` to read a tool's full documentation). All of them are listed from the first request:
 
 | Group | Count | Description |
 | --- | --- | --- |
-| Read | 2 | Fetch any entity by type/ID, or bootstrap full project context in one call |
+| Read | 3 | Fetch any entity by type/ID, list records with filters, or bootstrap full project context in one call |
 | QQL | 2 | Search across cases, runs, results, defects, and plans with Qase Query Language |
-| Write | 32 | Create, update, and delete cases (single or up to 100 at once), runs, results, defects, suites, milestones, plans, shared steps, environments, and attachments; link cases and runs to Jira issues; propose and manage test case reviews |
+| Write | 49 | Create, update, and delete cases (single or up to 100 at once), runs, results, defects, suites, milestones, plans, shared steps, shared parameters, environments, configurations, custom fields, projects, and attachments; manage project access; link cases and runs to Jira issues; propose and manage test case reviews |
 | Composite | 3 | Multi-step workflows in one call: CI reporting, defect triage, regression run setup |
-| Escape hatch | 1 | Direct REST API access for any endpoint not covered by the tools above |
 | Meta | 2 | `qase_discover_tools` — search the catalogue by what you are trying to do; `qase_tool_help` — the full documentation of one tool, on demand |
 
 Full tool-by-tool reference with parameters: **[docs/tools.md](docs/tools.md)**.

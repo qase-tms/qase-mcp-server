@@ -19,6 +19,12 @@ capability_prompts_list_changed = "off"
 # changes while the server runs, so there is nothing to notify about and we
 # do not declare tools.listChanged. The rule only checks the declaration.
 capability_tools_list_changed = "off"
+# No tool declares an outputSchema on the wire, on purpose: registry.ts toWire
+# drops it, since tools/list goes to the model on every request and no client
+# validates results against it, while structuredContent is attached to every
+# object result anyway. Declaring one for all 59 tools would cost about a
+# quarter of the list and bind qase_get's pass-through results to a schema.
+tools_output_schema_present = "off"
 
 # server/discover advertises only modern revisions, by the SDK's design: the
 # doc on the handler says "supportedVersions lists only modern revisions

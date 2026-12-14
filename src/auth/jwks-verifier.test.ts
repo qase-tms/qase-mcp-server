@@ -31,7 +31,10 @@ beforeAll(async () => {
   resolver = createLocalJWKSet({ keys: [jwk] });
 });
 
-function sign(claims: Record<string, unknown>, opts: { iss?: string; aud?: string; exp?: string } = {}) {
+function sign(
+  claims: Record<string, unknown>,
+  opts: { iss?: string; aud?: string; exp?: string } = {},
+) {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
     .setIssuedAt()
@@ -83,6 +86,26 @@ describe('createJwksVerifier', () => {
       .setNotBefore('1h')
       .setExpirationTime('2h')
       .sign(privateKey);
+    await expect(createJwksVerifier(config, resolver).verifyJwt(token)).rejects.toThrow();
+  });
+
+  // Passport stamps iat/nbf with microseconds ("nbf": 1765701234.618402) while
+  // jose floors "now" to whole seconds, so a token used within the second it
+  // was issued failed with zero tolerance (DEVX-281).
+  it('accepts a token used within the second its fractional nbf was issued', async () => {
+    const nbf = Math.floor(Date.now() / 1000) + 0.999;
+    const token = await sign({ nbf, iat: nbf });
+    await expect(createJwksVerifier(config, resolver).verifyJwt(token)).resolves.toBeDefined();
+  });
+
+  it('accepts a token whose nbf is a few seconds ahead of this clock', async () => {
+    const nbf = Math.floor(Date.now() / 1000) + 5;
+    const token = await sign({ nbf, iat: nbf });
+    await expect(createJwksVerifier(config, resolver).verifyJwt(token)).resolves.toBeDefined();
+  });
+
+  it('rejects a token that expired a minute ago', async () => {
+    const token = await sign({}, { exp: '-60s' });
     await expect(createJwksVerifier(config, resolver).verifyJwt(token)).rejects.toThrow();
   });
 });

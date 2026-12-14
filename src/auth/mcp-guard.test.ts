@@ -1,5 +1,6 @@
 // src/auth/mcp-guard.test.ts
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
+import { errors } from 'jose';
 import express, { type Request } from 'express';
 import request from 'supertest';
 import type { AuthInfo } from '@modelcontextprotocol/server';
@@ -40,6 +41,32 @@ describe('createMcpGuard', () => {
       .send({});
     expect(res.status).toBe(401);
     expect(res.headers['www-authenticate']).toContain(`resource_metadata="${EXPECTED_RESOURCE}"`);
+  });
+
+  it('logs why a JWT was rejected, without the token', async () => {
+    const claimFailure: JwksVerifier = {
+      verifyJwt: async () => {
+        throw new errors.JWTClaimValidationFailed(
+          '"nbf" claim timestamp check failed',
+          {},
+          'nbf',
+          'check_failed',
+        );
+      },
+    };
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await request(buildApp(claimFailure))
+        .post('/mcp')
+        .set('Authorization', 'Bearer aaa.bbb.ccc')
+        .send({});
+      const lines = log.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(lines).toMatch(/ERR_JWT_CLAIM_VALIDATION_FAILED/);
+      expect(lines).toMatch(/nbf/);
+      expect(lines).not.toContain('aaa.bbb.ccc');
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('passes a valid JWT through to the handler', async () => {

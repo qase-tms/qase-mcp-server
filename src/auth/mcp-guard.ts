@@ -44,7 +44,8 @@ export function createMcpGuard(verifier: JwksVerifier, config: OAuthConfig): Req
     if (isJwt(token)) {
       try {
         (req as Request & { auth?: AuthInfo }).auth = await verifier.verifyJwt(token);
-      } catch {
+      } catch (err) {
+        console.error(`[Auth] JWT rejected: ${describeRejection(err)}`);
         unauthorized(res, 'JWT validation failed');
         return;
       }
@@ -52,4 +53,11 @@ export function createMcpGuard(verifier: JwksVerifier, config: OAuthConfig): Req
 
     next();
   };
+}
+
+/** The jose error code and failed claim, never the token or its payload. */
+function describeRejection(err: unknown): string {
+  const { code, claim, reason } = (err ?? {}) as { code?: string; claim?: string; reason?: string };
+  if (!code) return err instanceof Error ? err.name : 'unknown error';
+  return claim ? `${code} (${claim} ${reason ?? 'invalid'})` : code;
 }

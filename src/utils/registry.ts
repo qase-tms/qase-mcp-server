@@ -128,6 +128,18 @@ export type ToolEffect = 'read' | 'create' | 'update' | 'upsert' | 'delete';
  */
 export type ConfirmationPolicy = 'token-fallback' | 'strict';
 
+/** How a gated call is put to the user, and reported when it does not run. */
+export interface ConfirmationWording {
+  /** The kind of action, named in the prompt and in refusals: "destructive action". */
+  kind: string;
+  /** What the call does, shown under its arguments in the prompt. */
+  consequence: string;
+  /** What a refusal says did not happen. */
+  notDone: string;
+  /** How to do it without this client. */
+  byHand: string;
+}
+
 const EFFECT_ANNOTATIONS: Readonly<Record<ToolEffect, ToolAnnotations>> = {
   read: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   create: {
@@ -173,6 +185,8 @@ export interface ToolDefinition<T extends z.ZodType = z.ZodType> {
   openWorld?: boolean;
   /** Server-side confirmation before the handler runs; absent means none. */
   confirmation?: ConfirmationPolicy;
+  /** Prompt and refusal text for `confirmation`; absent means the deletion wording. */
+  confirmationWording?: ConfirmationWording;
   /** JSON Schema describing the tool's output — enables clients to process results programmatically */
   outputSchema?: OutputSchema;
   /**
@@ -242,6 +256,7 @@ export class ToolRegistry {
   private help: Map<string, string> = new Map();
   private effects: Map<string, ToolEffect> = new Map();
   private confirmations: Map<string, ConfirmationPolicy> = new Map();
+  private confirmationWordings: Map<string, ConfirmationWording> = new Map();
 
   /**
    * Register a new tool with the registry
@@ -323,6 +338,9 @@ export class ToolRegistry {
     this.effects.set(name, effect);
     if (confirmation) this.confirmations.set(name, confirmation);
     else this.confirmations.delete(name);
+    if (definition.confirmationWording) {
+      this.confirmationWordings.set(name, definition.confirmationWording);
+    } else this.confirmationWordings.delete(name);
 
     // Log registration for debugging (to stderr)
     console.error(`[Registry] Registered tool: ${name}`);
@@ -349,6 +367,11 @@ export class ToolRegistry {
   /** The server-side confirmation a tool requires, or undefined when it runs unasked. */
   getConfirmation(name: string): ConfirmationPolicy | undefined {
     return this.confirmations.get(name);
+  }
+
+  /** The prompt and refusal text a gated tool asked for, or undefined for the deletion wording. */
+  getConfirmationWording(name: string): ConfirmationWording | undefined {
+    return this.confirmationWordings.get(name);
   }
 
   /**

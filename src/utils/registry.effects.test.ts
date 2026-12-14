@@ -79,7 +79,9 @@ const EXPECTED: Record<string, ToolEffect> = {
 const OPEN_WORLD = ['qase_run_publicity'];
 
 /** Removals too large to let a model confirm on its own. */
-const STRICT = ['qase_custom_field_delete', 'qase_project_delete'];
+const STRICT = ['qase_custom_field_delete', 'qase_project_delete', 'qase_project_access_grant'];
+// Not deletes, but gated: a grant opens a project to someone new.
+const GATED = ['qase_project_access_grant'];
 
 const names = () => toolRegistry.getDefinitions().map((t) => t.name);
 
@@ -137,10 +139,10 @@ describe('descriptions', () => {
 });
 
 describe('server-side confirmation', () => {
-  it('is required for deletes and nothing else', () => {
+  it('is required for deletes and access grants, and nothing else', () => {
     for (const name of names()) {
       const gated = toolRegistry.getConfirmation(name) !== undefined;
-      expect([name, gated]).toEqual([name, EXPECTED[name] === 'delete']);
+      expect([name, gated]).toEqual([name, EXPECTED[name] === 'delete' || GATED.includes(name)]);
     }
   });
 

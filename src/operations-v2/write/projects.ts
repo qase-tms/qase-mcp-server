@@ -125,14 +125,25 @@ toolRegistry.register({
   name: 'qase_project_access_grant',
   title: 'Grant project access',
   description:
-    'Give a workspace user access to a project, by project code and user ID. Find the user with qase_list {entity: "user"}. Undo with qase_project_access_revoke. Cost: one API call, about 0.4s.',
+    'Give a workspace user access to a project, by project code and user ID. Find the user with qase_list {entity: "user"}. Asks the user for confirmation and does not proceed without it. Undo with qase_project_access_revoke. Cost: one API call, about 0.4s.',
   help:
     'Give a workspace user access to a project. The user is addressed by user ID — not author ' +
     'UUID — which qase_list with entity "user" returns. Granting access a user already has is ' +
-    'harmless. Undo with qase_project_access_revoke. Cost: one API call, about 0.4s.',
+    'harmless. Each grant asks the user for confirmation and does not proceed without it; a ' +
+    'client that cannot show a confirmation prompt cannot grant access. Undo with ' +
+    'qase_project_access_revoke. Cost: one API call, about 0.4s.',
   schema: AccessSchema,
   handler: access(true),
   effect: 'create',
+  // A grant opens the project to someone new, so a person says yes to each one.
+  confirmation: 'strict',
+  confirmationWording: {
+    kind: 'access change',
+    consequence:
+      'This lets the user open everything in the project: cases, runs, results and defects.',
+    notDone: 'No access was granted.',
+    byHand: 'grant it in the Qase UI',
+  },
 });
 
 toolRegistry.register({

@@ -26,9 +26,10 @@ process.env.QASE_OAUTH_ENABLED = 'false';
 
 // The single Qase API call a successful qase_case_delete makes.
 const deleteCase = jest.fn<(code: string, id: number) => Promise<unknown>>();
+const grantAccess = jest.fn<(code: string, body: unknown) => Promise<unknown>>();
 
 jest.mock('../client/index.js', () => ({
-  getApiClient: () => ({ cases: { deleteCase } }),
+  getApiClient: () => ({ cases: { deleteCase }, projects: { grantAccessToProject: grantAccess } }),
   resetApiClient: () => {},
 }));
 
@@ -112,6 +113,8 @@ beforeAll(async () => {
 }, 30000);
 
 beforeEach(() => {
+  grantAccess.mockReset();
+  grantAccess.mockResolvedValue({ data: { status: true } });
   deleteCase.mockReset();
   deleteCase.mockResolvedValue({ data: { status: true, result: { id: 1 } } });
 });
@@ -299,5 +302,59 @@ describe('the destructive gate for a 2025-era client', () => {
     await callDelete(client);
 
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+// Granting access deletes nothing, but it opens a project to someone new, so a
+// person has to say yes to each grant.
+describe('the confirmation gate on granting project access', () => {
+  async function callGrant(client: Client, options = {}): Promise<DeleteResult> {
+    return (await client.callTool(
+      { name: 'qase_project_access_grant', arguments: { code: 'TEST', member_id: 7 } },
+      options,
+    )) as DeleteResult;
+  }
+
+  it('asks first, in words about access rather than deletion', async () => {
+    const client = await connect(true, undefined, { autoFulfill: false });
+
+    const result = await callGrant(client, { allowInputRequired: true });
+
+    expect(grantAccess).not.toHaveBeenCalled();
+    expect(result.resultType).toBe('input_required');
+    const message = result.inputRequests?.confirm?.params.message ?? '';
+    expect(message).toContain('qase_project_access_grant');
+    expect(message).toMatch(/access/i);
+    expect(message).not.toMatch(/delet/i);
+  });
+
+  it('grants once the user accepts', async () => {
+    const client = await connect(true, 'accept');
+
+    const result = await callGrant(client);
+
+    expect(grantAccess).toHaveBeenCalledWith('TEST', { member_id: 7 });
+    expect(result.isError).toBeFalsy();
+  });
+
+  it('grants nothing when the user declines, and does not talk about deleting', async () => {
+    const client = await connect(true, 'decline');
+
+    const result = await callGrant(client);
+
+    expect(grantAccess).not.toHaveBeenCalled();
+    expect(result.content?.[0].text).toContain('declined');
+    expect(result.content?.[0].text).not.toMatch(/delet/i);
+  });
+
+  it('refuses a client that cannot ask, without a token the model could spend', async () => {
+    const client = await connect(false);
+
+    const result = await callGrant(client);
+
+    expect(grantAccess).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('confirm_token');
+    expect(result.content?.[0].text).not.toMatch(/delet/i);
   });
 });

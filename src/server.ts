@@ -113,7 +113,8 @@ async function gateCall(name: string, args: Record<string, unknown>, ctx: Server
   const policy = toolRegistry.getConfirmation(name);
   if (!policy) return undefined;
 
-  const confirmation = await confirmDestructiveAction(name, args, { policy });
+  const wording = toolRegistry.getConfirmationWording(name);
+  const confirmation = await confirmDestructiveAction(name, args, { policy, wording });
   if (confirmation.allowed) return undefined;
 
   if (confirmation.reason === 'token_required') {
@@ -133,7 +134,7 @@ async function gateCall(name: string, args: Record<string, unknown>, ctx: Server
       `(client: ${describeCaller(ctx)})`,
   );
   return {
-    content: [{ type: 'text' as const, text: describeRefusal(name, confirmation.reason) }],
+    content: [{ type: 'text' as const, text: describeRefusal(name, confirmation.reason, wording) }],
     // A decline is the user's decision, not a tool failure; the other reasons
     // are something the caller has to act on.
     ...(confirmation.reason !== 'declined' && { isError: true }),

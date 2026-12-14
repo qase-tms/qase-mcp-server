@@ -54,6 +54,9 @@ export interface CallRecord {
   args?: string[];
   /** Whether the client sent W3C trace context in `_meta`. */
   traceparent?: boolean;
+  /** `_meta` field names and extra HTTP header names, without values: does any client name its model? */
+  meta?: string[];
+  headers?: string[];
   /** A qql_search query with its values replaced, and how many records it found. */
   qql?: { shape: string; total?: number };
 }
@@ -307,6 +310,8 @@ export function flushCall(
       ...(record.trace && { trace: record.trace }),
       ...(record.args?.length && { args: record.args }),
       ...(record.traceparent && { traceparent: true }),
+      ...(record.meta?.length && { meta: record.meta }),
+      ...(record.headers?.length && { hdr: record.headers }),
       ...(record.qql && { qql: record.qql }),
     }),
   );

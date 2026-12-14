@@ -28,7 +28,12 @@ import { extractCallMarkers } from './utils/call-markers.js';
 import { parseProducerMarker } from './utils/producer-marker.js';
 import { producerStorage } from './utils/producer-context.js';
 import { callIntegrationStorage } from './utils/integration-context.js';
-import { clientLabel, describeCaller, recordProtocolRequest } from './utils/protocol-telemetry.js';
+import {
+  clientLabel,
+  describeCaller,
+  httpHeaderNamesStorage,
+  recordProtocolRequest,
+} from './utils/protocol-telemetry.js';
 import {
   callRecordStorage,
   classifyError,
@@ -49,7 +54,7 @@ function callerKey(): string | undefined {
     return undefined;
   }
 }
-import { argumentKeys, usageTraceId } from './utils/usage-trace.js';
+import { argumentKeys, metaKeys, usageTraceId } from './utils/usage-trace.js';
 import { listPrompts, getPrompt } from './prompts/index.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 
@@ -113,7 +118,8 @@ async function gateCall(name: string, args: Record<string, unknown>, ctx: Server
   const policy = toolRegistry.getConfirmation(name);
   if (!policy) return undefined;
 
-  const confirmation = await confirmDestructiveAction(name, args, { policy });
+  const wording = toolRegistry.getConfirmationWording(name);
+  const confirmation = await confirmDestructiveAction(name, args, { policy, wording });
   if (confirmation.allowed) return undefined;
 
   if (confirmation.reason === 'token_required') {
@@ -133,7 +139,7 @@ async function gateCall(name: string, args: Record<string, unknown>, ctx: Server
       `(client: ${describeCaller(ctx)})`,
   );
   return {
-    content: [{ type: 'text' as const, text: describeRefusal(name, confirmation.reason) }],
+    content: [{ type: 'text' as const, text: describeRefusal(name, confirmation.reason, wording) }],
     // A decline is the user's decision, not a tool failure; the other reasons
     // are something the caller has to act on.
     ...(confirmation.reason !== 'declined' && { isError: true }),
@@ -241,6 +247,8 @@ export function createServer(): Server {
       trace: usageTraceId(callerKey()),
       args: argumentKeys(request.params.arguments),
       traceparent: typeof request.params._meta?.traceparent === 'string',
+      meta: metaKeys(request.params._meta),
+      headers: httpHeaderNamesStorage.getStore(),
     };
     const startedAt = performance.now();
     let content: unknown;

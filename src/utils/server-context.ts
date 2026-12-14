@@ -25,6 +25,7 @@ import {
   type ConfirmationState,
 } from './request-state.js';
 import { noteOutcome } from './tool-telemetry.js';
+import type { ConfirmationWording } from './registry.js';
 
 /**
  * Per-request server storage.
@@ -112,10 +113,20 @@ export const CONFIRM_TOKEN_ARG = 'confirm_token';
 /** The confirm token the current call was made with, if any. */
 export const confirmTokenStorage = new AsyncLocalStorage<string | undefined>();
 
+/** What every deletion says; a gated tool that deletes nothing passes its own. */
+export const DELETE_WORDING: ConfirmationWording = {
+  kind: 'destructive action',
+  consequence: 'This permanently deletes the resource and cannot be undone.',
+  notDone: 'Nothing was deleted.',
+  byHand: 'delete it in the Qase UI',
+};
+
 /** Options for {@link confirmDestructiveAction}. */
 export interface ConfirmOptions {
   /** `strict` never falls back to a token; defaults to `token-fallback`. */
   policy?: 'token-fallback' | 'strict';
+  /** Defaults to {@link DELETE_WORDING}. */
+  wording?: ConfirmationWording;
 }
 
 /**
@@ -233,6 +244,7 @@ async function decide(
   options: ConfirmOptions,
 ): Promise<DestructiveConfirmation> {
   const policy = options.policy ?? 'token-fallback';
+  const wording = options.wording ?? DELETE_WORDING;
   const ctx = getRequestContext();
   if (!ctx) return REFUSED_UNSUPPORTED;
 
@@ -284,8 +296,7 @@ async function decide(
       inputRequests: {
         [CONFIRM_KEY]: inputRequired.elicit({
           message:
-            `Confirm destructive action: ${toolName}\n\n${argsPreview}\n\n` +
-            'This permanently deletes the resource and cannot be undone.',
+            `Confirm ${wording.kind}: ${toolName}\n\n${argsPreview}\n\n` + wording.consequence,
           // No fields to fill in: accepting the prompt is the confirmation, and
           // the client's own decline button is the refusal. A checkbox on top of
           // that only produced false refusals — people accepted the dialog and
@@ -331,13 +342,18 @@ export function describeTokenRequest(
 }
 
 /** Human-readable explanation for a refused destructive action. */
-export function describeRefusal(toolName: string, reason: RefusalReason): string {
+export function describeRefusal(
+  toolName: string,
+  reason: RefusalReason,
+  wording: ConfirmationWording = DELETE_WORDING,
+): string {
+  const { kind, notDone, byHand } = wording;
   switch (reason) {
     case 'token_invalid':
       return (
         `Refused "${toolName}": the ${CONFIRM_TOKEN_ARG} does not match this call — it was issued ` +
-        `for different arguments, has expired, or was never issued for this action. Nothing was ` +
-        `deleted. Call again without ${CONFIRM_TOKEN_ARG} to get a fresh one.`
+        `for different arguments, has expired, or was never issued for this action. ${notDone} ` +
+        `Call again without ${CONFIRM_TOKEN_ARG} to get a fresh one.`
       );
     case 'unsupported':
       // Two ways out, not one. A 2025-era client CAN be asked — over a
@@ -347,30 +363,29 @@ export function describeRefusal(toolName: string, reason: RefusalReason): string
       // on the wire, offers neither: it negotiates 2025-11-25 and declares no
       // elicitation, so for it the UI really is the answer.
       return (
-        `Refused "${toolName}": destructive actions need confirmation, and this client cannot be ` +
+        `Refused "${toolName}": ${kind}s need confirmation, and this client cannot be ` +
         `asked for one — it speaks MCP 2025-11-25 and does not support elicitation. Use a client ` +
-        `that negotiates 2026-07-28, or one that supports elicitation over stdio, or delete it ` +
-        `in the Qase UI.`
+        `that negotiates 2026-07-28, or one that supports elicitation over stdio, or ${byHand}.`
       );
     case 'undeliverable':
       return (
         `Refused "${toolName}": the confirmation prompt was not answered, so the action ` +
-        `was not confirmed. Nothing was deleted. Retry and answer the prompt.`
+        `was not confirmed. ${notDone} Retry and answer the prompt.`
       );
     case 'incapable':
       return (
-        `Refused "${toolName}": destructive actions need confirmation, and this client did not ` +
+        `Refused "${toolName}": ${kind}s need confirmation, and this client did not ` +
         `declare that it can show one, so there is nowhere to ask. Use a client that supports ` +
-        `confirmation prompts, or delete it in the Qase UI.`
+        `confirmation prompts, or ${byHand}.`
       );
     case 'declined':
-      return `Action "${toolName}" declined by the user. Nothing was deleted.`;
+      return `Action "${toolName}" declined by the user. ${notDone}`;
     case 'cancelled':
       return (
         `Action "${toolName}" was not confirmed: the client cancelled the confirmation request ` +
-        `instead of answering it. Nothing was deleted. If you were never shown a prompt, the ` +
+        `instead of answering it. ${notDone} If you were never shown a prompt, the ` +
         `client received the request and dropped it — check that it supports confirmation ` +
-        `prompts, or delete it in the Qase UI.`
+        `prompts, or ${byHand}.`
       );
   }
 }

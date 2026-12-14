@@ -38,3 +38,62 @@ export function argumentKeys(args: Record<string, unknown> | undefined): string[
     .sort((a, b) => a.localeCompare(b))
     .slice(0, MAX_KEYS);
 }
+
+const META_KEY = /^[A-Za-z_][\w./:-]{0,63}$/;
+
+/** The `_meta` field names a call carried, never their values. */
+export function metaKeys(meta: Record<string, unknown> | undefined): string[] {
+  if (!meta) return [];
+  return Object.keys(meta)
+    .filter((k) => META_KEY.test(k))
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, MAX_KEYS);
+}
+
+// Sent by every client or added by the proxies in front: they say nothing about the client.
+const COMMON_HEADERS = new Set([
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'cache-control',
+  'connection',
+  'content-length',
+  'content-type',
+  'forwarded',
+  'host',
+  'keep-alive',
+  'last-event-id',
+  'mcp-protocol-version',
+  'origin',
+  'pragma',
+  'priority',
+  'referer',
+  'te',
+  'traceparent',
+  'tracestate',
+  'user-agent',
+  'via',
+  'x-real-ip',
+  'x-request-id',
+  'x-scheme',
+]);
+const COMMON_PREFIXES = ['x-forwarded-', 'x-original-', 'x-amzn-', 'sec-', 'cf-'];
+// Left out even by name, so the list can never point at a credential.
+const SECRET_HEADER = /auth|cookie|token|key|secret|session|signature/;
+const HEADER_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** The HTTP header names a client sent beyond the usual ones, never their values. */
+export function headerNames(headers: Record<string, unknown> | undefined): string[] {
+  if (!headers) return [];
+  return Object.keys(headers)
+    .map((k) => k.toLowerCase())
+    .filter(
+      (k) =>
+        HEADER_NAME.test(k) &&
+        !COMMON_HEADERS.has(k) &&
+        !COMMON_PREFIXES.some((p) => k.startsWith(p)) &&
+        !SECRET_HEADER.test(k),
+    )
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, MAX_KEYS);
+}

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.1]
+
+### Changed
+
+- `qase_project_access_grant` asks the user for confirmation before each grant, like the deletes do, and does not grant access without it. A client that cannot show a confirmation prompt cannot grant access; grant it in the Qase UI instead.
+- The `tool_call` log line lists the names of the call's `_meta` fields (`meta`) and, over HTTP, of the request headers beyond the usual ones (`hdr`), never their values. See [docs/hosting.md](docs/hosting.md#tool-call-log).
+
+### Fixed
+
+- The hosted server no longer answers `401 invalid_token` to an OAuth access token used in the same second it was issued, for example right after a refresh. Time claims are checked with 30 seconds of tolerance, which also covers clock drift between the authorization server and the MCP server. A rejected token now logs the failed check (error code and claim, never the token).
+
 ## [4.1.0]
 
 ### Removed

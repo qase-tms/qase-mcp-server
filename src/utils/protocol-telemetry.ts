@@ -72,6 +72,9 @@ export class ClientLabeller {
  */
 export const httpUserAgentStorage = new AsyncLocalStorage<string | undefined>();
 
+/** The extra HTTP header names of the current request (usage-trace.ts headerNames). */
+export const httpHeaderNamesStorage = new AsyncLocalStorage<string[]>();
+
 /**
  * `Cursor/1.2.3 (darwin arm64)` → `ua-cursor`. Only the product token is kept:
  * versions and platform details would split one client into many series. The

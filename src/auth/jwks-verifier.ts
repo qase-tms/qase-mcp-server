@@ -3,6 +3,11 @@ import type { AuthInfo } from '@modelcontextprotocol/server';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { OAuthConfig } from './oauth-config.js';
 
+// Passport writes iat/nbf with microseconds and jose floors "now" to whole
+// seconds, so with no tolerance a token used in the second it was issued is
+// rejected; the margin also absorbs clock skew between the auth and MCP pods.
+const CLOCK_TOLERANCE_SECONDS = 30;
+
 export interface JwksVerifier {
   verifyJwt(token: string): Promise<AuthInfo>;
 }
@@ -11,8 +16,8 @@ export interface JwksVerifier {
  * Build a JWKS-backed access-token verifier. The remote key set is cached for
  * one hour. `keyResolver` may be injected in tests (e.g. createLocalJWKSet).
  *
- * Signature, `exp`, `nbf`, `iss`, and `aud` are all validated by `jwtVerify`;
- * it throws on any mismatch.
+ * Signature, `exp`, `nbf`, `iss`, and `aud` are all validated by `jwtVerify`
+ * (time claims within CLOCK_TOLERANCE_SECONDS); it throws on any mismatch.
  */
 export function createJwksVerifier(
   config: OAuthConfig,
@@ -27,6 +32,7 @@ export function createJwksVerifier(
         issuer: config.issuer,
         audience: config.audience,
         algorithms: config.jwtAlgorithms,
+        clockTolerance: CLOCK_TOLERANCE_SECONDS,
       });
 
       const scopes =

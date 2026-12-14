@@ -1,0 +1,39 @@
+src/transports/streamableHttp.elicitation.test.ts
+  s_4e036c75b3a542::t_c8b2f7717ee1a1 308-309
+  s_4e036c75b3a542::t_87f5c53b765871 29,32,116-117,307,310-359
+  s_4e036c75b3a542::t_5fcbda4cb56b0a 360
+src/utils/server-context.ts
+  s_4e036c75b3a542::t_96ad5ea481cadd 28,116-123,128-129,247,299,345-350,355-356,366,368,373,377,379,382,386,388
+src/utils/registry.ts
+  s_4e036c75b3a542::t_96ad5ea481cadd 341-343,372-374
+  s_4e036c75b3a542::t_58323434819e32 131-142,188-189,259
+  s_4e036c75b3a542::t_504e7e9f09d0a6 375-376
+CHANGELOG.md
+  s_4e036c75b3a542::t_c8b2f7717ee1a1 10-13
+docs/tools.md
+  s_4e036c75b3a542::t_c8b2f7717ee1a1 66
+src/utils/registry.effects.test.ts
+  s_4e036c75b3a542::t_c8b2f7717ee1a1 83
+  s_4e036c75b3a542::t_87f5c53b765871 82,84,142,145
+src/server.ts
+  s_4e036c75b3a542::t_cf969fecfbffe7 116-117,137
+src/operations-v2/write/projects.ts
+  s_4e036c75b3a542::t_c8b2f7717ee1a1 138
+  s_4e036c75b3a542::t_cf969fecfbffe7 128,132-134,139-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9f72381dedd59c84f52ab5a77afb5f1096fe9b0c",
+  "prompts": {},
+  "sessions": {
+    "s_4e036c75b3a542": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1cd9e5b-ff9e-4153-a0a3-9a0cb6691b43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}

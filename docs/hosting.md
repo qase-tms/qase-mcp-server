@@ -209,6 +209,9 @@ duration, response size, and:
   be linked. Without the shared key each replica derives its own
 - `args` - the argument names, never their values
 - `traceparent` - `true` when the client sent W3C trace context in `_meta`
+- `meta` - the names of the fields the client sent in the call's `_meta`, never their values
+- `hdr` - over HTTP, the names of the request headers beyond the usual ones (standard, proxy and
+  credential headers are left out), never their values
 - `qql` - for `qql_search`, the query with every value replaced (`project = "…" and id = N`; a
   value of several words keeps only its word count, `"…×3"`) and the number of records found
 

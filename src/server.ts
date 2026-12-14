@@ -28,7 +28,12 @@ import { extractCallMarkers } from './utils/call-markers.js';
 import { parseProducerMarker } from './utils/producer-marker.js';
 import { producerStorage } from './utils/producer-context.js';
 import { callIntegrationStorage } from './utils/integration-context.js';
-import { clientLabel, describeCaller, recordProtocolRequest } from './utils/protocol-telemetry.js';
+import {
+  clientLabel,
+  describeCaller,
+  httpHeaderNamesStorage,
+  recordProtocolRequest,
+} from './utils/protocol-telemetry.js';
 import {
   callRecordStorage,
   classifyError,
@@ -49,7 +54,7 @@ function callerKey(): string | undefined {
     return undefined;
   }
 }
-import { argumentKeys, usageTraceId } from './utils/usage-trace.js';
+import { argumentKeys, metaKeys, usageTraceId } from './utils/usage-trace.js';
 import { listPrompts, getPrompt } from './prompts/index.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 
@@ -242,6 +247,8 @@ export function createServer(): Server {
       trace: usageTraceId(callerKey()),
       args: argumentKeys(request.params.arguments),
       traceparent: typeof request.params._meta?.traceparent === 'string',
+      meta: metaKeys(request.params._meta),
+      headers: httpHeaderNamesStorage.getStore(),
     };
     const startedAt = performance.now();
     let content: unknown;

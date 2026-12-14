@@ -51,7 +51,7 @@ const openClients: Client[] = [];
 async function connect(
   modern: boolean,
   answer?: 'accept' | 'decline' | 'cancel',
-  options: { autoFulfill?: boolean } = {},
+  options: { autoFulfill?: boolean; headers?: Record<string, string> } = {},
 ): Promise<Client> {
   const client = new Client(
     { name: 'test-client', version: '1.0.0' },
@@ -71,7 +71,7 @@ async function connect(
 
   await client.connect(
     new StreamableHTTPClientTransport(baseUrl, {
-      requestInit: { headers: { Authorization: 'Bearer test-token' } },
+      requestInit: { headers: { Authorization: 'Bearer test-token', ...options.headers } },
     }),
   );
   openClients.push(client);
@@ -356,5 +356,31 @@ describe('the confirmation gate on granting project access', () => {
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result)).not.toContain('confirm_token');
     expect(result.content?.[0].text).not.toMatch(/delet/i);
+  });
+});
+
+describe('what a client sends besides the call', () => {
+  it('logs the names of its _meta fields and extra headers, never their values', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const client = await connect(true, 'accept', { headers: { 'X-Client-Model': 'model-x1' } });
+      await client.callTool({
+        name: 'qase_case_delete',
+        arguments: { code: 'TEST', id: 1 },
+        _meta: { 'vendor/model': 'model-y2' },
+      });
+
+      const line = log.mock.calls
+        .map((c) => String(c[0]))
+        .filter((l) => l.startsWith('{"evt":"tool_call"'))
+        .map((l) => JSON.parse(l))
+        .at(-1);
+      expect(line.meta).toContain('vendor/model');
+      expect(line.hdr).toContain('x-client-model');
+      expect(line.hdr).not.toContain('authorization');
+      expect(JSON.stringify(line)).not.toMatch(/model-x1|model-y2|test-token/);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `qase_project_access_grant` asks the user for confirmation before each grant, like the deletes do, and does not grant access without it. A client that cannot show a confirmation prompt cannot grant access; grant it in the Qase UI instead.
+- The `tool_call` log line lists the names of the call's `_meta` fields (`meta`) and, over HTTP, of the request headers beyond the usual ones (`hdr`), never their values. See [docs/hosting.md](docs/hosting.md#tool-call-log).
 
 ### Fixed
 

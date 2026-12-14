@@ -273,6 +273,8 @@ describe('flushCall — usage trace fields', () => {
         args: ['limit', 'query'],
         traceparent: true,
         qql: { shape: 'entity = "…" and id = N', total: 0 },
+        meta: ['openai/userAgent', 'traceparent'],
+        headers: ['x-client-model'],
       },
       'claude-code',
       40,
@@ -284,6 +286,8 @@ describe('flushCall — usage trace fields', () => {
       args: ['limit', 'query'],
       traceparent: true,
       qql: { shape: 'entity = "…" and id = N', total: 0 },
+      meta: ['openai/userAgent', 'traceparent'],
+      hdr: ['x-client-model'],
     });
   });
 });

@@ -1,0 +1,56 @@
+src/utils/qql-helpers.ts
+  s_1029e32513ae75::t_34b60e7cf8bac4 91-92
+  s_1029e32513ae75::t_8fad3ef52a0673 93-94
+src/operations-v2/write/cases.test.ts
+  s_1029e32513ae75::t_1eb2ce59d92c99 275-284
+  s_1029e32513ae75::t_c21629a461c393 245-274,285
+src/operations-v2/write/case-fields.ts
+  s_1029e32513ae75::t_a46905deda126f 10
+  s_1029e32513ae75::t_5566cc6804306b 125-132
+src/utils/case-enums.ts
+  s_1029e32513ae75::t_23425421e2e1d7 196-209,217-223
+  s_1029e32513ae75::t_5e227afa2eefba 225
+CHANGELOG.md
+  s_1029e32513ae75::t_92a3d9cf4dd821 8-20
+src/operations-v2/qql/autocorrect.ts
+  s_1029e32513ae75::t_94fb1bb559aaf3 168-170
+  s_1029e32513ae75::t_9724af2c44f94b 202
+  s_1029e32513ae75::t_96428651e2cd4b 153
+  s_1029e32513ae75::t_73bb6e6d42c7b1 23-24
+  s_1029e32513ae75::t_8d7e90f52fbdd6 197-201,203-211
+src/operations-v2/qql/index.ts
+  s_1029e32513ae75::t_e71d45c80621af 532
+  s_1029e32513ae75::t_3460215e0626a0 401
+src/operations-v2/write/cases.ts
+  s_1029e32513ae75::t_802f763117715f 85-86
+src/utils/qql-helpers.test.ts
+  s_1029e32513ae75::t_bfd534f9b02fb4 107-113
+docs/tools.md
+  s_1029e32513ae75::t_0fe4c9fdb1e9a5 33-34
+package-lock.json
+  s_1029e32513ae75::t_ed97b32e61a710 3,9,22,7138-7140
+package.json
+  s_1029e32513ae75::t_4e6f9f5cc24729 3,80
+server.json
+  s_1029e32513ae75::t_5235c6c3fa0a57 18,23
+src/operations-v2/qql/autocorrect.test.ts
+  s_1029e32513ae75::t_969a05515b7881 448-492
+src/utils/case-enums.test.ts
+  s_1029e32513ae75::t_22f8449f9bf272 2,142-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be9ead6ae8a225f13d3988605f23ab2c69e069a2",
+  "prompts": {},
+  "sessions": {
+    "s_1029e32513ae75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a400ef28-b0c8-4e9d-9e08-1196781f5911",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

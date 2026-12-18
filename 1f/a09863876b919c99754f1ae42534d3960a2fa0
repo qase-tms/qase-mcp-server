@@ -1,0 +1,36 @@
+src/transports/streamableHttp.era.test.ts
+  s_9d0c2415b6f4b9::t_1301cdcfed078a 131-160
+CHANGELOG.md
+  s_9d0c2415b6f4b9::t_fc490dcbf924a3 8-13
+.github/workflows/mcpscore.yml
+  s_9d0c2415b6f4b9::t_769d00713e0936 48
+src/index.ts
+  s_9d0c2415b6f4b9::t_69ef1d81525ccd 15,21,117-122
+package.json
+  s_9d0c2415b6f4b9::t_fc490dcbf924a3 3
+src/transports/protocol-version-guard.ts
+  s_9d0c2415b6f4b9::t_7b53f3b7c516de 1-94
+src/transports/protocol-version-guard.test.ts
+  s_9d0c2415b6f4b9::t_d4437da1b11e2c 11-14
+  s_9d0c2415b6f4b9::t_bc71c0ebce9c7f 1-10,15-243
+server.json
+  s_9d0c2415b6f4b9::t_fc490dcbf924a3 18,23
+package-lock.json
+  s_9d0c2415b6f4b9::t_a53d0eb40e3ccd 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1fa09863876b919c99754f1ae42534d3960a2fa0",
+  "prompts": {},
+  "sessions": {
+    "s_9d0c2415b6f4b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21a08b5b-1f56-453e-adaf-515137b1f3b7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

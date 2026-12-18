@@ -1,0 +1,40 @@
+CHANGELOG.md
+  s_88d3cc2bb80b39::t_7d9e189764d658 8-14
+src/operations-v2/write/results.test.ts
+  s_88d3cc2bb80b39::t_7a7f1b84a20b3e 157-161
+  s_88d3cc2bb80b39::t_13db5c2e4e6b2a 146-156,162-166
+src/utils/validation.ts
+  s_88d3cc2bb80b39::t_eafc98407eea96 34-37
+  s_88d3cc2bb80b39::t_7a7f1b84a20b3e 43
+src/operations-v2/qql/hints.ts
+  s_88d3cc2bb80b39::t_eafc98407eea96 304
+server.json
+  s_88d3cc2bb80b39::t_7d9e189764d658 18,23
+src/operations-v2/write/projects.ts
+  s_88d3cc2bb80b39::t_eafc98407eea96 11,69-70
+package.json
+  s_88d3cc2bb80b39::t_7d9e189764d658 3
+src/smoke.test.ts
+  s_88d3cc2bb80b39::t_13db5c2e4e6b2a 470-476,478-483,486-490
+  s_88d3cc2bb80b39::t_7a7f1b84a20b3e 477,484-485
+src/utils/validation.test.ts
+  s_88d3cc2bb80b39::t_13db5c2e4e6b2a 59-65
+package-lock.json
+  s_88d3cc2bb80b39::t_14bc6a3e39c802 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a87d1e120bca9429c42c53cc3f4de1443fc8925",
+  "prompts": {},
+  "sessions": {
+    "s_88d3cc2bb80b39": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "611e6bb7-4d6b-4020-979c-2c8801fa58da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

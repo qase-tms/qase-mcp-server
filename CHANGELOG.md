@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `qase_case_create`, `qase_case_update` and `qase_case_bulk_create` take `is_muted`, a boolean that mutes or unmutes the case. `"true"`/`"false"`, `"yes"`/`"no"` and `1`/`0` are read as the boolean.
-- `qql_search` sorts by whether a case is muted: `ORDER BY isMuted DESC`. `qql_help` shows the example under `examples` (`sortByMuted`) and `syntax`.
+- `qql_search` finds muted cases with `isMuted = true` and sorts them first with `ORDER BY isMuted DESC`. QQL records do not carry `isMuted`, so a sort does not show where the muted cases end. `qql_help` therefore leads with the filter (`examples.mutedCases`), with the sort after it (`examples.sortByMuted`).
+- `qql_help` says that `ORDER BY` takes one field only. The API refuses a second field (`ORDER BY isMuted DESC, id DESC`) as an invalid query.
 
 ### Changed
 

@@ -463,6 +463,9 @@ describe('correctFields — is_muted and ORDER BY (4.2.0)', () => {
     expect(r.corrections.map((c) => c.kind)).toEqual(['field_alias']);
   });
 
+  // The live API refuses a second ORDER BY field ("Query is invalid"), and
+  // qql_help says so. Renaming every field still makes the error the API's
+  // own, about the field count, not a wrong field name.
   it('renames every field of a multi-field ORDER BY and keeps the directions', () => {
     const r = correctFields(
       'entity = "case" and project = "DEVX" ORDER BY is_muted DESC, created_at ASC',

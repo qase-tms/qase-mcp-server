@@ -88,7 +88,11 @@ export const QqlExamples = {
   flakyTests: (projectCode: string) =>
     `entity = "case" and project = "${projectCode}" and isFlaky = true`,
 
-  // List actual test cases sorted by whether they are muted
+  // Find muted test cases. Prefer this to sorting: records do not carry isMuted
+  mutedCases: (projectCode: string) =>
+    `entity = "case" and project = "${projectCode}" and isMuted = true`,
+
+  // List actual test cases with the muted ones first (the boundary is not visible)
   sortByMuted: (projectCode: string) =>
     `entity = "case" and project = "${projectCode}" and status = "Actual" ORDER BY isMuted DESC`,
 

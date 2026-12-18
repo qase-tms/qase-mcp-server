@@ -20,7 +20,10 @@ describe('QQL Helpers', () => {
     });
 
     it('should build query with multiple projects', () => {
-      const query = new QqlQueryBuilder().entity(QqlEntity.Defect).projects(['DEMO', 'TEST']).build();
+      const query = new QqlQueryBuilder()
+        .entity(QqlEntity.Defect)
+        .projects(['DEMO', 'TEST'])
+        .build();
 
       expect(query).toBe('entity = "defect" and project in ["DEMO", "TEST"]');
     });
@@ -102,6 +105,12 @@ describe('QQL Helpers', () => {
       expect(query).toContain('entity = "case"');
       expect(query).toContain('project = "DEMO"');
       expect(query).toContain('isFlaky = true');
+    });
+
+    it('should generate a query for muted cases', () => {
+      expect(QqlExamples.mutedCases('DEMO')).toBe(
+        'entity = "case" and project = "DEMO" and isMuted = true',
+      );
     });
 
     it('should generate a query sorted by isMuted', () => {

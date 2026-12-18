@@ -1,0 +1,19 @@
+src/utils/case-enums.ts
+  s_c9b1fb2a5e9f0b::t_29459bc34a9599 202-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d9b491c5994bd9bda87d91f48bd69b14e050e2c",
+  "prompts": {},
+  "sessions": {
+    "s_c9b1fb2a5e9f0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b54f0d84-2163-4327-8952-8198be5e1c84",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

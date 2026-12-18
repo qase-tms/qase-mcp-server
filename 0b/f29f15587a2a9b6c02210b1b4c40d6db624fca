@@ -1,0 +1,19 @@
+src/operations-v2/qql/autocorrect.test.ts
+  s_88d3cc2bb80b39::t_c3e211e5794321 393,395,397-399
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0bf29f15587a2a9b6c02210b1b4c40d6db624fca",
+  "prompts": {},
+  "sessions": {
+    "s_88d3cc2bb80b39": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "611e6bb7-4d6b-4020-979c-2c8801fa58da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

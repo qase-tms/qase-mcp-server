@@ -78,7 +78,10 @@ describe('qase_project_create', () => {
   });
 
   it('does not offer an underscore code as an example', () => {
-    expect(toolRegistry.getHelp('qase_project_create') ?? '').not.toMatch(/[A-Z]+_\d/);
+    const help = toolRegistry.getHelp('qase_project_create');
+    expect(help).toBeDefined();
+    // Example codes are quoted ("SMOKE01"); tool names such as qase_project_context are not.
+    expect(help).not.toMatch(/"[^"\s]*_[^"\s]*"/);
   });
 
   it('passes the optional fields through', async () => {

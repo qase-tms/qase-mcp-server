@@ -42,7 +42,7 @@ export const ProjectCodeSchema = z
   .string()
   .min(2, 'Project code must be at least 2 characters')
   .max(10, 'Project code must be at most 10 characters')
-  .regex(/^[A-Za-z0-9_]+$/, 'Project code must contain only letters, numbers, or underscores')
+  .regex(/^\w+$/, 'Project code must contain only letters, numbers, or underscores')
   .describe('Project code, e.g. DEMO');
 
 /**

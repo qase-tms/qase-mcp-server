@@ -242,3 +242,44 @@ describe('qase_case_update — Gherkin steps without steps_type', () => {
     expect(sent().steps_type).toBe((extra as { steps_type?: string }).steps_type);
   });
 });
+
+describe('qase_case_create and qase_case_update — is_muted', () => {
+  // is_muted is a JSON boolean in the API, unlike is_flaky; the forms agents
+  // write for a boolean are read as one before the request goes out.
+  const sentCreate = () => mockCreateCase.mock.calls[0][1];
+  const sentUpdate = () => mockUpdateCase.mock.calls[0][2];
+
+  it.each([
+    [true, true],
+    [false, false],
+    ['true', true],
+    ['False', false],
+    ['yes', true],
+    [1, true],
+    [0, false],
+  ])('sends is_muted %p as %p on create', async (given, sent) => {
+    await invoke({ code: 'DEMO', title: 'Case', is_muted: given });
+    expect(sentCreate().is_muted).toBe(sent);
+  });
+
+  it('sends is_muted on update', async () => {
+    await invoke({ code: 'DEMO', id: 7, is_muted: 'false' });
+    expect(sentUpdate().is_muted).toBe(false);
+  });
+
+  it('leaves the field out when it is not given', async () => {
+    await invoke({ code: 'DEMO', title: 'Case' });
+    expect(sentCreate()).not.toHaveProperty('is_muted');
+  });
+
+  it.each(['qase_case_create', 'qase_case_update'])(
+    'advertises is_muted as a boolean in the %s input schema',
+    (name) => {
+      const props = toolRegistry.getTool(name)!.inputSchema.properties as Record<
+        string,
+        { type?: string }
+      >;
+      expect(props.is_muted.type).toBe('boolean');
+    },
+  );
+});

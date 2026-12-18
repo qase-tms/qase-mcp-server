@@ -4,12 +4,25 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema } from '../../utils/validation.js';
 
+/**
+ * A new code follows Qase's create rule, which is stricter than the codes that
+ * already exist: letters and digits only, no underscore, and Qase saves it in
+ * upper case. Every other tool takes ProjectCodeSchema, so an existing project
+ * whose code an older path or a later edit made different stays reachable.
+ */
+const NewProjectCodeSchema = z
+  .string()
+  .min(2, 'Project code must be at least 2 characters')
+  .max(10, 'Project code must be at most 10 characters')
+  .regex(/^[A-Za-z0-9]+$/, 'A new project code must contain only letters and digits')
+  .describe(
+    'Project code — unique per workspace, 2 to 10 letters or digits; Qase saves it in upper case',
+  );
+
 const CreateSchema = z
   .object({
     title: z.string().min(1).max(255).describe('Project title'),
-    code: ProjectCodeSchema.describe(
-      'Project code — unique per workspace, 2 to 10 characters of letters, digits or underscores',
-    ),
+    code: NewProjectCodeSchema,
     description: z.string().optional().describe('Free-form description of the project'),
     access: z
       .enum(['all', 'group', 'none'])
@@ -65,10 +78,10 @@ toolRegistry.register({
   description:
     'Create a project. The code must be unique in the workspace, and there is no update endpoint afterwards — title and code cannot be changed through the API, so choose them deliberately. Read an existing project with qase_project_context. Cost: one API call, about 1.5s.',
   help:
-    'Create a new project. The code is what every other tool takes as `code`: 2 to 10 characters ' +
-    'of letters, digits or underscores, unique in the workspace; its case is kept and must ' +
-    'match exactly in later calls. A date or counter ' +
-    'suffix is fine — "RELEASE24" and "SMOKE_01" are both valid. ' +
+    'Create a new project. The code is what every other tool takes as `code`: 2 to 10 letters ' +
+    'or digits, unique in the workspace. Qase refuses an underscore or any other symbol, and ' +
+    'saves the code in upper case: "Rel24" becomes "REL24", so use the code the call returns. ' +
+    'A date or counter suffix is fine — "RELEASE24" and "SMOKE01" are both valid. ' +
     'Optional: description, access level ("all", "group" with a group hash, or "none"), and ' +
     'settings. There is no update endpoint for a project: the title, code and access cannot be ' +
     'changed through the API afterwards, so choose them deliberately. Read an existing project ' +

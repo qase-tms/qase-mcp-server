@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A project code with lower-case letters, such as `PDcatch`, is accepted by every tool and sent to Qase unchanged. Qase allows these codes and matches them exactly, but `qase_result_record`, `qase_ci_report`, `qase_case_bulk_create`, `qase_external_issue_link` and the `projects_codes` of `qase_custom_field_create` / `qase_custom_field_update` refused them with "Project code must contain only uppercase letters, numbers, or underscores". No spelling of the code worked, so results could not be recorded in these projects. Every tool also advertised the upper-case-only pattern in its input schema, which a client that validates arguments could enforce. (DEVX-284)
 - The `qql_search` hint for a case code typed as a query (`PDcatch-5`) keeps the code's case instead of upper-casing it.
+- `qase_project_create` refuses an underscore in a new code before it calls Qase, which refuses it with "Project code can contain only latin alphabet symbols". Its help offered `SMOKE_01` as a valid code. The help now also says that Qase saves a new code in upper case (`Rel24` becomes `REL24`). Other tools still accept an underscore, so no existing code is locked out.
 
 ## [4.2.0]
 

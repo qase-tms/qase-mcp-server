@@ -1,0 +1,21 @@
+src/utils/validation.ts
+  s_88d3cc2bb80b39::t_28379060a4b20e 45
+src/operations-v2/write/projects.test.ts
+  s_88d3cc2bb80b39::t_28379060a4b20e 81-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2866f57e68bfde54031ecc2440cca0c051f57306",
+  "prompts": {},
+  "sessions": {
+    "s_88d3cc2bb80b39": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "611e6bb7-4d6b-4020-979c-2c8801fa58da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

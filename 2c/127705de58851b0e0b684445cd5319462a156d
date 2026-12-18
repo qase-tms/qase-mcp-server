@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_e589d973e3b0b7::t_3c5e1fc8dfc1fd 13-14
+src/operations-v2/qql/qql-help.test.ts
+  s_e589d973e3b0b7::t_b2b454b1f1caa4 375-388,394-395
+  s_e589d973e3b0b7::t_f81480e9fd2286 389-393
+src/utils/qql-helpers.test.ts
+  s_e589d973e3b0b7::t_f81480e9fd2286 23-26
+  s_e589d973e3b0b7::t_a7ae3bf7fd19ac 110-115
+src/utils/qql-helpers.ts
+  s_e589d973e3b0b7::t_a7ae3bf7fd19ac 91-95
+src/operations-v2/qql/autocorrect.test.ts
+  s_e589d973e3b0b7::t_b2b454b1f1caa4 466-468
+src/operations-v2/qql/index.ts
+  s_e589d973e3b0b7::t_e4fd474ea6b1d7 385,401-402,404-405
+  s_e589d973e3b0b7::t_effedc170c2c58 403
+  s_e589d973e3b0b7::t_a7ae3bf7fd19ac 536
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c127705de58851b0e0b684445cd5319462a156d",
+  "prompts": {},
+  "sessions": {
+    "s_e589d973e3b0b7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af83a760-bde8-451b-8cb9-73b671d77f10",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

@@ -199,9 +199,8 @@ export function coerceFlakyBoolean(value: unknown): unknown {
  * else is left for the schema or the API to refuse.
  */
 export function coerceMutedBoolean(value: unknown): unknown {
-  if (typeof value === 'number') return value === 1 ? true : value === 0 ? false : value;
-  if (typeof value !== 'string') return value;
-  const v = value.trim().toLowerCase();
+  if (typeof value !== 'string' && typeof value !== 'number') return value;
+  const v = String(value).trim().toLowerCase();
   if (v === 'true' || v === 'yes' || v === '1') return true;
   if (v === 'false' || v === 'no' || v === '0') return false;
   return value;

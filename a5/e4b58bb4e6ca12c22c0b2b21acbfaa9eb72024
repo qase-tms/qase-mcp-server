@@ -1,0 +1,20 @@
+src/operations-v2/write/cases-bulk.test.ts
+  s_c9b1fb2a5e9f0b::t_67ad455df5bca1 306-308
+  s_c9b1fb2a5e9f0b::t_c7e29d3931c85b 271-305,309-312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5e4b58bb4e6ca12c22c0b2b21acbfaa9eb72024",
+  "prompts": {},
+  "sessions": {
+    "s_c9b1fb2a5e9f0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b54f0d84-2163-4327-8952-8198be5e1c84",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

@@ -382,7 +382,7 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
       description: 'QQL (Qase Query Language) allows powerful searches across Qase entities',
       structure:
         'Filtering: entity = "TYPE" and CONDITION [and CONDITION...] ' +
-        '[ORDER BY field ASC/DESC]. ' +
+        '[ORDER BY field ASC/DESC] (one field only). ' +
         'Aggregating: SELECT (AGGREGATE[, ...]) entity = "TYPE" and CONDITION... ' +
         '[GROUP BY field] [HAVING condition] — SELECT comes FIRST, before the conditions.',
       entities: ['case', 'defect', 'run', 'result', 'plan', 'requirement'],
@@ -398,7 +398,11 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
     },
     syntax: {
       basicStructure: 'entity = "TYPE" and CONDITION [and CONDITION...]',
-      ordering: 'ORDER BY field ASC/DESC',
+      ordering:
+        'ORDER BY field ASC/DESC, one field only: a second field (ORDER BY isMuted DESC, id DESC) ' +
+        'makes the query invalid. Sorting by isMuted puts muted cases first, but records do not ' +
+        'carry isMuted, so the boundary is not visible — to list muted cases, filter with ' +
+        'isMuted = true instead.',
       customFields: 'cf["Field Name"] = value',
       caseNotes:
         'Enum values accept either the display label or its slug — severity = "Blocker" and ' +
@@ -529,6 +533,8 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
       recentFailures: QqlExamples.recentFailures('DEMO'),
       blockerDefects: QqlExamples.blockerDefects('DEMO'),
       flakyTests: QqlExamples.flakyTests('DEMO'),
+      mutedCases: QqlExamples.mutedCases('DEMO'),
+      sortByMuted: QqlExamples.sortByMuted('DEMO'),
       notAutomated: QqlExamples.notAutomated('DEMO'),
       byAuthor: QqlExamples.byAuthor('DEMO', 'Jane Doe'),
       activeRuns: QqlExamples.activeRuns('DEMO'),

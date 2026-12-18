@@ -372,3 +372,24 @@ describe('qql_help — serialization', () => {
     }
   });
 });
+
+describe('qql_help — muted cases (4.2.0)', () => {
+  // Checked on the live API: a second ORDER BY field makes the query invalid,
+  // and records come back without isMuted, so a sort cannot show where the
+  // muted cases end.
+  it('says ORDER BY takes one field only', async () => {
+    expect(textOf((await help('syntax')).content)).toContain('one field only');
+    expect(textOf((await help('overview')).content)).toContain('one field only');
+  });
+
+  it('points to the isMuted filter rather than the sort', async () => {
+    const syntax = textOf((await help('syntax')).content);
+    expect(syntax).toContain('filter with isMuted = true');
+
+    const examples = textOf((await help('examples')).content);
+    expect(examples).toContain(
+      '"mutedCases":"entity = "case" and project = "DEMO" and isMuted = true"',
+    );
+    expect(examples.indexOf('"mutedCases"')).toBeLessThan(examples.indexOf('"sortByMuted"'));
+  });
+});

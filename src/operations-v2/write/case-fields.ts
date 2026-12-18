@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod';
-import { coerceFlakyBoolean } from '../../utils/case-enums.js';
+import { coerceFlakyBoolean, coerceMutedBoolean } from '../../utils/case-enums.js';
 
 const stepFields = {
   action: z
@@ -121,6 +121,14 @@ export const CaseFieldsSchema = z.object({
   is_flaky: z.preprocess(
     coerceFlakyBoolean,
     z.string().optional().describe('Is flaky: 0=No, 1=Yes; a boolean works too.'),
+  ),
+  // A real boolean, unlike is_flaky; "true"/"false" and 1/0 are read as one.
+  is_muted: z.preprocess(
+    coerceMutedBoolean,
+    z
+      .boolean()
+      .optional()
+      .describe('Mute the case: true or false. Search muted cases with qql_search (isMuted).'),
   ),
   suite_id: z.number().int().positive().optional().describe('ID of the suite that holds the case'),
   milestone_id: z

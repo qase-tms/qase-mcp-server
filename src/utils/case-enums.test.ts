@@ -70,7 +70,9 @@ describe('normalizeCaseEnums', () => {
   });
 
   it('refuses an id the workspace does not have', async () => {
-    await expect(normalizeCaseEnums({ behavior: 5 })).rejects.toThrow(/behavior: "5" is not a value/);
+    await expect(normalizeCaseEnums({ behavior: 5 })).rejects.toThrow(
+      /behavior: "5" is not a value/,
+    );
   });
 
   it('names the case in a batch', async () => {
@@ -166,6 +168,21 @@ describe('normalizeCaseEnums — is_muted', () => {
 
   it('does not add is_muted when it is absent', async () => {
     expect(await normalizeCaseEnums({ priority: 'High' })).toEqual({ priority: 1 });
+  });
+
+  it.each(['maybe', 2, null, ['true']])(
+    'refuses %p before the API, as the schema would',
+    async (given) => {
+      await expect(normalizeCaseEnums({ is_muted: given })).rejects.toThrow(
+        /^is_muted: .* is not a boolean\.$/,
+      );
+    },
+  );
+
+  it('names the case in a list when it refuses is_muted', async () => {
+    await expect(normalizeCaseEnums({ is_muted: 'maybe' }, 'cases.2')).rejects.toThrow(
+      'cases.2.is_muted: "maybe" is not a boolean.',
+    );
   });
 });
 

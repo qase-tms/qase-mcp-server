@@ -196,7 +196,7 @@ export function coerceFlakyBoolean(value: unknown): unknown {
 /**
  * `is_muted` is a JSON boolean, unlike `is_flaky`. Agents also write it as
  * "true"/"false", "yes"/"no" or 1/0, so read those as the boolean; anything
- * else is left for the schema or the API to refuse.
+ * else is left as it is, for the schema or normalizeCaseEnums to refuse.
  */
 export function coerceMutedBoolean(value: unknown): unknown {
   if (typeof value !== 'string' && typeof value !== 'number') return value;
@@ -217,8 +217,17 @@ export async function normalizeCaseEnums<T extends Record<string, unknown>>(
   if (typeof data.is_flaky === 'boolean') {
     data = { ...data, is_flaky: coerceFlakyBoolean(data.is_flaky) };
   }
-  if ('is_muted' in data && typeof data.is_muted !== 'boolean') {
+  if (data.is_muted !== undefined && typeof data.is_muted !== 'boolean') {
     data = { ...data, is_muted: coerceMutedBoolean(data.is_muted) };
+    // The schema would refuse what is still not a boolean; do the same here
+    // rather than leave it to the API.
+    if (typeof data.is_muted !== 'boolean') {
+      const name = where ? `${where}.is_muted` : 'is_muted';
+      throw new ToolExecutionError(
+        `${name}: ${JSON.stringify(data.is_muted)} is not a boolean.`,
+        'Pass true or false.',
+      );
+    }
   }
 
   return normalizeEnumFields(data as T, caseEnumFields, where);

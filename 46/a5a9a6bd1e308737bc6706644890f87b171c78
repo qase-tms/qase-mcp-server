@@ -1,0 +1,23 @@
+package.json
+  s_e589d973e3b0b7::t_a4642c808b5601 109-111
+CHANGELOG.md
+  s_e589d973e3b0b7::t_25afd84c9237d7 21-24
+package-lock.json
+  s_e589d973e3b0b7::t_cbf6df7e5cb35e 114-116,168-170,891-894,896,3158-3160,4654-4656,4660,4662,6386-6388,6392-6393,6396,6726-6728,7189-7191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46a5a9a6bd1e308737bc6706644890f87b171c78",
+  "prompts": {},
+  "sessions": {
+    "s_e589d973e3b0b7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af83a760-bde8-451b-8cb9-73b671d77f10",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

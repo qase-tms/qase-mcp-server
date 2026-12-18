@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { toolRegistry } from '../../utils/registry.js';
 import { ToolExecutionError } from '../../utils/errors.js';
 import { noteDetail } from '../../utils/tool-telemetry.js';
+import { removedToolNote } from '../../utils/removed-tools.js';
 
 const Schema = z.object({
   tool: z.string().min(1).describe('The tool name, exactly as it appears in the tool list'),
@@ -33,6 +34,9 @@ async function handler(rawArgs: Record<string, unknown>) {
   const definition = toolRegistry.getTool(tool);
   const help = toolRegistry.getHelp(tool);
   if (!definition || !help) {
+    // Not an error: the agent learns the replacement and moves on.
+    const removed = removedToolNote(tool);
+    if (removed) return { tool, removed: true, help: removed };
     const names = toolRegistry
       .getDefinitions()
       .map((t) => t.name)

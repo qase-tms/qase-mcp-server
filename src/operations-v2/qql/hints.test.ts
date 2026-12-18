@@ -49,10 +49,27 @@ describe('qqlErrorHint — unknown field', () => {
     },
   );
 
-  it('says steps are not searchable on a case', () => {
-    const q = 'entity = "case" and project = "DEVX" and steps ~ "login"';
-    expect(qqlErrorHint(q, err('unavailable attribute: steps on offset 41'))).toMatch(
-      /title or description/,
+  it.each(['steps', 'stepsType'])(
+    'says %s is not searchable on a case and how to read steps',
+    (f) => {
+      const q = `entity = "case" and project = "DEVX" and ${f} ~ "login"`;
+      const hint = qqlErrorHint(q, err(`unavailable attribute: ${f} on offset 41`));
+      expect(hint).toMatch(/title or description/);
+      expect(hint).toMatch(/fields: \["steps"\]/);
+    },
+  );
+
+  it('points a run by suite to results', () => {
+    const q = 'entity = "run" and project = "DEVX" and suite_id = 1';
+    expect(qqlErrorHint(q, err('unavailable attribute: suite_id on offset 40'))).toMatch(
+      /entity = "result".*suite = N/,
+    );
+  });
+
+  it('says a defect has no suite', () => {
+    const q = 'entity = "defect" and project = "DEVX" and suite_id = 1';
+    expect(qqlErrorHint(q, err('unavailable attribute: suite_id on offset 43'))).toMatch(
+      /defect has no suite/,
     );
   });
 
@@ -133,22 +150,12 @@ describe('qqlErrorHint — dates, aggregation, size', () => {
     expect(hint).toMatch(/project = "CODE"/);
   });
 
-  // QQL refuses even narrow result queries as too complex, and a retry fails
-  // again (10 of 13 on 3.5.4, 2026-12-04); the result list has no such limit.
-  it.each([
-    'entity = "result" and project = "P" and caseId = 3 and ended >= now("-7d")',
-    'entity = "result" and runId = 12 and status = "failed"',
-  ])('sends a too complex result query to the result list (%s)', (q) => {
-    const hint = qqlErrorHint(q, tooComplex);
-    expect(hint).toMatch(/qase_list \{entity: "result"/);
-    expect(hint).toMatch(/from_end_time/);
-  });
-
-  it('says a too complex count over results is done from the result list', () => {
-    const q = 'SELECT (status, COUNT(id)) entity = "result" and project = "P" GROUP BY status';
-    const hint = qqlErrorHint(q, tooComplex);
-    expect(hint).toMatch(/qase_list \{entity: "result"/);
-    expect(hint).toMatch(/count/i);
+  // NSGHTS-339 fixed QQL for result queries (no too complex errors 12-14..12-18),
+  // so a result query gets the same advice as any other.
+  it('narrows a too complex result query instead of sending it to the result list', () => {
+    const hint = qqlErrorHint('entity = "result" and runId = 12 and status = "failed"', tooComplex);
+    expect(hint).toMatch(/project = "CODE"/);
+    expect(hint).not.toMatch(/qase_list/);
   });
 
   it('points a bare case code at qase_get', () => {

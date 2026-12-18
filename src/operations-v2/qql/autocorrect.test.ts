@@ -42,10 +42,19 @@ describe('correctFields', () => {
     ['run', 'startTime >= now("-7d")', 'started >= now("-7d")'],
     ['run', 'start_time >= now("-7d")', 'started >= now("-7d")'],
     ['run', 'end_time < now("-1d")', 'ended < now("-1d")'],
+    ['run', 'created >= now("-7d")', 'started >= now("-7d")'],
+    ['run', 'createdAt >= now("-7d")', 'started >= now("-7d")'],
+    ['result', 'created >= now("-7d")', 'ended >= now("-7d")'],
+    ['result', 'created_at >= "2026-12-01"', 'ended >= "2026-12-01"'],
   ])('on %s rewrites %s to %s', (entity, from, to) => {
     const r = correctFields(`entity = "${entity}" and project = "DEVX" and ${from}`);
     expect(r.query).toBe(`entity = "${entity}" and project = "DEVX" and ${to}`);
     expect(r.corrections).toHaveLength(1);
+  });
+
+  it('leaves created alone on a case, which has it', () => {
+    const q = 'entity = "case" and project = "DEVX" and created >= now("-7d")';
+    expect(correctFields(q)).toEqual({ query: q, corrections: [] });
   });
 
   it('turns ~ on tags into = and !~ into !=', () => {
@@ -65,8 +74,8 @@ describe('correctFields', () => {
   });
 
   it('does not rename a field the entity does not alias', () => {
-    // `created` on a result has no exact equivalent: the hint explains it instead.
-    const q = 'entity = "result" and created >= now("-1d")';
+    // `updated` on a result has no equivalent: the hint explains it instead.
+    const q = 'entity = "result" and updated >= now("-1d")';
     expect(correctFields(q).query).toBe(q);
   });
 

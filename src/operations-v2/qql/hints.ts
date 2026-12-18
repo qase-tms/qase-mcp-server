@@ -130,6 +130,10 @@ const CASE_SUITE =
   'A case has no suite id field: `suite` matches the suite title, `suiteTree` a suite and ' +
   `everything under it. ${BY_SUITE_ID}`;
 
+const STEPS =
+  'Steps are not searchable in QQL: search title or description with ~, then read the steps ' +
+  'of the cases found with qase_get {entity: "case", code: "CODE", id: N, fields: ["steps"]}.';
+
 /** Names agents reach for, normalised (lower case, no "_" or "."), per entity. */
 const ALIASES: Record<string, Record<string, string>> = {
   result: {
@@ -142,11 +146,19 @@ const ALIASES: Record<string, Record<string, string>> = {
   run: {
     created: 'A run has no created/updated: use `started` or `ended`.',
     updated: 'A run has no created/updated: use `started` or `ended`.',
+    suiteid:
+      'A run has no suite field. Results do: entity = "result" and project = "CODE" and ' +
+      'suite = N finds what ran from suite N, and SELECT (runId, COUNT(id)) … GROUP BY runId ' +
+      'groups it by run.',
+  },
+  defect: {
+    suiteid: 'A defect has no suite field: filter by milestone, status, severity or tags.',
   },
   case: {
     suiteid: CASE_SUITE,
     suitetitle: 'Use `suite` — on a case it matches the suite title.',
-    steps: 'Steps are not searchable: search title or description with ~.',
+    steps: STEPS,
+    stepstype: STEPS,
     text: 'There is no free-text field: search title or description with ~.',
     search: 'There is no free-text field: search title or description with ~.',
   },
@@ -239,27 +251,10 @@ function invalidValue(query: string, value: string, offset?: number): string | u
   return undefined;
 }
 
-const RESULT_LIST =
-  'qase_list {entity: "result", code: "CODE", filters: {run: [N], case_id: [N], ' +
-  'status: "failed", from_end_time: "YYYY-MM-DD", to_end_time: "YYYY-MM-DD"}}';
-
-/**
- * QQL refuses result queries as too complex even with a project and a narrow
- * filter, and the same query fails again; the result list has no such limit.
- */
-function tooComplex(query: string): string {
-  if (entityOf(query) !== 'result') {
-    return (
-      'Narrow it: add project = "CODE", a time range such as ended >= now("-7d"), ' +
-      'or fewer conditions, and use a smaller limit.'
-    );
-  }
-  const count = /^\s*SELECT\b/i.test(query)
-    ? ' Counting over results is refused the same way: page through the list and count the rows.'
-    : '';
+function tooComplex(): string {
   return (
-    'QQL often refuses result queries as too complex, and retrying it fails again. ' +
-    `Read results per project with ${RESULT_LIST} instead; every filter is optional.${count}`
+    'Narrow it: add project = "CODE", a time range such as ended >= now("-7d"), ' +
+    'or fewer conditions, and use a smaller limit.'
   );
 }
 
@@ -292,7 +287,7 @@ export function qqlErrorHint(query: string, message: string): string | undefined
     );
   }
 
-  if (/too complex/.test(message)) return tooComplex(query);
+  if (/too complex/.test(message)) return tooComplex();
 
   m = /Aggregate function (\w+) is not supported for attribute (\w+)/.exec(message);
   if (m) {

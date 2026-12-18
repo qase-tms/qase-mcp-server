@@ -11,11 +11,21 @@ const SUITE_TITLE_SEARCH_LIMIT = 100;
 const EVERY_ENTITY = { projectcode: 'project', tag: 'tags' };
 const DATED = { createdat: 'created', updatedat: 'updated' };
 const FIELD_ALIASES: Record<string, Record<string, string>> = {
-  result: { ...EVERY_ENTITY, runid: 'runId', caseid: 'caseId', suiteid: 'suite' },
+  // A result has one date, when it ended; agents ask for when it was created.
+  result: {
+    ...EVERY_ENTITY,
+    runid: 'runId',
+    caseid: 'caseId',
+    suiteid: 'suite',
+    created: 'ended',
+    createdat: 'ended',
+  },
   case: { ...EVERY_ENTITY, ...DATED, caseid: 'id' },
   run: {
     ...EVERY_ENTITY,
     runid: 'id',
+    created: 'started',
+    createdat: 'started',
     starttime: 'started',
     startedat: 'started',
     endtime: 'ended',
@@ -45,6 +55,7 @@ export type CorrectionKind =
   | 'suite_id_resolved'
   | 'sql_form'
   | 'limit_clause'
+  | 'limit_capped'
   | 'suite_entity'
   | 'suite_id_listed'
   | 'datetime_format'

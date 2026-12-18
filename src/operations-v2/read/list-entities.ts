@@ -42,6 +42,16 @@ export interface ListEntity {
 }
 
 const str = z.string();
+/**
+ * Run, result and defect statuses are lower-case slugs and the API refuses any
+ * other case ("Failed", "In progress"), which agents copy from the UI.
+ */
+const statusSlug = z.string().transform((v) =>
+  v
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_'),
+);
 const num = z.number().int();
 const bool = z.boolean();
 /** The API takes a comma-separated string; agents pass a number or an array just as often. */
@@ -186,7 +196,7 @@ export const LIST_ENTITIES = {
     paginated: true,
     filters: {
       search: str,
-      status: str,
+      status: statusSlug,
       milestone: num,
       environment: num,
       from_start_time: startTime,
@@ -214,7 +224,7 @@ export const LIST_ENTITIES = {
     scope: 'project',
     paginated: true,
     filters: {
-      status: str,
+      status: statusSlug,
       run: ids('run'),
       case_id: ids('case'),
       member: str,
@@ -245,7 +255,11 @@ export const LIST_ENTITIES = {
   defect: {
     scope: 'project',
     paginated: true,
-    filters: { status: z.enum(['open', 'resolved', 'in_progress', 'invalid']) },
+    filters: {
+      status: statusSlug
+        .pipe(z.enum(['open', 'resolved', 'in_progress', 'invalid']))
+        .describe('one of open, resolved, in_progress, invalid'),
+    },
     defaultFields: ['id', 'title', 'status', 'severity', 'milestone_id', 'created_at'],
     fetch: (c, code, f, limit, offset) =>
       page(c.defects.getDefects(code!, f.status, limit, offset)),

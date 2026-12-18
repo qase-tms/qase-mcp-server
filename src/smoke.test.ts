@@ -467,6 +467,27 @@ describe('Tool Smoke Tests', () => {
     }
   });
 
+  // DEVX-284: a client that validates against the advertised schema refused a
+  // mixed-case code such as "PDcatch", which Qase accepts and matches exactly.
+  it('every tool that takes a project code advertises a pattern that admits mixed case', () => {
+    const patterns: string[] = [];
+    const collect = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      const props = (node as any).properties ?? {};
+      for (const key of ['code', 'project_codes', 'projects_codes']) {
+        const prop = props[key];
+        if (prop?.pattern) patterns.push(prop.pattern);
+        if (prop?.items?.pattern) patterns.push(prop.items.pattern);
+      }
+    };
+    for (const tool of allTools) collect(tool.inputSchema);
+    // qase_result_record, qase_custom_field_create and the rest: one per tool and field.
+    expect(patterns.length).toBeGreaterThan(30);
+    for (const pattern of patterns) {
+      expect(new RegExp(pattern).test('PDcatch')).toBe(true);
+    }
+  });
+
   it('every tool has a handler', () => {
     for (const name of allToolNames) {
       const handler = toolRegistry.getHandler(name);

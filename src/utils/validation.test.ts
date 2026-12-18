@@ -56,9 +56,13 @@ describe('Validation Schemas', () => {
       expect(() => ProjectCodeSchema.parse('AB')).not.toThrow();
     });
 
-    it('should reject lowercase codes', () => {
-      expect(() => ProjectCodeSchema.parse('demo')).toThrow();
-      expect(() => ProjectCodeSchema.parse('Demo')).toThrow();
+    // DEVX-284: Qase allows lower-case letters in a project code and matches
+    // codes exactly, so a project such as "PDcatch" is reachable only by that
+    // spelling. Refusing it locked every write tool out of the project.
+    it('should accept lower-case and mixed-case codes unchanged', () => {
+      expect(ProjectCodeSchema.parse('PDcatch')).toBe('PDcatch');
+      expect(ProjectCodeSchema.parse('demo')).toBe('demo');
+      expect(ProjectCodeSchema.parse('Demo_2')).toBe('Demo_2');
     });
 
     it('should reject codes that are too short', () => {

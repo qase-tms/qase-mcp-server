@@ -31,17 +31,16 @@ export const PaginationSchema = z.object({
 
 /**
  * Schema for Qase project codes
- * Format: 2-10 uppercase letters, numbers, or underscores
- * Examples: DEMO, TEST, MY_PROJECT, PROJECT_123
+ * Format: 2-10 letters, numbers, or underscores. Qase keeps the case of a code
+ * and matches it exactly, so a mixed-case code such as "PDcatch" is valid and
+ * is passed to the API unchanged.
+ * Examples: DEMO, TEST, MY_PROJECT, PROJECT_123, PDcatch
  */
 export const ProjectCodeSchema = z
   .string()
   .min(2, 'Project code must be at least 2 characters')
   .max(10, 'Project code must be at most 10 characters')
-  .regex(
-    /^[A-Z0-9_]+$/,
-    'Project code must contain only uppercase letters, numbers, or underscores',
-  )
+  .regex(/^[A-Za-z0-9_]+$/, 'Project code must contain only letters, numbers, or underscores')
   .describe('Project code, e.g. DEMO');
 
 /**

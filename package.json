@@ -106,7 +106,9 @@
     "js-yaml@3": "3.15.2",
     "js-yaml@4": "4.3.2",
     "@babel/core": "^7.29.6",
-    "yaml": "^2.8.3"
+    "yaml": "^2.8.3",
+    "glob@>=10": "^14.0.9",
+    "minimatch@>=7": "^11.0.18"
   },
   "optionalDependencies": {
     "ioredis": "^5.10.1"

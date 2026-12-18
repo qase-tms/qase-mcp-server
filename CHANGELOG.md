@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `qql_search` reads `is_muted` and `muted` on a case as `isMuted`, in conditions and in `ORDER BY`.
 - Uses `qase-api-client` 1.1.19, which adds `is_muted` to test cases.
 
+### Security
+
+- New dev-dependency `overrides` clear the open Dependabot alerts on `glob` and `minimatch`. `glob` moves to ^14.0.9: GHSA-c6wh-w8c3-cv3g lets an absolute `ignore` pattern be bypassed, and GHSA-qxr8-q827-836c leaves `ignore` patterns without the brace-expansion limit. `minimatch` 7 and later moves to ^11.0.18: GHSA-c859-jr93-m5j4 makes `escape()` match more or less than its input, and GHSA-g3hv-75wg-m249 is a denial of service through glob-part amplification. Jest 30.5.2, the latest release, still requires `glob` ^13, which has no patched release, so an override is the only fix. `minimatch` 3 (eslint) is outside the affected ranges and stays. `semver` also moves to 6.3.2 and 7.8.6 in the lockfile (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing). All of these reach the tree through jest, ts-jest and typescript-eslint only. Nothing in the published package changes.
+
 ## [4.1.2]
 
 ### Fixed

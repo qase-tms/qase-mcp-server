@@ -433,7 +433,9 @@ function correctValues(query: string): Corrected {
   for (const m of masked.matchAll(/(?<![\w.])(entity|project)(\s*!?=\s*)([a-z]\w*)(?![\w(])/gi)) {
     if (/^(?:and|or|not|in|is)$/i.test(m[3])) continue;
     const isEntity = m[1].toLowerCase() === 'entity';
-    if (!isEntity && !/^[A-Z][A-Z0-9_]*$/.test(m[3])) continue;
+    // A project code keeps the case it was given in Project Settings, so "PDcatch" is a code
+    // as much as "DEVX" (DEVX-284). Only QQL's own bare literals are left unquoted.
+    if (!isEntity && /^(?:true|false|null|empty)$/i.test(m[3])) continue;
     const value = isEntity ? m[3].toLowerCase() : m[3];
     edits.push({
       at: m.index + m[1].length + m[2].length,

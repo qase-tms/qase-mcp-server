@@ -61,6 +61,29 @@ describe('qase_project_create', () => {
     expect(result).toEqual({ code: 'NEW' });
   });
 
+  // Qase's create refuses an underscore ("Project code can contain only latin
+  // alphabet symbols") — the help used to offer "SMOKE_01" as a valid code.
+  it('refuses an underscore in a new code before calling the API', async () => {
+    await expect(
+      invoke('qase_project_create', { title: 'Smoke', code: 'SMOKE_01' }),
+    ).rejects.toThrow(/only letters and digits/);
+
+    expect(mockCreateProject).not.toHaveBeenCalled();
+  });
+
+  it('sends a mixed-case code as typed and leaves the upper-casing to Qase', async () => {
+    await invoke('qase_project_create', { title: 'Release', code: 'Rel24' });
+
+    expect(sentBody()).toEqual({ title: 'Release', code: 'Rel24' });
+  });
+
+  it('does not offer an underscore code as an example', () => {
+    const help = toolRegistry.getHelp('qase_project_create');
+    expect(help).toBeDefined();
+    // Example codes are quoted ("SMOKE01"); tool names such as qase_project_context are not.
+    expect(help).not.toMatch(/"[^"\s]*_[^"\s]*"/);
+  });
+
   it('passes the optional fields through', async () => {
     await invoke('qase_project_create', {
       title: 'New',

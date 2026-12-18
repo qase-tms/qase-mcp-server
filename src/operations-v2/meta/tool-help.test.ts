@@ -38,6 +38,17 @@ describe('qase_tool_help', () => {
     expect(r.tool).toBe('qase_attachment_upload');
   });
 
+  it.each([
+    ['qase_case_upsert', /qase_case_create.*qase_case_update/],
+    ['qase_plan_upsert', /qase_plan_create.*qase_plan_update/],
+    ['qase_api', /qase_list or qase_get/],
+    ['mcp__qase__qase_review_list', /qase_list with entity: "review"/],
+  ])('answers a removed tool (%s) with its replacement', async (name, use) => {
+    const r = await call({ tool: name });
+    expect(r.removed).toBe(true);
+    expect(r.help).toMatch(/removed in 4\.1\.0/);
+    expect(r.help).toMatch(use);
+  });
 
   it('names the available tools when asked about one that does not exist', async () => {
     await expect(call({ tool: 'qase_nope' })).rejects.toThrow(/qase_attachment_upload/);

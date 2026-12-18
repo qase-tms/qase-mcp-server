@@ -4,7 +4,13 @@ import { toolRegistry } from '../../utils/registry.js';
 import { toResultAsync, createToolError } from '../../utils/errors.js';
 import { ProjectCodeSchema, IdSchema } from '../../utils/validation.js';
 import { changesOf } from './update-guard.js';
-import { ResultInputSchema, invalidArguments, prepareResults, sendResults } from './results-v2.js';
+import {
+  ResultInputSchema,
+  invalidArguments,
+  prepareResults,
+  sendResults,
+  withNumericCaseIds,
+} from './results-v2.js';
 
 const CONTEXT = 'result operation';
 
@@ -67,7 +73,7 @@ function wrapSingle(rawArgs: unknown): unknown {
 async function record(rawArgs: unknown) {
   // Tool handlers get raw MCP arguments — the registry only turns the schema
   // into JSON Schema for the protocol, so an oversized batch has to fail here.
-  const parsed = RecordSchema.safeParse(wrapSingle(rawArgs));
+  const parsed = RecordSchema.safeParse(withNumericCaseIds(wrapSingle(rawArgs)));
   if (!parsed.success) throw invalidArguments(parsed.error.issues, CONTEXT);
 
   const client = getApiClient();

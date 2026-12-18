@@ -271,12 +271,27 @@ function renderSearch(
 /**
  * Execute QQL search query
  */
+/** The most records the API returns in one page. */
+const MAX_LIMIT = 100;
+
 async function qqlSearch(args: z.infer<typeof QqlSearchSchema>) {
   const client = getApiClient();
   const syntax = correctSyntax(args.query);
   const fields = correctFields(syntax.query);
-  const limit = args.limit ?? (syntax.limit ? Math.min(syntax.limit, 100) : 10);
+  const asked = args.limit ?? syntax.limit;
+  // The API refuses a limit outside 1..100 rather than clamping it.
+  const limit = asked === undefined ? 10 : Math.max(1, Math.min(asked, MAX_LIMIT));
   const offset = args.offset ?? 0;
+  if (args.limit !== undefined && args.limit !== limit) {
+    const why =
+      limit === MAX_LIMIT
+        ? `a page holds at most ${MAX_LIMIT}; pass offset for the next one`
+        : 'a page holds at least 1';
+    syntax.corrections.push({
+      kind: 'limit_capped',
+      text: `limit ${args.limit} → ${limit}: ${why}.`,
+    });
+  }
 
   // Cases by suite id: the cases list filters by the id, where QQL needs a unique title.
   const bySuite = caseSuiteQuery(fields.query);

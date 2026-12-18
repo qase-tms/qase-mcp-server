@@ -57,6 +57,7 @@ function callerKey(): string | undefined {
 import { argumentKeys, metaKeys, usageTraceId } from './utils/usage-trace.js';
 import { listPrompts, getPrompt } from './prompts/index.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
+import { removedToolNote } from './utils/removed-tools.js';
 
 // Import operation modules - each module registers its tools on import
 import './operations-v2/index.js';
@@ -298,7 +299,10 @@ export function createServer(): Server {
             const handler = toolRegistry.getHandler(name);
             if (!handler) {
               callRecordStorage.getStore()!.outcome = 'unknown_tool';
-              throw new Error(`Unknown tool: ${name}. Use list_tools to see available tools.`);
+              throw new Error(
+                removedToolNote(name) ??
+                  `Unknown tool: ${name}. Use list_tools to see available tools.`,
+              );
             }
 
             const held = await gateCall(name, args, ctx);

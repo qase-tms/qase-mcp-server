@@ -38,6 +38,31 @@ export const StepInputSchema: z.ZodType<StepInput> = z.lazy(() =>
   }),
 );
 
+/**
+ * Agents pass a case id as a string, "12" or the case code "DEMO-12" from the
+ * UI. Only a code of this project is read as an id; anything else stays for
+ * the schema to refuse.
+ */
+export function withNumericCaseIds(args: unknown): unknown {
+  if (!args || typeof args !== 'object') return args;
+  const { code, results } = args as { code?: unknown; results?: unknown };
+  if (!Array.isArray(results)) return args;
+  const ofProject = typeof code === 'string' ? code.toUpperCase() : undefined;
+  const asNumber = (v: string): number | undefined => {
+    const m = /^(?:(\w+)-)?(\d+)$/.exec(v.trim());
+    if (!m || (m[1] !== undefined && m[1].toUpperCase() !== ofProject)) return undefined;
+    return Number(m[2]);
+  };
+  return {
+    ...args,
+    results: results.map((r) => {
+      const id = (r as { case_id?: unknown } | null)?.case_id;
+      const n = typeof id === 'string' ? asNumber(id) : undefined;
+      return n === undefined ? r : { ...r, case_id: n };
+    }),
+  };
+}
+
 export const ResultInputSchema = z.object({
   title: z
     .string()

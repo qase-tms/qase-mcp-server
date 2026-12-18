@@ -70,6 +70,32 @@ const DEFAULT_INCLUDE: Record<string, string> = {
   run: 'external_issue',
 };
 
+/** `include` values the API accepts per entity (checked on DEVX); the others ignore it. */
+const KNOWN_INCLUDE: Record<string, string[]> = {
+  case: ['external_issues'],
+  run: ['cases', 'defects', 'external_issue'],
+};
+
+/**
+ * The API takes one comma-separated string with no spaces and spells the issue
+ * link differently on a case and a run; agents send lists, spaces and the other
+ * spelling. Unknown values still go to the API, which may know more of them.
+ */
+export function normaliseInclude(entity: string, raw: unknown): string | undefined {
+  let given: unknown[] = [];
+  if (Array.isArray(raw)) given = raw;
+  else if (typeof raw === 'string') given = raw.split(',');
+  const parts = given
+    .map((v) => String(v).trim())
+    .filter(Boolean)
+    .map((v) => {
+      if (/^external_issues?$/i.test(v))
+        return entity === 'run' ? 'external_issue' : 'external_issues';
+      return v;
+    });
+  return parts.length ? [...new Set(parts)].join(',') : undefined;
+}
+
 const FETCHERS: Record<
   string,
   (client: any, code: string, id: any, include?: string) => Promise<any>
@@ -128,7 +154,10 @@ function notFoundError(entity: string, code: string | undefined, id: unknown, ap
 
 async function handler(rawArgs: z.infer<typeof Schema>) {
   const args = withArgAliases(rawArgs);
-  const { entity, code, id, fields: fieldList, include } = args;
+  const { entity, code, fields: fieldList } = args;
+  // Agents read a result by its `hash`, the name the API gives it.
+  const id = args.id ?? (args as { hash?: unknown }).hash;
+  const include = normaliseInclude(entity, args.include);
 
   // Raw arguments are not validated; the keys show what the agent sent instead.
   if (!entity) {
@@ -181,6 +210,12 @@ async function handler(rawArgs: z.infer<typeof Schema>) {
     },
     (error) => {
       if (error.startsWith('Resource not found')) throw notFoundError(entity, code, id, error);
+      if (include && /include is invalid/i.test(error) && KNOWN_INCLUDE[entity]) {
+        throw new ToolExecutionError(
+          error,
+          `A ${entity} takes include values ${KNOWN_INCLUDE[entity].join(', ')}, comma-separated without spaces.`,
+        );
+      }
       throw createToolError(error, 'get operation');
     },
   );

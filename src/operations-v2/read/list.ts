@@ -160,6 +160,14 @@ interface ListQuery {
   include: string | undefined;
 }
 
+/** Status values the list endpoints take (checked on DEVX); results also take the workspace's own. */
+const STATUS_VALUES: Record<string, string> = {
+  result:
+    'passed, failed, blocked, skipped, retest, in_progress, invalid, or a status the workspace ' +
+    'added, by its slug (qase_list {entity: "system_field"})',
+  run: 'in_progress, passed, failed, aborted',
+};
+
 async function fetchPage(q: ListQuery, limit: number, offset: number): Promise<Page> {
   const result = await toResultAsync(
     q.entity.fetch(getApiClient(), q.code, q.filters, limit, offset, q.include),
@@ -167,7 +175,11 @@ async function fetchPage(q: ListQuery, limit: number, offset: number): Promise<P
   return result.match(
     (p) => p,
     (e) => {
-      throw createToolError(e, CONTEXT);
+      const error = createToolError(e, CONTEXT);
+      if (/filters\.status/.test(e) && STATUS_VALUES[q.name]) {
+        error.suggestion = `A ${q.name} status filter takes ${STATUS_VALUES[q.name]}.`;
+      }
+      throw error;
     },
   );
 }

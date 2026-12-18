@@ -243,3 +243,45 @@ describe('qase_get — argument aliases', () => {
     expect(mockGetCase).toHaveBeenCalledWith('DEMO', 1, 'external_issues');
   });
 });
+
+describe('qase_get — forms agents send', () => {
+  it('reads `hash` as the id', async () => {
+    await invoke({ entity: 'case', code: 'DEMO', hash: 'abc123' });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 'abc123', 'external_issues');
+  });
+
+  it('prefers `id` over `hash`', async () => {
+    await invoke({ entity: 'case', code: 'DEMO', id: 1, hash: 'abc123' });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 1, 'external_issues');
+  });
+
+  it.each([
+    [['cases', 'external_issues'], 'cases,external_issue'],
+    ['cases, external_issue', 'cases,external_issue'],
+    ['external_issues', 'external_issue'],
+    [' cases ,,cases', 'cases'],
+  ])('sends run include %j as %s', async (include, sent) => {
+    await invoke({ entity: 'run', code: 'DEMO', id: 400, include });
+    expect(mockGetRun).toHaveBeenCalledWith('DEMO', 400, sent);
+  });
+
+  it('spells the issue link the case way on a case', async () => {
+    await invoke({ entity: 'case', code: 'DEMO', id: 1, include: ['external_issue'] });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 1, 'external_issues');
+  });
+
+  it('lists the values a run takes when the API refuses one', async () => {
+    mockGetRun.mockImplementation(() => {
+      const error: any = new Error('The selected include is invalid.');
+      error.isAxiosError = true;
+      error.response = { status: 400, data: { message: 'The selected include is invalid.' } };
+      return Promise.reject(error);
+    });
+    const error = await (
+      invoke({ entity: 'run', code: 'DEMO', id: 400, include: 'results' }) as Promise<unknown>
+    ).catch((e: { toUserMessage(): string }) => e);
+    expect((error as { toUserMessage(): string }).toUserMessage()).toMatch(
+      /cases, defects, external_issue/,
+    );
+  });
+});

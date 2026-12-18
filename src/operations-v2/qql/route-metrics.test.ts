@@ -175,3 +175,31 @@ describe('qql_search — empty result with a one-word ~', () => {
     expect(h).not.toContain('description');
   });
 });
+
+describe('qql_search limit', () => {
+  beforeEach(() => {
+    resetMetricsForTest();
+    mockSearch.mockReset().mockResolvedValue({ data: { result: { total: 0, entities: [] } } });
+  });
+
+  it('asks for at most 100 and says so', async () => {
+    const r: any = await toolRegistry.getHandler('qql_search')!({
+      query: 'entity = "case" and project = "P"',
+      limit: 500,
+    });
+    expect(mockSearch).toHaveBeenCalledWith('entity = "case" and project = "P"', 100, 0);
+    expect(JSON.stringify(r)).toMatch(/limit 500 → 100/);
+    expect(
+      getMetrics().getCounter('qase_mcp_qql_corrections_total', { kind: 'limit_capped' }),
+    ).toBe(1);
+  });
+
+  it.each([0, -5])('asks for at least 1 when limit is %s, which the API refuses', async (given) => {
+    const r: any = await toolRegistry.getHandler('qql_search')!({
+      query: 'entity = "case" and project = "P"',
+      limit: given,
+    });
+    expect(mockSearch).toHaveBeenCalledWith('entity = "case" and project = "P"', 1, 0);
+    expect(JSON.stringify(r)).toMatch(new RegExp(`limit ${given} → 1`));
+  });
+});

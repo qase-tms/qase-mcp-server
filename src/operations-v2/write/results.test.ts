@@ -233,3 +233,26 @@ describe('qase_result_record — review of the benchmark', () => {
     expect(mockCreateResult.mock.calls[0][2].fields).toEqual({ priority: 'high' });
   });
 });
+
+describe('qase_result_record — case id as a string', () => {
+  it.each([
+    ['12', 12],
+    ['DEMO-12', 12],
+    ['demo-12', 12],
+  ])('reads case_id %j as %s', async (given, id) => {
+    await invoke({ code: 'DEMO', run_id: 7, results: [{ case_id: given, status: 'passed' }] });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', id);
+  });
+
+  it('reads it in a result passed at the top level', async () => {
+    await invoke({ code: 'DEMO', run_id: 7, case_id: '5', status: 'passed' });
+    expect(mockGetCase).toHaveBeenCalledWith('DEMO', 5);
+  });
+
+  it("refuses another project's case code", async () => {
+    await expect(
+      invoke({ code: 'DEMO', run_id: 7, results: [{ case_id: 'OTHER-12', status: 'passed' }] }),
+    ).rejects.toThrow(/case_id/);
+    expect(mockGetCase).not.toHaveBeenCalled();
+  });
+});

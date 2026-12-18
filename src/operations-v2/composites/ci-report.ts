@@ -11,6 +11,7 @@ import {
   invalidArguments,
   prepareResults,
   sendResults,
+  withNumericCaseIds,
   type ResultInput,
 } from '../write/results-v2.js';
 
@@ -167,7 +168,7 @@ function summary(
 async function handler(rawArgs: unknown) {
   // Raw MCP arguments are not validated by the registry: parsing here applies the
   // defaults and stops an oversized report before a run is created for it.
-  const parsed = Schema.safeParse(rawArgs);
+  const parsed = Schema.safeParse(withNumericCaseIds(rawArgs));
   if (!parsed.success) throw invalidArguments(parsed.error.issues, CONTEXT);
   const report = parsed.data;
   const client = getApiClient();

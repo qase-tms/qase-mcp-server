@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.2]
+
+### Fixed
+
+- `qase_get` reads `hash` as the record's `id`; a result read as `{entity: "result", hash: …}` was refused with "id is required".
+- `qase_get` sends `include` as the API takes it: a list becomes a comma-separated string without spaces, and the issue link is spelled `external_issue` on a run and `external_issues` on a case, whichever the agent wrote. A value the API refuses is answered with the values that entity takes.
+- `qase_tool_help` asked about a tool removed in 4.1.0 (`qase_api`, `qase_review_list`, a `*_upsert` tool) answers with the tool that replaces it instead of an error, and so does a call to one.
+- `qql_search` reads `created` (or `createdAt`) as `started` on a run and as `ended` on a result, which have no `created` field, and says so in the response.
+- `qql_search` keeps `limit` within 1–100, which the API requires, and says so in the response when it changes it, instead of passing the API's refusal back.
+- `qql_search` hints: `steps` and `stepsType` on a case point to reading steps with `qase_get`; a suite id on a run points to searching results by suite; a suite id on a defect says it has none.
+- `qql_search` no longer sends a result query refused as too complex to `qase_list`: QQL answers result queries again, and the hint is the same as for other entities.
+- `qase_list` sends a run, result or defect `status` filter in lower case with underscores (`Failed` → `failed`, `In progress` → `in_progress`), the only form the API takes. A run or result status the API refuses is answered with the values it takes.
+- `qase_result_record` and `qase_ci_report` read a `case_id` passed as a string, `"12"` or this project's case code `"DEMO-12"`, as the number.
+
 ## [4.1.1]
 
 ### Changed

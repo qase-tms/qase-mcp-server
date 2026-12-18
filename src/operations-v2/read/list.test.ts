@@ -601,3 +601,67 @@ describe('qase_list — argument aliases', () => {
     expect(api.cases.getCases.mock.calls[0][0]).toBe('DEMO');
   });
 });
+
+describe('qase_list status filters', () => {
+  // The run, result and defect lists take lower-case slugs only (checked on DEVX, 2026-12-18).
+  it.each([
+    ['Failed', 'failed'],
+    ['In progress', 'in_progress'],
+    [' Passed ', 'passed'],
+  ])('sends result status %j as %s', async (given, sent) => {
+    api.results = { getResults: endpoint(rows(1)) };
+    await list({ entity: 'result', code: 'DEMO', order: 'oldest', filters: { status: given } });
+    expect(api.results.getResults.mock.calls[0][1]).toBe(sent);
+  });
+
+  it('sends run status in lower case', async () => {
+    api.runs = { getRuns: endpoint(rows(1), 1, 7) };
+    await list({ entity: 'run', code: 'DEMO', order: 'oldest', filters: { status: 'Passed' } });
+    expect(api.runs.getRuns.mock.calls[0][2]).toBe('passed');
+  });
+
+  it('takes a defect status as the UI writes it', async () => {
+    api.defects = { getDefects: endpoint(rows(1)) };
+    await list({
+      entity: 'defect',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { status: 'In Progress' },
+    });
+    expect(api.defects.getDefects.mock.calls[0][1]).toBe('in_progress');
+  });
+
+  it('names the defect statuses for one it does not know', async () => {
+    await expect(
+      list({ entity: 'defect', code: 'DEMO', filters: { status: 'closed' } }),
+    ).rejects.toThrow(/open, resolved, in_progress, invalid/);
+  });
+
+  it('lists the result statuses when the API refuses one', async () => {
+    api.results = {
+      getResults: jest.fn(() => {
+        const error: any = new Error('Data is invalid.');
+        error.isAxiosError = true;
+        error.response = {
+          status: 400,
+          data: {
+            errorMessage: 'Data is invalid.',
+            errorFields: [
+              { field: 'filters.status', error: 'The selected filters.status is invalid.' },
+            ],
+          },
+        };
+        return Promise.reject(error);
+      }),
+    };
+    const error = await list({
+      entity: 'result',
+      code: 'DEMO',
+      order: 'oldest',
+      filters: { status: 'flaky' },
+    }).catch((e: { toUserMessage(): string }) => e);
+    expect((error as { toUserMessage(): string }).toUserMessage()).toMatch(
+      /passed, failed, blocked, skipped/,
+    );
+  });
+});

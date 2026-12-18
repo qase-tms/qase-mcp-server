@@ -12,12 +12,13 @@
  * - Operation modules self-register their tools on import
  * - All API errors are handled gracefully with user-friendly messages
  */
-import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { createServer } from './server.js';
 import { toolRegistry } from './utils/registry.js';
 import { VERSION } from './version.js';
 import { setupSSETransport } from './transports/sse.js';
 import { setupStreamableHttpTransport } from './transports/streamableHttp.js';
+import { guardProtocolVersion } from './transports/protocol-version-guard.js';
 import { getRequestStateCodec } from './utils/request-state.js';
 import { allowLocalFiles } from './utils/local-files.js';
 
@@ -113,7 +114,12 @@ async function main() {
         // instance rather than leaving it to process death.
         // Only here is the server's disk the user's own disk.
         allowLocalFiles(true);
-        const handle = serveStdio(() => createServer());
+        // The guard answers a request claiming an unsupported protocol
+        // revision with -32022 on every message, not just the opening one:
+        // serveStdio checks the claim only until the connection is pinned.
+        const handle = serveStdio(() => createServer(), {
+          transport: guardProtocolVersion(new StdioServerTransport()),
+        });
 
         for (const signal of ['SIGINT', 'SIGTERM'] as const) {
           process.once(signal, () => {

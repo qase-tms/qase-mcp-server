@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.1]
+
+### Fixed
+
+- Over stdio, a request that names a protocol version the server does not support in its `_meta` envelope (`io.modelcontextprotocol/protocolVersion`) is refused with `-32022` (UnsupportedProtocolVersion), with `data.supported` (the versions to retry with) and `data.requested`. Before, only the first request of a connection was checked; after a valid 2026-07-28 request, a request naming an unknown version was served as if it named 2026-07-28. Clients on 2025-era versions, which negotiate in `initialize`, are not affected. HTTP already refused such requests.
+
 ## [4.2.0]
 
 ### Added

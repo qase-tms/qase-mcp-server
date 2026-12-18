@@ -45,7 +45,7 @@ jobs:
         with:
           # The action launches the built server itself and speaks stdio to it.
           target: ./build/index.js
-          # 98.6% at the time of writing (142/144). The floor leaves room for a
+          # 100% at the time of writing (144/144). The floor leaves room for a
           # rule or two to move without a red build, while still catching the
           # slow erosion a severity gate alone would miss. Raised from 90 with
           # the 1.22.2 bump: the rule set grew from 107 points to 132, so the

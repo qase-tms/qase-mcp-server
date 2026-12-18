@@ -128,3 +128,33 @@ describe('protocol era', () => {
     expect(res.headers['mcp-session-id']).toBeUndefined();
   });
 });
+
+describe('an unknown protocol revision', () => {
+  it('is refused with -32022 naming the supported and requested revisions', async () => {
+    const res = await request(app)
+      .post('/mcp')
+      .set('Content-Type', 'application/json')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('Authorization', 'Bearer test-token')
+      .set('MCP-Protocol-Version', '2099-01-01')
+      .set('Mcp-Method', 'tools/list')
+      .send({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/list',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2099-01-01',
+            'io.modelcontextprotocol/clientInfo': { name: 't', version: '1' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      });
+
+    expect(res.body.error).toEqual({
+      code: -32022,
+      message: expect.any(String),
+      data: { supported: ['2026-07-28'], requested: '2099-01-01' },
+    });
+  });
+});

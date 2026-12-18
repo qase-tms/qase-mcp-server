@@ -268,6 +268,48 @@ describe('qase_case_bulk_create — is_flaky', () => {
   });
 });
 
+describe('qase_case_bulk_create — is_muted', () => {
+  // The bulk case schema is TestCase.create plus id, so it carries is_muted as
+  // a JSON boolean; the forms agents write for a boolean are read as one.
+  it('sends is_muted as a boolean on every case', async () => {
+    await invoke({
+      code: 'DEMO',
+      cases: [
+        { title: 'A', is_muted: true },
+        { title: 'B', is_muted: 'false' },
+        { title: 'C', is_muted: 'yes' },
+        { title: 'D', is_muted: 0 },
+      ],
+    });
+
+    expect(sentCases().map((c) => c.is_muted)).toEqual([true, false, true, false]);
+  });
+
+  it('leaves the field out of a case that does not give it', async () => {
+    await invoke({
+      code: 'DEMO',
+      cases: [{ title: 'A', is_muted: true }, { title: 'B' }],
+    });
+
+    expect(sentCases()[0].is_muted).toBe(true);
+    expect(sentCases()[1]).not.toHaveProperty('is_muted');
+  });
+
+  it('refuses a value that is not a boolean without calling the API', async () => {
+    await expect(
+      invoke({ code: 'DEMO', cases: [{ title: 'A', is_muted: 'maybe' }] }),
+    ).rejects.toThrow(/is_muted/);
+    expect(mockBulk).not.toHaveBeenCalled();
+  });
+
+  it('advertises is_muted as a boolean in the input schema', () => {
+    const cases = toolRegistry.getTool('qase_case_bulk_create')!.inputSchema.properties!.cases as {
+      items: { properties: Record<string, { type?: string }> };
+    };
+    expect(cases.items.properties.is_muted.type).toBe('boolean');
+  });
+});
+
 describe('qase_case_bulk_create — parameters', () => {
   it('normalises parameters on every case in the batch', async () => {
     await invoke({

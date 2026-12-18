@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0]
+
+### Added
+
+- `qase_case_create`, `qase_case_update` and `qase_case_bulk_create` take `is_muted`, a boolean that mutes or unmutes the case. `"true"`/`"false"`, `"yes"`/`"no"` and `1`/`0` are read as the boolean.
+- `qql_search` sorts by whether a case is muted: `ORDER BY isMuted DESC`. `qql_help` shows the example under `examples` (`sortByMuted`) and `syntax`.
+
+### Changed
+
+- `qql_search` corrects field names in `ORDER BY` as it does in conditions, `SELECT` and `GROUP BY`: `ORDER BY created DESC` on a run is sent as `ORDER BY started DESC`.
+- `qql_search` reads `is_muted` and `muted` on a case as `isMuted`, in conditions and in `ORDER BY`.
+- Uses `qase-api-client` 1.1.19, which adds `is_muted` to test cases.
+
 ## [4.1.2]
 
 ### Fixed

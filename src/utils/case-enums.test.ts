@@ -1,4 +1,5 @@
 import {
+  coerceMutedBoolean,
   normalizeCaseEnums,
   __setCaseEnumCacheForTest,
   resetCaseEnumCacheForTest,
@@ -136,5 +137,50 @@ describe('normalizeCaseEnums', () => {
     } finally {
       process.env.QASE_API_TOKEN = original;
     }
+  });
+});
+
+describe('normalizeCaseEnums — is_muted', () => {
+  // The review tools pass arguments here without the schema, so the boolean
+  // forms agents write for is_muted are read here as well.
+  beforeAll(() => {
+    process.env.QASE_API_TOKEN = 'test-token-for-case-enums';
+  });
+
+  beforeEach(async () => {
+    await resetCacheForTest();
+    await resetCaseEnumCacheForTest();
+    await __setCaseEnumCacheForTest(defaultFieldSnapshot);
+  });
+
+  afterAll(async () => {
+    delete process.env.QASE_API_TOKEN;
+    await resetCacheForTest();
+  });
+
+  it('reads "true" and 0 as booleans and leaves a boolean as it is', async () => {
+    expect(await normalizeCaseEnums({ is_muted: 'true' })).toEqual({ is_muted: true });
+    expect(await normalizeCaseEnums({ is_muted: 0 })).toEqual({ is_muted: false });
+    expect(await normalizeCaseEnums({ is_muted: true })).toEqual({ is_muted: true });
+  });
+
+  it('does not add is_muted when it is absent', async () => {
+    expect(await normalizeCaseEnums({ priority: 'High' })).toEqual({ priority: 1 });
+  });
+});
+
+describe('coerceMutedBoolean', () => {
+  it.each([
+    ['yes', true],
+    [' FALSE ', false],
+    ['1', true],
+    [1, true],
+    [0, false],
+  ])('reads %p as %p', (given, expected) => {
+    expect(coerceMutedBoolean(given)).toBe(expected);
+  });
+
+  it.each(['maybe', 2, null, undefined])('leaves %p for the schema to refuse', (given) => {
+    expect(coerceMutedBoolean(given)).toBe(given);
   });
 });

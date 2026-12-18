@@ -193,6 +193,20 @@ export function coerceFlakyBoolean(value: unknown): unknown {
   return value ? '1' : '0';
 }
 
+/**
+ * `is_muted` is a JSON boolean, unlike `is_flaky`. Agents also write it as
+ * "true"/"false", "yes"/"no" or 1/0, so read those as the boolean; anything
+ * else is left for the schema or the API to refuse.
+ */
+export function coerceMutedBoolean(value: unknown): unknown {
+  if (typeof value === 'number') return value === 1 ? true : value === 0 ? false : value;
+  if (typeof value !== 'string') return value;
+  const v = value.trim().toLowerCase();
+  if (v === 'true' || v === 'yes' || v === '1') return true;
+  if (v === 'false' || v === 'no' || v === '0') return false;
+  return value;
+}
+
 export async function normalizeCaseEnums<T extends Record<string, unknown>>(
   caseData: T,
   where?: string,
@@ -200,12 +214,15 @@ export async function normalizeCaseEnums<T extends Record<string, unknown>>(
   // The review tools hand their arguments to the handler
   // without parsing them against the schema, so the coercion the schema
   // declares never runs for them — apply it here too.
-  const data =
-    typeof caseData.is_flaky === 'boolean'
-      ? { ...caseData, is_flaky: coerceFlakyBoolean(caseData.is_flaky) }
-      : caseData;
+  let data: Record<string, unknown> = caseData;
+  if (typeof data.is_flaky === 'boolean') {
+    data = { ...data, is_flaky: coerceFlakyBoolean(data.is_flaky) };
+  }
+  if ('is_muted' in data && typeof data.is_muted !== 'boolean') {
+    data = { ...data, is_muted: coerceMutedBoolean(data.is_muted) };
+  }
 
-  return normalizeEnumFields(data, caseEnumFields, where);
+  return normalizeEnumFields(data as T, caseEnumFields, where);
 }
 
 /** @internal — used by tests to pre-populate the tenant-scoped shard. */

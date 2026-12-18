@@ -104,6 +104,13 @@ describe('QQL Helpers', () => {
       expect(query).toContain('isFlaky = true');
     });
 
+    it('should generate a query sorted by isMuted', () => {
+      const query = QqlExamples.sortByMuted('DEMO');
+      expect(query).toContain('entity = "case"');
+      expect(query).toContain('project = "DEMO"');
+      expect(query).toMatch(/ORDER BY isMuted DESC$/);
+    });
+
     it('should generate not automated query', () => {
       const query = QqlExamples.notAutomated('DEMO');
       expect(query).toContain('entity = "case"');

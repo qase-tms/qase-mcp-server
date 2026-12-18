@@ -398,7 +398,7 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
     },
     syntax: {
       basicStructure: 'entity = "TYPE" and CONDITION [and CONDITION...]',
-      ordering: 'ORDER BY field ASC/DESC',
+      ordering: 'ORDER BY field ASC/DESC, e.g. ORDER BY isMuted DESC',
       customFields: 'cf["Field Name"] = value',
       caseNotes:
         'Enum values accept either the display label or its slug — severity = "Blocker" and ' +
@@ -529,6 +529,7 @@ async function getQqlHelp(args: z.infer<typeof GetQqlHelpSchema>) {
       recentFailures: QqlExamples.recentFailures('DEMO'),
       blockerDefects: QqlExamples.blockerDefects('DEMO'),
       flakyTests: QqlExamples.flakyTests('DEMO'),
+      sortByMuted: QqlExamples.sortByMuted('DEMO'),
       notAutomated: QqlExamples.notAutomated('DEMO'),
       byAuthor: QqlExamples.byAuthor('DEMO', 'Jane Doe'),
       activeRuns: QqlExamples.activeRuns('DEMO'),

@@ -88,6 +88,10 @@ export const QqlExamples = {
   flakyTests: (projectCode: string) =>
     `entity = "case" and project = "${projectCode}" and isFlaky = true`,
 
+  // List actual test cases sorted by whether they are muted
+  sortByMuted: (projectCode: string) =>
+    `entity = "case" and project = "${projectCode}" and status = "Actual" ORDER BY isMuted DESC`,
+
   // Find all active test cases not automated
   notAutomated: (projectCode: string) =>
     `entity = "case" and project = "${projectCode}" and automation = "Not automated" and status = "Actual"`,

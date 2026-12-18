@@ -82,7 +82,8 @@ toolRegistry.register({
   help:
     'Create a single test case. Enum fields (priority, severity, type, layer, behavior, automation, ' +
     'is_flaky) accept either a label such as "high" or "blocker" or the project\'s numeric ID — ' +
-    'the server normalizes both. Steps can be classic action/expected pairs or Gherkin, and may ' +
+    'the server normalizes both. `is_muted` is a plain boolean. Steps can be classic ' +
+    'action/expected pairs or Gherkin, and may ' +
     `reference shared steps by hash. ${PARAMETERS_HELP} ` +
     'Writing more than one case? Use qase_case_bulk_create instead: it takes a list and sends one ' +
     'request. If the project has "Test case review" enabled, direct writes may need to go through ' +

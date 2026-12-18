@@ -362,6 +362,17 @@ describe('correctSyntax — values (3.5.6)', () => {
       'entity = "case" and project = "DEVX1"',
       'unquoted_value',
     ],
+    // DEVX-284: a code changed in Project Settings keeps its case, and QQL matches it exactly.
+    [
+      'entity = "case" and project = PDcatch',
+      'entity = "case" and project = "PDcatch"',
+      'unquoted_value',
+    ],
+    [
+      'entity = "run" and project != pdcatch',
+      'entity = "run" and project != "pdcatch"',
+      'unquoted_value',
+    ],
     [
       'entity = "result" and runId = "12" and caseId != "3"',
       'entity = "result" and runId = 12 and caseId != 3',
@@ -379,6 +390,8 @@ describe('correctSyntax — values (3.5.6)', () => {
     'entity = "case" and title ~ "runId = \\"12\\" at 2026-11-01T00:00:00Z"',
     'entity = "case" and project = "P" and title ~ "entity = case"',
     'entity = "case" and project = "P" and status = Actual',
+    'entity = "case" and project = true',
+    'entity = "case" and project = null',
   ])('leaves %s alone', (q) => {
     expect(correctSyntax(q)).toEqual({ query: q, corrections: [] });
   });

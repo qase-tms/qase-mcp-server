@@ -1,0 +1,77 @@
+src/operations-v2/composites/ci-report.ts
+  s_9841dc675c229b::t_ec9d51ae69d4e9 14,171
+src/operations-v2/read/list.ts
+  s_9841dc675c229b::t_2d37f5fe5931c8 163-170,178-182
+src/operations-v2/qql/hints.test.ts
+  s_9841dc675c229b::t_ed120bdd379cac 61-72,153-158
+  s_9841dc675c229b::t_2ca13aac610789 52-60
+src/operations-v2/read/list-entities.ts
+  s_9841dc675c229b::t_a46e7ae2d00c62 45-48,199,227
+  s_9841dc675c229b::t_2ca13aac610789 49-54
+  s_9841dc675c229b::t_b09d9c967e4397 258-262
+src/operations-v2/qql/hints.ts
+  s_9841dc675c229b::t_e32aaeb4005316 133-136,149-155,160-161,254,256-257,290
+src/operations-v2/read/get.test.ts
+  s_9841dc675c229b::t_6e1e0ee790af91 246-287
+server.json
+  s_9841dc675c229b::t_6290f9765a100e 18,23
+src/operations-v2/qql/route-metrics.test.ts
+  s_9841dc675c229b::t_f0ec3ed836f8ad 196-204
+  s_9841dc675c229b::t_ed120bdd379cac 178-195,205
+src/operations-v2/qql/index.ts
+  s_9841dc675c229b::t_e32aaeb4005316 274-276,281,290-291,293-294
+  s_9841dc675c229b::t_f0ec3ed836f8ad 282-283,285-289,292
+src/server.ts
+  s_9841dc675c229b::t_2ca13aac610789 303-304
+  s_9841dc675c229b::t_303826abd7b3da 302,305
+  s_9841dc675c229b::t_bd3db0f5376659 60
+src/operations-v2/write/results.ts
+  s_9841dc675c229b::t_8f4f1418bf9d9f 7-13,76
+CHANGELOG.md
+  s_9841dc675c229b::t_4dbc46c21c30b2 8-21
+src/operations-v2/read/get.ts
+  s_9841dc675c229b::t_d49238d36fafae 85-88
+  s_9841dc675c229b::t_984a76d6ed1585 73-84,89-91,94-98,157-160,213-218
+  s_9841dc675c229b::t_2ca13aac610789 92-93
+package.json
+  s_9841dc675c229b::t_6290f9765a100e 3
+package-lock.json
+  s_9841dc675c229b::t_b1e8ee5e8be034 3,9
+src/operations-v2/qql/autocorrect.test.ts
+  s_9841dc675c229b::t_0c43cd25a3618c 58-59
+  s_9841dc675c229b::t_11af12d0fd47b7 77-78
+  s_9841dc675c229b::t_ed120bdd379cac 45-48,55-57
+src/operations-v2/qql/autocorrect.ts
+  s_9841dc675c229b::t_e32aaeb4005316 14-22,27-28,58
+src/operations-v2/meta/tool-help.ts
+  s_9841dc675c229b::t_303826abd7b3da 14,37-39
+src/operations-v2/read/list.test.ts
+  s_9841dc675c229b::t_252745d5451778 604-624,631-648,652-667
+  s_9841dc675c229b::t_2ca13aac610789 625-630,649-651
+src/operations-v2/meta/tool-help.test.ts
+  s_9841dc675c229b::t_895a6ee3f0278e 41-51
+src/operations-v2/write/results.test.ts
+  s_9841dc675c229b::t_cda921a3e04fc2 236-258
+src/operations-v2/write/results-v2.ts
+  s_9841dc675c229b::t_8f4f1418bf9d9f 41-51,53-65
+  s_9841dc675c229b::t_d49238d36fafae 52
+src/utils/removed-tools.ts
+  s_9841dc675c229b::t_2ca13aac610789 20-23
+  s_9841dc675c229b::t_303826abd7b3da 1-19,24-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1fa0081881314c8683efce96ba3ac7a3ac8c4f93",
+  "prompts": {},
+  "sessions": {
+    "s_9841dc675c229b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b8ebb5a-541c-4824-abfd-9126e617d331",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}

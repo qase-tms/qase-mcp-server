@@ -215,6 +215,17 @@ duration, response size, and:
 - `qql` - for `qql_search`, the query with every value replaced (`project = "…" and id = N`; a
   value of several words keeps only its word count, `"…×3"`) and the number of records found
 
+### Tracing
+
+The Docker image can export OpenTelemetry traces. Set `OTEL_TRACES_EXPORTER` (for example `otlp`)
+and the standard `OTEL_EXPORTER_OTLP_*` variables; `OTEL_SDK_DISABLED=true` turns it off. Each MCP
+call is a `tools/call <tool>` span inside the HTTP and Express spans of its request, and calls to
+the Qase API and Redis are child spans. `/health` and `/metrics` are not traced and no request
+headers are recorded. Without `OTEL_TRACES_EXPORTER` nothing is loaded.
+
+The image does this by starting node with `--import ./build/instrumentation.js`. A run without that
+flag (`npx`, `npm start`, stdio) sends no telemetry. The SDK needs Node.js 22.15 or later.
+
 ## Troubleshooting
 
 Server not starting, authentication errors, or connection issues? See [Troubleshooting](troubleshooting.md).

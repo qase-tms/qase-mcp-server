@@ -1,0 +1,80 @@
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import type http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { trace } from '@opentelemetry/api';
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider,
+} from '@opentelemetry/sdk-trace';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { setupStreamableHttpTransport } from './transports/streamableHttp.js';
+import { createServer } from './server.js';
+import { isTracingEnabled } from './tracing.js';
+import { setTestEnv } from './utils/test-helpers.js';
+
+describe('tracing guard', () => {
+  it('is off without OTEL_TRACES_EXPORTER', () => {
+    expect(isTracingEnabled({})).toBe(false);
+  });
+
+  it('is off when the SDK is disabled', () => {
+    expect(isTracingEnabled({ OTEL_TRACES_EXPORTER: 'otlp', OTEL_SDK_DISABLED: 'true' })).toBe(
+      false,
+    );
+  });
+
+  it('is on when an exporter is set', () => {
+    expect(isTracingEnabled({ OTEL_TRACES_EXPORTER: 'otlp' })).toBe(true);
+  });
+});
+
+describe('MCP spans', () => {
+  const exporter = new InMemorySpanExporter();
+  const previousOAuth = process.env.QASE_OAUTH_ENABLED;
+  let app: ReturnType<typeof setupStreamableHttpTransport>;
+  let client: Client;
+
+  beforeAll(async () => {
+    setTestEnv();
+    process.env.QASE_OAUTH_ENABLED = 'false';
+    trace.setGlobalTracerProvider(
+      new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] }),
+    );
+    app = setupStreamableHttpTransport(createServer, {
+      port: 0,
+      host: '127.0.0.1',
+      endpoint: '/mcp',
+    });
+    const httpServer = (app as unknown as { _httpServer: http.Server })._httpServer;
+    if (!httpServer.listening) {
+      await new Promise<void>((resolve) => httpServer.once('listening', () => resolve()));
+    }
+    const url = new URL(`http://127.0.0.1:${(httpServer.address() as AddressInfo).port}/mcp`);
+    client = new Client({ name: 't', version: '1' }, { versionNegotiation: { mode: 'auto' } });
+    await client.connect(
+      new StreamableHTTPClientTransport(url, {
+        requestInit: { headers: { Authorization: 'Bearer test-token' } },
+      }),
+    );
+  }, 30000);
+
+  afterAll(async () => {
+    await client.close().catch(() => {});
+    const httpServer = (app as unknown as { _httpServer?: http.Server })._httpServer;
+    if (httpServer) {
+      httpServer.closeAllConnections?.();
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    }
+    trace.disable();
+    if (previousOAuth === undefined) delete process.env.QASE_OAUTH_ENABLED;
+    else process.env.QASE_OAUTH_ENABLED = previousOAuth;
+  }, 30000);
+
+  it('records one tools/call span per tool call', async () => {
+    exporter.reset();
+    await client.callTool({ name: 'qase_tool_help', arguments: { tool: 'qase_tool_help' } });
+    const spans = exporter.getFinishedSpans().filter((s) => s.name === 'tools/call qase_tool_help');
+    expect(spans).toHaveLength(1);
+  });
+});

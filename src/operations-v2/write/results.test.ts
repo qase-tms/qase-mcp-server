@@ -143,6 +143,27 @@ describe('qase_result_record — routing', () => {
   });
 });
 
+// Qase matches project codes exactly, so a mixed-case code must reach
+// the API as typed — it used to be refused before any request was made.
+describe('qase_result_record — project code', () => {
+  it('records into a project whose code has lower-case letters, passing the code unchanged', async () => {
+    await invoke({ code: 'PDcatch', run_id: 7, results: [{ title: 'probe', status: 'skipped' }] });
+
+    expect(mockCreateResult).toHaveBeenCalledTimes(1);
+    expect(mockCreateResult.mock.calls[0][0]).toBe('PDcatch');
+  });
+
+  it('reads a case code of a mixed-case project as its id', async () => {
+    await invoke({
+      code: 'PDcatch',
+      run_id: 7,
+      results: [{ case_id: 'PDcatch-12', status: 'passed' }],
+    });
+
+    expect(mockCreateResult.mock.calls[0][2]).toMatchObject({ testops_ids: [12] });
+  });
+});
+
 describe('qase_result_record — validation', () => {
   it('rejects an empty results array', async () => {
     await expect(invoke({ code: 'DEMO', run_id: 7, results: [] })).rejects.toThrow(/results/i);

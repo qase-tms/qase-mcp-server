@@ -1,0 +1,16 @@
+{
+  "name": "@qase/mcp-server-hosted",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenTelemetry packages for the hosted Docker image only",
+  "type": "module",
+  "dependencies": {
+    "@opentelemetry/instrumentation": "^0.303.0",
+    "@opentelemetry/instrumentation-express": "^0.75.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/instrumentation-ioredis": "^0.75.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
+    "import-in-the-middle": "^3.7.2"
+  }
+}

@@ -224,7 +224,13 @@ the Qase API and Redis are child spans. `/health` and `/metrics` are not traced 
 headers are recorded. Without `OTEL_TRACES_EXPORTER` nothing is loaded.
 
 The image does this by starting node with `--import ./build/instrumentation.js`. A run without that
-flag (`npx`, `npm start`, stdio) sends no telemetry. The SDK needs Node.js 22.15 or later.
+flag (`npx`, `npm start`, stdio) sends no telemetry.
+
+The npm package does not install the tracing packages. To trace an HTTP deployment that runs from
+npm, install the optional peers listed under `peerDependencies` in `package.json` (Node.js 22.15
+or later), then start the server with
+`NODE_OPTIONS="--import <path>/node_modules/@qase/mcp-server/build/instrumentation.js"` and the
+`OTEL_*` variables. `OTEL_SERVICE_NAME` overrides the default service name `qase-mcp-server`.
 
 ## Troubleshooting
 

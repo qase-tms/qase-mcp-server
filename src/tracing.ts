@@ -13,6 +13,13 @@ export function isTracingEnabled(env: Env = process.env): boolean {
 // guard keeps the public npm/stdio package silent: NodeSDK would otherwise
 // default to an OTLP exporter. Everything here goes to stderr, because stdout
 // is the MCP stdio protocol.
+export function defaultResourceAttributes(env: Env = process.env): Record<string, string> {
+  const named =
+    Boolean(env.OTEL_SERVICE_NAME) ||
+    /(^|,)\s*service\.name=/.test(env.OTEL_RESOURCE_ATTRIBUTES ?? '');
+  return { ...(named ? {} : { 'service.name': 'qase-mcp-server' }), 'service.version': VERSION };
+}
+
 export async function startTracing(hookParentUrl: string, env: Env = process.env): Promise<void> {
   if (!isTracingEnabled(env)) {
     return;
@@ -24,7 +31,6 @@ export async function startTracing(hookParentUrl: string, env: Env = process.env
     const { ExpressInstrumentation } = await import('@opentelemetry/instrumentation-express');
     const { IORedisInstrumentation } = await import('@opentelemetry/instrumentation-ioredis');
     const { resourceFromAttributes } = await import('@opentelemetry/resources');
-    const { ATTR_SERVICE_VERSION } = await import('@opentelemetry/semantic-conventions');
 
     // The app is ESM and axios imports `http` through ESM, which
     // require-in-the-middle alone cannot patch; the loader hook must be
@@ -33,7 +39,7 @@ export async function startTracing(hookParentUrl: string, env: Env = process.env
     register('@opentelemetry/instrumentation/hook.mjs', hookParentUrl, registerOptions);
 
     const sdk = new NodeSDK({
-      resource: resourceFromAttributes({ [ATTR_SERVICE_VERSION]: VERSION }),
+      resource: resourceFromAttributes(defaultResourceAttributes(env)),
       instrumentations: [
         new HttpInstrumentation({
           ignoreIncomingRequestHook: (request) =>

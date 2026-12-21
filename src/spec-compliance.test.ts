@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { setTestEnv } from './utils/test-helpers.js';
 
 setTestEnv();

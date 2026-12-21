@@ -10,7 +10,7 @@ import {
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { setupStreamableHttpTransport } from './transports/streamableHttp.js';
 import { createServer } from './server.js';
-import { isTracingEnabled } from './tracing.js';
+import { isTracingEnabled, defaultResourceAttributes } from './tracing.js';
 import { setTestEnv } from './utils/test-helpers.js';
 
 describe('tracing guard', () => {
@@ -76,5 +76,23 @@ describe('MCP spans', () => {
     await client.callTool({ name: 'qase_tool_help', arguments: { tool: 'qase_tool_help' } });
     const spans = exporter.getFinishedSpans().filter((s) => s.name === 'tools/call qase_tool_help');
     expect(spans).toHaveLength(1);
+  });
+});
+
+describe('default resource attributes', () => {
+  it('names the service qase-mcp-server and carries the version', () => {
+    expect(defaultResourceAttributes({})).toMatchObject({ 'service.name': 'qase-mcp-server' });
+    expect(defaultResourceAttributes({})['service.version']).toBeTruthy();
+  });
+
+  it('leaves the name to OTEL_SERVICE_NAME', () => {
+    expect(defaultResourceAttributes({ OTEL_SERVICE_NAME: 'x' })).not.toHaveProperty(
+      'service.name',
+    );
+  });
+
+  it('leaves the name to OTEL_RESOURCE_ATTRIBUTES', () => {
+    const env = { OTEL_RESOURCE_ATTRIBUTES: 'k8s.pod.name=a,service.name=y' };
+    expect(defaultResourceAttributes(env)).not.toHaveProperty('service.name');
   });
 });

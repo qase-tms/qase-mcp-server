@@ -111,7 +111,7 @@ To try your changes from a real client, point it at the build output instead of 
 
 Other clients take the same `node` command and path; see [docs/self-run.md](docs/self-run.md#pick-your-tool) for where each client keeps its configuration. Rebuild with `npm run build` (or keep `npm run watch` running) and restart the client to pick up changes.
 
-To run the server over HTTP instead (`npm run start:http`, `npm run start:sse`, custom `--port` and `--host`), see [docs/hosting.md](docs/hosting.md#transports).
+To run the server over HTTP instead (`npm run start:http`, custom `--port` and `--host`), see [docs/hosting.md](docs/hosting.md#transports). `npm run start:sse` still works, but the SSE transport is deprecated and will be removed in a future release; use `start:http` for new work.
 
 ### Development Workflow
 
@@ -157,6 +157,12 @@ To run the server over HTTP instead (`npm run start:http`, `npm run start:sse`, 
    - `test:` - Test changes
    - `refactor:` - Code refactoring
    - `chore:` - Maintenance tasks
+
+   A user-visible `fix:` or `feat:` bumps the version in the same change: set
+   it in `package.json`, `package-lock.json` and both `version` fields in
+   `server.json`, add an entry to `CHANGELOG.md`, and name the version at the
+   end of the subject, e.g. `fix: accept mixed-case project codes (4.2.1)`.
+   `docs:`, `test:`, `refactor:` and `chore:` changes leave the version alone.
 
 5. **Push and create a pull request**
    ```bash
@@ -282,7 +288,8 @@ describe('My Operation', () => {
 - Update `docs/tools.md` for new tools
 - Add JSDoc comments to functions
 - Include usage examples for complex features
-- Update CHANGELOG.md for notable changes
+- Add a `CHANGELOG.md` entry with each version bump (see step 4 of the
+  development workflow)
 
 ## Testing
 
@@ -357,13 +364,13 @@ qase-mcp-server/
 
 ## Release Process
 
-Releases are handled by project maintainers:
+The version and the `CHANGELOG.md` entry arrive with the change itself (see
+step 4 of the development workflow; the pre-commit hook checks that the
+versions in `package.json` and `server.json` match). After the change is
+merged, a project maintainer releases it:
 
-1. Set the new version in `package.json`, `package-lock.json` and both `version`
-   fields in `server.json` (the pre-commit hook checks that they match)
-2. Update `CHANGELOG.md`
-3. Tag the release and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
-4. The `Node package` workflow publishes the tag to npm, creates the GitHub
+1. Tag the merged commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
+2. The `Node package` workflow publishes the tag to npm, creates the GitHub
    release and registers the version with the MCP Registry
 
 ## Questions?

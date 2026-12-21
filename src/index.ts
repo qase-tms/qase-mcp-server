@@ -137,7 +137,8 @@ async function main() {
           sseEndpoint: '/sse',
           messagesEndpoint: '/messages',
         });
-        installShutdownHandlers(() => closeHttpServer(httpServerOf(sseApp)));
+        const sseServer = httpServerOf(sseApp);
+        installShutdownHandlers(() => closeHttpServer(sseServer));
         console.error(`✓ Server started successfully`);
         console.error(`✓ Transport: SSE (Server-Sent Events)`);
         console.error(`✓ Ready to receive requests`);
@@ -155,7 +156,8 @@ async function main() {
           host,
           endpoint: '/mcp',
         });
-        installShutdownHandlers(() => closeHttpServer(httpServerOf(httpApp)));
+        const httpServer = httpServerOf(httpApp);
+        installShutdownHandlers(() => closeHttpServer(httpServer));
         console.error(`✓ Server started successfully`);
         console.error(`✓ Transport: Streamable HTTP`);
         console.error(`✓ Ready to receive requests`);

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- All transports shut down the same way on SIGTERM/SIGINT: close the HTTP server (or the stdio connection), flush pending traces, then exit 0, or 1 if it takes longer than 10 s. A container now stops at once instead of waiting 10 s to be killed.
+- All transports shut down the same way on SIGTERM/SIGINT: close the HTTP server (or the stdio connection), flush pending traces, then exit 0, or 1 if it takes longer than 10 s. Open streams are cut after 3 s, and the traces are flushed even when closing fails. A container now stops at once instead of waiting 10 s to be killed.
 - Update the MCP SDK packages to 2.6.0 (`@modelcontextprotocol/node` 2.1.3).
 
 ## [4.1.2]

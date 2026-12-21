@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
-import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { trace } from '@opentelemetry/api';
 import {
@@ -16,6 +15,7 @@ import {
   isUntracedPath,
   startTracing,
 } from './tracing.js';
+import { httpServerOf } from './shutdown.js';
 import { setTestEnv } from './utils/test-helpers.js';
 
 describe('tracing guard', () => {
@@ -51,7 +51,7 @@ describe('MCP spans', () => {
       host: '127.0.0.1',
       endpoint: '/mcp',
     });
-    const httpServer = (app as unknown as { _httpServer: http.Server })._httpServer;
+    const httpServer = httpServerOf(app);
     if (!httpServer.listening) {
       await new Promise<void>((resolve, reject) => {
         httpServer.once('listening', () => resolve());
@@ -69,7 +69,7 @@ describe('MCP spans', () => {
 
   afterAll(async () => {
     await client.close().catch(() => {});
-    const httpServer = (app as unknown as { _httpServer?: http.Server })._httpServer;
+    const httpServer = app ? httpServerOf(app) : undefined;
     if (httpServer) {
       httpServer.closeAllConnections?.();
       await new Promise<void>((resolve) => httpServer.close(() => resolve()));

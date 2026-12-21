@@ -27,6 +27,8 @@ npm run build
 
 The source build is the same one described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+A container image is published to `ghcr.io/qase-tms/qase-mcp-server`. Its default command starts the streamable HTTP transport on port 3000, and it has a health check on `/health`.
+
 ## Configuration
 
 Set environment variables in the service's environment, or in a `.env` file in the directory the server starts from:
@@ -40,6 +42,13 @@ QASE_API_PROTOCOL=https
 ```
 
 `QASE_API_DOMAIN` and `QASE_API_PROTOCOL` work exactly as for a single user. See [Other regions and custom domains](self-run.md#other-regions-and-custom-domains) and [Self-hosted deployments over plain HTTP](self-run.md#self-hosted-deployments-over-plain-http).
+
+Optional limits on the network transports:
+
+- `QASE_MCP_RATE_LIMIT_PER_MINUTE` — requests per minute from one client IP (default `600`; `0` turns the limit off)
+- `QASE_MCP_BODY_LIMIT_MB` — largest request body, in MB (default `10`)
+- `TRUST_PROXY` — how many proxies sit in front of the server, or `true`/`false` (default `1`); the rate limit reads the client IP through them
+- `CORS_ORIGIN` — the `Access-Control-Allow-Origin` value (default `*`)
 
 `QASE_API_TOKEN` applies to the stdio transport only. On a network transport each client sends its own token; see [Security of network transports](#security-of-network-transports).
 

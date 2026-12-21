@@ -177,7 +177,7 @@ The same applies to `openWorldHint` (default `true`, so absence means open-world
 #### New tool: `qase_tool_help`
 
 ```json
-{ "tool": "qase_case_upsert" }
+{ "tool": "qase_case_create" }
 ```
 
 Returns the full documentation of one tool. The text is the same documentation that used to live in the tool's `description`; it moved so that 28 KB of traps and field semantics stop being sent to the model on every single request.
@@ -267,7 +267,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
-| `list_projects` | `qase_project_context` | Returns project + suites + milestones + envs + custom fields + users in one call |
+| `list_projects` | `qase_list` with `entity="project"` | Lists the workspace's projects; `qase_project_context` returns one project with its suites, milestones, environments, custom fields and users |
 | `get_project` | `qase_project_context` | `qase_get` has no `project` entity. Context returns the project with its suites, milestones, environments, custom fields and users |
 | `create_project` | `qase_project_create` | Code must be unique in the workspace; there is no update endpoint afterwards |
 | `delete_project` | `qase_project_delete` | Takes everything in the project with it, with no trash to recover from |
@@ -284,8 +284,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 | `update_case` | `qase_case_update` | Only the fields you pass change |
 | `delete_case` | `qase_case_delete` | — |
 | `bulk_create_cases` | `qase_case_bulk_create` | Same shape: `cases` array, up to 100 per call |
-| `attach_external_issue` | `qase_external_issue_link` with `action="link"` | Jira Cloud and Jira Server only; works on cases and runs |
-| `detach_external_issue` | `qase_external_issue_link` with `action="unlink"` | Same tool, the other `action` |
+| `attach_external_issue` | `qase_external_issue_link` with `action="attach"` | Jira Cloud and Jira Server only (`type`); works on cases and runs; pass `links: [{ id, issues }]` |
+| `detach_external_issue` | `qase_external_issue_link` with `action="detach"` | Same tool, the other `action` |
 
 ### Test Suites
 
@@ -306,8 +306,8 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 | `create_run` | `qase_run_create` | Or use `qase_ci_report` / `qase_regression_run` composites |
 | `delete_run` | `qase_run_delete` | — |
 | `complete_run` | `qase_run_complete` | — |
-| `get_run_public_link` | `qase_run_publicity` | — |
-| `delete_run_public_link` | `qase_run_publicity` | — |
+| `get_run_public_link` | `qase_run_publicity` with `public=true` | Shares the run by a public link |
+| `delete_run_public_link` | `qase_run_publicity` with `public=false` | Withdraws the link |
 
 ### Test Results
 
@@ -366,7 +366,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
-| `list_shared_steps` | `qql_search` with `entity="shared_step"` | — |
+| `list_shared_steps` | `qase_list` with `entity="shared_step"` | QQL has no shared-step entity |
 | `get_shared_step` | `qase_get` with `entity="shared_step"` | — |
 | `create_shared_step` | `qase_shared_step_create` | — |
 | `update_shared_step` | `qase_shared_step_update` | — |
@@ -376,7 +376,7 @@ All 83 v1 tools mapped to their equivalents in the **current** tool set, not the
 
 | v1 tool | v2 equivalent | Notes |
 |---|---|---|
-| `list_shared_parameters` | `qql_search` with `entity="shared_parameter"` | — |
+| `list_shared_parameters` | `qase_list` with `entity="shared_parameter"` | QQL has no shared-parameter entity |
 | `get_shared_parameter` | `qase_get` with `entity="shared_parameter"` | No `code` required |
 
 ### Attachments
@@ -552,7 +552,7 @@ qase_project_context { code: "PROJ" }
   }
 ```
 
-Result is cached for 5 minutes — subsequent calls within the same session return instantly.
+Result is cached for 5 minutes — calls for the same project within that time return instantly.
 
 ---
 

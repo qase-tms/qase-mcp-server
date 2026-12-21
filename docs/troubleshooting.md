@@ -91,7 +91,7 @@ An active hosted-connector session stays valid for **7 days**. As long as you us
 
 ## Connection Errors
 
-**Error**: `Network error` or `ECONNREFUSED`
+**Error**: a connection error such as `ECONNREFUSED`, `ENOTFOUND` or a timeout
 
 **Solution**:
 
@@ -135,7 +135,7 @@ To find your certificate:
 
 ## Custom Domain Issues
 
-**Error**: `Invalid domain` or connection errors with custom domain
+**Error**: `QASE_API_DOMAIN should only contain the domain name (e.g., api.qase.io), not the full URL with protocol or path`, or connection errors with a custom domain
 
 **Solution**:
 
@@ -200,7 +200,7 @@ Only `http` and `https` are recognised; any other value falls back to `https`, s
 
 **Cause**: before 3.0.0, most tools were hidden until `qase_discover_tools` activated them, and a client on a stateless HTTP connection was never told the list had changed. Since 3.0.0 every tool is listed from the first request and the list never changes while the server runs.
 
-**Solution**: update to 3.0.0 or later (self-run: `npm update -g @qase/mcp-server`; the hosted connector always runs the latest version), then reconnect so the client re-reads `tools/list`. On an older version, call the same REST endpoint through `qase_api`, which was always listed.
+**Solution**: update to 3.0.0 or later (self-run: `npm update -g @qase/mcp-server`; the hosted connector always runs the latest version), then reconnect so the client re-reads `tools/list`.
 
 ## A deletion says it was declined or cancelled, but nothing asked me
 
@@ -217,13 +217,14 @@ Only `http` and `https` are recognised; any other value falls back to `https`, s
 
 ## Tool Not Found
 
-**Error**: `Unknown tool: tool_name`
+**Error**: `Unknown tool: tool_name`, or a note that the tool was removed, such as `qase_case_upsert was removed in 4.1.0: use qase_case_create to add one, qase_case_update to change one.`
 
 **Solution**:
 
-1. Ensure you're using the latest version: `npm update -g @qase/mcp-server` (self-run) — the hosted connector always runs the latest version
-2. If upgrading from v1, tool names have changed — see [docs/migration.md](migration.md)
-3. Restart your MCP client after updating
+1. If the message names a removed tool, use the replacement it gives — the full list is in [Removed tools](tools.md#removed-tools)
+2. Ensure you're using the latest version: `npm update -g @qase/mcp-server` (self-run) — the hosted connector always runs the latest version
+3. If upgrading from v1, tool names have changed — see [docs/migration.md](migration.md)
+4. Restart your MCP client after updating
 
 ## Still stuck?
 

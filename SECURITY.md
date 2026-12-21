@@ -22,7 +22,8 @@ The server has three transports, and only `stdio` has no network listener.
   stdin/stdout. `QASE_API_TOKEN` supplies the credentials.
 - **streamable-http** — the current network transport. OAuth is enabled by
   default and clients authenticate against it.
-- **sse** — deprecated (MCP spec 2025-03-26), removed in 3.0.
+- **sse** — deprecated (MCP spec 2025-03-26) but still available; it will be
+  removed in a future release. Use `streamable-http` instead.
 
 On both network transports every request must carry
 `Authorization: Bearer <token>`; the server does not fall back to

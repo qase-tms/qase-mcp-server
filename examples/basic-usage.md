@@ -18,7 +18,7 @@ List all my Qase projects
 ```
 
 **Expected Response:**
-The AI will use the `list_projects` tool and return a formatted list of your projects with their codes, names, and counts of test cases, runs, and defects.
+The AI will use the `qase_list` tool with `entity: "project"` and return a formatted list of your projects with their codes, names, and counts of test cases, runs, and defects.
 
 ### Get Project Details
 
@@ -28,7 +28,7 @@ Show me details for project DEMO
 ```
 
 **Expected Response:**
-The AI will use the `get_project` tool to retrieve detailed information about the DEMO project.
+The AI will use the `qase_project_context` tool to retrieve the DEMO project's suites, milestones, environments, custom fields, and users in one call.
 
 ### Create a New Project
 
@@ -38,7 +38,7 @@ Create a new project with code "MOBILE" and title "Mobile Testing"
 ```
 
 **Expected Response:**
-The AI will use the `create_project` tool to create the project.
+The AI will use the `qase_project_create` tool to create the project.
 
 ## Example 2: Managing Test Cases
 
@@ -50,7 +50,7 @@ Show me all test cases in project DEMO
 ```
 
 **Expected Response:**
-The AI will use the `list_cases` tool with pagination to list test cases.
+The AI will use the `qase_list` tool with `entity: "case"` (or `qql_search`) with pagination to list test cases.
 
 ### Create a Simple Test Case
 
@@ -64,7 +64,7 @@ Create a test case in project DEMO:
 ```
 
 **Expected Response:**
-The AI will use the `create_case` tool to create the test case.
+The AI will use the `qase_case_create` tool to create the test case.
 
 ### Create a Test Case with Steps
 
@@ -89,7 +89,7 @@ Update test case with ID 123 in project DEMO to set status as "Deprecated"
 ```
 
 **Expected Response:**
-The AI will use the `update_case` tool to modify the test case.
+The AI will use the `qase_case_update` tool to modify the test case.
 
 ## Example 3: Organizing with Suites
 
@@ -102,7 +102,7 @@ In project DEMO, create a suite called "Authentication" and then create a child 
 
 **Expected Response:**
 The AI will:
-1. Create the parent suite "Authentication" using `create_suite`
+1. Create the parent suite "Authentication" using `qase_suite_create`
 2. Create the child suite "Login Tests" with the parent ID
 
 ### List Suites
@@ -113,7 +113,7 @@ Show me all test suites in project DEMO
 ```
 
 **Expected Response:**
-The AI will use the `list_suites` tool to display the hierarchical suite structure.
+The AI will use the `qase_project_context` tool (or `qase_list` with `entity: "suite"`) to display the suite structure.
 
 ## Example 4: Running Tests
 
@@ -127,7 +127,7 @@ Create a test run in project DEMO called "Sprint 24 Regression" and include all 
 **Expected Response:**
 The AI will:
 1. List cases from the Authentication suite
-2. Create a test run using `create_run` with those cases
+2. Create a test run using `qase_run_create` with those cases (or `qase_regression_run` to build the run from the suite in one step)
 
 ### Record Test Results
 
@@ -137,7 +137,7 @@ In project DEMO, record a passed result for test case 123 in run "Sprint 24 Regr
 ```
 
 **Expected Response:**
-The AI will use the `create_result` tool to record the test execution.
+The AI will use the `qase_result_record` tool to record the test execution.
 
 ### Record a Failed Result with Details
 
@@ -159,7 +159,7 @@ Mark test run ID 789 in project DEMO as complete
 ```
 
 **Expected Response:**
-The AI will use the `complete_run` tool to finalize the test run.
+The AI will use the `qase_run_complete` tool to finalize the test run.
 
 ## Example 5: Managing Defects
 
@@ -170,12 +170,11 @@ The AI will use the `complete_run` tool to finalize the test run.
 Create a defect in project DEMO:
 - Title: "Login button unresponsive on mobile"
 - Severity: Major
-- Actual Result: "Button does not respond to tap events"
-- Expected Result: "Button should trigger login when tapped"
+- Actual Result: "Button does not respond to tap events; it should trigger login when tapped"
 ```
 
 **Expected Response:**
-The AI will use the `create_defect` tool to create the defect.
+The AI will use the `qase_defect_create` tool to create the defect.
 
 ### Update Defect Status
 
@@ -185,17 +184,17 @@ Update defect ID 42 in project DEMO to status "In Progress"
 ```
 
 **Expected Response:**
-The AI will use the `update_defect_status` tool to change the status.
+The AI will use the `qase_defect_update` tool with `status: "in_progress"` to change the status.
 
 ### Resolve a Defect
 
 **Prompt:**
 ```
-Resolve defect ID 42 in project DEMO with resolution "Fixed in release 2.1.0"
+Resolve defect ID 42 in project DEMO
 ```
 
 **Expected Response:**
-The AI will use the `resolve_defect` tool to mark it as resolved.
+The AI will use the `qase_defect_update` tool with `status: "resolved"` to mark it as resolved.
 
 ## Example 6: Using Custom Fields
 
@@ -207,7 +206,7 @@ Show me all custom fields defined in project DEMO
 ```
 
 **Expected Response:**
-The AI will use the `list_custom_fields` tool to display available custom fields.
+The AI will use the `qase_project_context` tool (or `qase_list` with `entity: "custom_field"`) to display available custom fields.
 
 ### Create a Test Case with Custom Fields
 
@@ -232,7 +231,7 @@ Create a milestone in project DEMO for "Release 2.1" with due date January 31, 2
 ```
 
 **Expected Response:**
-The AI will use the `create_milestone` tool with the specified details.
+The AI will use the `qase_milestone_create` tool with the specified details.
 
 ### Link Test Cases to Milestone
 
@@ -254,7 +253,7 @@ Create three test environments in project DEMO: "Development", "Staging", and "P
 ```
 
 **Expected Response:**
-The AI will create all three environments using the `create_environment` tool.
+The AI will create all three environments using the `qase_environment_create` tool.
 
 ### Run Tests in Specific Environment
 
@@ -279,7 +278,7 @@ Create these test cases in project DEMO:
 ```
 
 **Expected Response:**
-The AI will use the `bulk_create_cases` tool to create all cases efficiently.
+The AI will use the `qase_case_bulk_create` tool to create all cases efficiently.
 
 ### Create Multiple Results
 
@@ -289,7 +288,7 @@ In project DEMO run ID 789, record passed results for test cases 1, 2, 3, 4, and
 ```
 
 **Expected Response:**
-The AI will use the `create_results_bulk` tool to record all results in one operation.
+The AI will use the `qase_result_record` tool with a `results` array to record all results in one operation.
 
 ## Example 10: Attachments
 
@@ -304,7 +303,7 @@ I have a screenshot at /path/to/screenshot.png. Upload it to project DEMO
 The AI will:
 1. Read the file
 2. Encode it as base64
-3. Use the `upload_attachment` tool to upload it
+3. Use the `qase_attachment_upload` tool to upload it
 4. Return the attachment hash
 
 ### Attach File to Test Case
@@ -336,7 +335,7 @@ Create a test case in DEMO for "API health check", then add it to run "Smoke Tes
 ### Pattern: Find and Update
 
 ```
-Find test case titled "Login Test" in DEMO and update its priority to Critical
+Find test case titled "Login Test" in DEMO and update its priority to High
 ```
 
 ### Pattern: Create Hierarchy

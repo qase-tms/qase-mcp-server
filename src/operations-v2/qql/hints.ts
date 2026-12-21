@@ -301,7 +301,7 @@ export function qqlErrorHint(query: string, message: string): string | undefined
   if (m) {
     return (
       `"${query.trim()}" is a case code, not a query: read it with ` +
-      `qase_get {entity: "case", code: "${m[1].toUpperCase()}", id: ${m[2]}}.`
+      `qase_get {entity: "case", code: "${m[1]}", id: ${m[2]}}.`
     );
   }
 

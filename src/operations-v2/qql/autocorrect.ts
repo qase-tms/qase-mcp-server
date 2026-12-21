@@ -20,7 +20,8 @@ const FIELD_ALIASES: Record<string, Record<string, string>> = {
     created: 'ended',
     createdat: 'ended',
   },
-  case: { ...EVERY_ENTITY, ...DATED, caseid: 'id' },
+  // is_muted is the field's name in the REST API and the write tools.
+  case: { ...EVERY_ENTITY, ...DATED, caseid: 'id', ismuted: 'isMuted', muted: 'isMuted' },
   run: {
     ...EVERY_ENTITY,
     runid: 'id',
@@ -149,7 +150,7 @@ export function correctFields(query: string): Corrected {
   return { query: splice(query, edits), corrections };
 }
 
-/** Wrong field names in conditions, the SELECT list and GROUP BY, with the name each means. */
+/** Wrong field names in conditions, SELECT, GROUP BY and ORDER BY, with the name each means. */
 function renamedFields(
   masked: string,
   entity: string,
@@ -164,7 +165,9 @@ function renamedFields(
     ...f,
     to: aliases?.[normalise(f.name)] ?? GROUPING_ALIASES[entity]?.[normalise(f.name)],
   }));
-  return [...inConditions, ...listed].filter(
+  // Grouping aliases stay out of ORDER BY: sorting by a suite title is not sorting by its id.
+  const ordered = orderedFields(masked).map((f) => ({ ...f, to: aliases?.[normalise(f.name)] }));
+  return [...inConditions, ...listed, ...ordered].filter(
     (f): f is { name: string; at: number; to: string } => !!f.to && f.to !== f.name,
   );
 }
@@ -191,6 +194,21 @@ function listedFields(masked: string): Array<{ name: string; at: number }> {
     const end = /\b(?:HAVING|ORDER\s+BY)\b/i.exec(masked.slice(from));
     regions.push([from, end ? from + end.index : masked.length]);
   }
+  return fieldsIn(masked, regions);
+}
+
+/** Field names in the ORDER BY clause, which runs to the end of the query. */
+function orderedFields(masked: string): Array<{ name: string; at: number }> {
+  const order = /\bORDER\s+BY\s+/i.exec(masked);
+  if (!order) return [];
+  // ASC, DESC and LIMIT are no field's alias, so they are never renamed.
+  return fieldsIn(masked, [[order.index + order[0].length, masked.length]]);
+}
+
+function fieldsIn(
+  masked: string,
+  regions: Array<[number, number]>,
+): Array<{ name: string; at: number }> {
   const out: Array<{ name: string; at: number }> = [];
   for (const [from, to] of regions) {
     for (const m of masked
@@ -415,7 +433,9 @@ function correctValues(query: string): Corrected {
   for (const m of masked.matchAll(/(?<![\w.])(entity|project)(\s*!?=\s*)([a-z]\w*)(?![\w(])/gi)) {
     if (/^(?:and|or|not|in|is)$/i.test(m[3])) continue;
     const isEntity = m[1].toLowerCase() === 'entity';
-    if (!isEntity && !/^[A-Z][A-Z0-9_]*$/.test(m[3])) continue;
+    // A project code keeps the case it was given in Project Settings, so "PDcatch" is a code
+    // as much as "DEVX". Only QQL's own bare literals are left unquoted.
+    if (!isEntity && /^(?:true|false|null|empty)$/i.test(m[3])) continue;
     const value = isEntity ? m[3].toLowerCase() : m[3];
     edits.push({
       at: m.index + m[1].length + m[2].length,

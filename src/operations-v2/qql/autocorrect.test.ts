@@ -362,6 +362,17 @@ describe('correctSyntax — values (3.5.6)', () => {
       'entity = "case" and project = "DEVX1"',
       'unquoted_value',
     ],
+    // A code changed in Project Settings keeps its case, and QQL matches it exactly.
+    [
+      'entity = "case" and project = PDcatch',
+      'entity = "case" and project = "PDcatch"',
+      'unquoted_value',
+    ],
+    [
+      'entity = "run" and project != pdcatch',
+      'entity = "run" and project != "pdcatch"',
+      'unquoted_value',
+    ],
     [
       'entity = "result" and runId = "12" and caseId != "3"',
       'entity = "result" and runId = 12 and caseId != 3',
@@ -379,6 +390,13 @@ describe('correctSyntax — values (3.5.6)', () => {
     'entity = "case" and title ~ "runId = \\"12\\" at 2026-11-01T00:00:00Z"',
     'entity = "case" and project = "P" and title ~ "entity = case"',
     'entity = "case" and project = "P" and status = Actual',
+    // QQL's own bare literals after project, with = and with !=.
+    'entity = "case" and project = true',
+    'entity = "case" and project = false',
+    'entity = "case" and project = null',
+    'entity = "case" and project = empty',
+    'entity = "case" and project != true',
+    'entity = "case" and project != empty',
   ])('leaves %s alone', (q) => {
     expect(correctSyntax(q)).toEqual({ query: q, corrections: [] });
   });
@@ -442,6 +460,54 @@ describe('correctFields — SELECT and GROUP BY (3.5.8)', () => {
 
   it('leaves a valid SELECT alone', () => {
     const q = 'SELECT (suite, COUNT(id)) entity = "case" and project = "P" GROUP BY suite';
+    expect(correctFields(q)).toEqual({ query: q, corrections: [] });
+  });
+});
+
+describe('correctFields — is_muted and ORDER BY (4.2.0)', () => {
+  it.each([
+    ['is_muted = true', 'isMuted = true'],
+    ['is_muted is false', 'isMuted is false'],
+    ['muted = true', 'isMuted = true'],
+  ])('on a case rewrites %s to %s', (from, to) => {
+    const r = correctFields(`entity = "case" and project = "DEVX" and ${from}`);
+    expect(r.query).toBe(`entity = "case" and project = "DEVX" and ${to}`);
+    expect(r.corrections.map((c) => c.kind)).toEqual(['field_alias']);
+  });
+
+  it('renames a wrong field in ORDER BY', () => {
+    const r = correctFields('entity = "case" and project = "DEVX" ORDER BY is_muted DESC');
+    expect(r.query).toBe('entity = "case" and project = "DEVX" ORDER BY isMuted DESC');
+    expect(r.corrections.map((c) => c.kind)).toEqual(['field_alias']);
+  });
+
+  // The live API refuses a second ORDER BY field ("Query is invalid"), and
+  // qql_help says so. Renaming every field still makes the error the API's
+  // own, about the field count, not a wrong field name.
+  it('renames every field of a multi-field ORDER BY and keeps the directions', () => {
+    const r = correctFields(
+      'entity = "case" and project = "DEVX" ORDER BY is_muted DESC, created_at ASC',
+    );
+    expect(r.query).toBe('entity = "case" and project = "DEVX" ORDER BY isMuted DESC, created ASC');
+  });
+
+  it('uses the entity aliases in ORDER BY: a run sorts by started, not created', () => {
+    const r = correctFields('entity = "run" and project = "DEVX" ORDER BY created DESC');
+    expect(r.query).toBe('entity = "run" and project = "DEVX" ORDER BY started DESC');
+  });
+
+  it('leaves a correct ORDER BY alone', () => {
+    const q = 'entity = "case" and project = "DEVX" and isMuted = true ORDER BY isMuted DESC';
+    expect(correctFields(q)).toEqual({ query: q, corrections: [] });
+  });
+
+  it('keeps grouping aliases out of ORDER BY: suite_id is not sorted as the suite title', () => {
+    const q = 'entity = "case" and project = "DEVX" ORDER BY suite_id ASC';
+    expect(correctFields(q)).toEqual({ query: q, corrections: [] });
+  });
+
+  it('does not rename is_muted on an entity without it', () => {
+    const q = 'entity = "defect" and project = "DEVX" ORDER BY is_muted DESC';
     expect(correctFields(q)).toEqual({ query: q, corrections: [] });
   });
 });

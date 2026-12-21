@@ -24,7 +24,7 @@ Show me the QQL syntax documentation
 ```
 
 **Expected Response:**
-The AI will use the `qql_help` tool to display comprehensive QQL syntax, operators, and examples.
+The AI will use the `qql_help` tool to read QQL syntax, operators, and examples. The tool takes a required `topic` argument (`overview`, `syntax`, `entities`, `operators`, `functions`, `examples`, `aggregation`, or `enumValues`) and returns one topic per call, so the AI may call it several times.
 
 ## Basic QQL Queries
 
@@ -61,7 +61,7 @@ Find all non-automated test cases in DEMO
 
 **Expected QQL Query:**
 ```
-entity = "case" and project = "DEMO" and automation = "is-not-automated"
+entity = "case" and project = "DEMO" and automation = "Not automated"
 ```
 
 ## Date-Based Queries
@@ -75,7 +75,7 @@ Show me all failed test results from the last 7 days in project DEMO
 
 **Expected QQL Query:**
 ```
-entity = "result" and project = "DEMO" and status = "failed" and created >= now("-7d")
+entity = "result" and project = "DEMO" and status = "failed" and ended >= now("-7d")
 ```
 
 ### Tests Created This Month
@@ -87,7 +87,7 @@ Find test cases created in January 2025 in DEMO
 
 **Expected QQL Query:**
 ```
-entity = "case" and project = "DEMO" and created >= "2025-01-01" and created < "2025-02-01"
+entity = "case" and project = "DEMO" and created >= "2025-01-01 00:00:00" and created < "2025-02-01 00:00:00"
 ```
 
 ### Old Defects
@@ -108,12 +108,12 @@ entity = "defect" and project = "DEMO" and status = "open" and created < now("-3
 
 **Prompt:**
 ```
-Find all critical test cases in projects DEMO and MOBILE
+Find all high priority test cases in projects DEMO and MOBILE
 ```
 
 **Expected QQL Query:**
 ```
-entity = "case" and project in ["DEMO", "MOBILE"] and priority = "Critical"
+entity = "case" and project in ["DEMO", "MOBILE"] and priority = "High"
 ```
 
 ### Cross-Project Defects
@@ -139,19 +139,19 @@ Find all flaky test cases in DEMO that are not automated
 
 **Expected QQL Query:**
 ```
-entity = "case" and project = "DEMO" and isFlaky = true and automation = "is-not-automated"
+entity = "case" and project = "DEMO" and isFlaky = true and automation = "Not automated"
 ```
 
 ### Tests by Author
 
 **Prompt:**
 ```
-Find all test cases created by john@example.com in DEMO
+Find all test cases created by John Doe in DEMO
 ```
 
 **Expected QQL Query:**
 ```
-entity = "case" and project = "DEMO" and author.email = "john@example.com"
+entity = "case" and project = "DEMO" and author = "John Doe"
 ```
 
 ### Tests in Specific Suite
@@ -163,7 +163,7 @@ Find all test cases in the "Authentication" suite in DEMO
 
 **Expected QQL Query:**
 ```
-entity = "case" and project = "DEMO" and suite.title = "Authentication"
+entity = "case" and project = "DEMO" and suite = "Authentication"
 ```
 
 ## Test Run Queries
@@ -177,7 +177,7 @@ Find all active (not completed) test runs in DEMO
 
 **Expected QQL Query:**
 ```
-entity = "run" and project = "DEMO" and status != "complete"
+entity = "run" and project = "DEMO" and isStarted = true and isEnded = false
 ```
 
 ### Runs by Environment
@@ -189,7 +189,7 @@ Find all test runs executed in the Production environment
 
 **Expected QQL Query:**
 ```
-entity = "run" and environment.title = "Production"
+entity = "run" and environment = "Production"
 ```
 
 ### Recent Runs
@@ -201,22 +201,24 @@ Find test runs started in the last 24 hours
 
 **Expected QQL Query:**
 ```
-entity = "run" and created >= now("-24h")
+entity = "run" and started >= now("-1d")
 ```
 
 ## Result Analysis
 
-### Failed Results with Details
+### Failed Results in a Run
 
 **Prompt:**
 ```
-Find all failed results from the last week with stacktraces
+Find all failed results in run 42 of project DEMO
 ```
 
 **Expected QQL Query:**
 ```
-entity = "result" and status = "failed" and created >= now("-7d") and stacktrace != null
+entity = "result" and project = "DEMO" and runId = 42 and status = "failed"
 ```
+
+`runId` is the run number from the run URL. Run numbers restart in every project, so pair it with `project`.
 
 ### Results by Status
 
@@ -234,12 +236,12 @@ entity = "result" and project = "DEMO" and status = "blocked"
 
 **Prompt:**
 ```
-Find test results that took longer than 60 seconds
+Find test results with a time spent above 60000
 ```
 
 **Expected QQL Query:**
 ```
-entity = "result" and time > 60000
+entity = "result" and project = "DEMO" and timeSpent > 60000
 ```
 
 ## Defect Queries
@@ -265,7 +267,7 @@ Find defects resolved in the last month
 
 **Expected QQL Query:**
 ```
-entity = "defect" and status = "resolved" and resolved >= now("-30d")
+entity = "defect" and status = "resolved" and resolved >= now("-1m")
 ```
 
 ### Defects by Milestone
@@ -277,7 +279,7 @@ Find all defects linked to milestone "Release 2.1"
 
 **Expected QQL Query:**
 ```
-entity = "defect" and milestone.title = "Release 2.1"
+entity = "defect" and milestone ~ "Release 2.1"
 ```
 
 ## Custom Field Queries
@@ -308,40 +310,16 @@ entity = "case" and cf["Component"] = "API" and cf["Layer"] = "Backend"
 
 ## Complex Queries
 
-### Untested Cases in Active Runs
-
-**Prompt:**
-```
-Find test cases in DEMO that are included in active runs but have no results yet
-```
-
-**Expected QQL Query:**
-```
-entity = "case" and project = "DEMO" and run.status = "active" and resultCount = 0
-```
-
 ### High Priority Non-Automated Tests
 
 **Prompt:**
 ```
-Find high or critical priority test cases that aren't automated and were created more than 90 days ago
+Find high priority test cases that aren't automated and were created more than 90 days ago
 ```
 
 **Expected QQL Query:**
 ```
-entity = "case" and priority in ["high", "critical"] and automation = "is-not-automated" and created < now("-90d")
-```
-
-### Failed Tests Needing Defects
-
-**Prompt:**
-```
-Find failed test results from the last 7 days that don't have linked defects
-```
-
-**Expected QQL Query:**
-```
-entity = "result" and status = "failed" and created >= now("-7d") and defects.count = 0
+entity = "case" and priority = "High" and automation = "Not automated" and created < now("-90d")
 ```
 
 ## Sorting and Limiting
@@ -355,20 +333,24 @@ Find the 10 most recently created test cases in DEMO
 
 **Expected QQL Query:**
 ```
-entity = "case" and project = "DEMO" order by created desc limit 10
+entity = "case" and project = "DEMO" order by created desc
 ```
+
+QQL has no `LIMIT` clause and `ORDER BY` takes one field. Pass `limit: 10` to `qql_search` to get 10 records.
 
 ### Oldest Defects First
 
 **Prompt:**
 ```
-Find the oldest open defects, show first 20
+Find the oldest open defects, first 20
 ```
 
 **Expected QQL Query:**
 ```
-entity = "defect" and status = "open" order by created asc limit 20
+entity = "defect" and status = "open" order by created asc
 ```
+
+Pass `limit: 20` to `qql_search`.
 
 ## Useful Pre-Built Queries
 
@@ -376,36 +358,36 @@ entity = "defect" and status = "open" order by created asc limit 20
 
 **Prompt:**
 ```
-Show me test activity from yesterday - runs, results, and defects
+Show me test activity from the last day - runs, results, and defects
 ```
 
 **Expected Queries:**
 The AI might run multiple queries:
 ```
-# Runs started yesterday
-entity = "run" and created >= now("-24h") and created < now("0h")
+# Runs started in the last day
+entity = "run" and started >= now("-1d")
 
-# Results from yesterday
-entity = "result" and created >= now("-24h")
+# Results from the last day
+entity = "result" and ended >= now("-1d")
 
 # New defects
-entity = "defect" and created >= now("-24h")
+entity = "defect" and created >= now("-1d")
 ```
 
 ### Sprint Health Check
 
 **Prompt:**
 ```
-Check sprint health: show active runs, failed tests, and open blockers
+Check sprint health: show active runs, recent failed tests, and open blockers
 ```
 
 **Expected Queries:**
 ```
 # Active runs
-entity = "run" and status = "active"
+entity = "run" and isStarted = true and isEnded = false
 
-# Failed tests from active runs
-entity = "result" and run.status = "active" and status = "failed"
+# Failed results from the last week
+entity = "result" and status = "failed" and ended >= now("-7d")
 
 # Blocker defects
 entity = "defect" and status = "open" and severity = "blocker"
@@ -424,7 +406,7 @@ Analyze test coverage: show automated vs manual tests, and flaky test count
 entity = "case" and automation = "automated"
 
 # Manual tests
-entity = "case" and automation = "is-not-automated"
+entity = "case" and automation = "Manual"
 
 # Flaky tests
 entity = "case" and isFlaky = true
@@ -441,7 +423,11 @@ entity = "case" and isFlaky = true
 - `<` - Less than
 - `<=` - Less than or equal
 - `in` - Value in array
-- `~` - Contains (string)
+- `not in` - Value not in array
+- `~` - Contains (case-insensitive substring)
+- `!~` - Does not contain
+- `is` / `is not` - String comparison (also `is true` / `is false` on boolean fields)
+- `is empty` / `is not empty` - Null checks
 
 ### Logical Operators
 
@@ -453,8 +439,11 @@ entity = "case" and isFlaky = true
 
 - `now()` - Current date/time
 - `now("-7d")` - 7 days ago
-- `now("-24h")` - 24 hours ago
-- `now("-30d")` - 30 days ago
+- `now("-2w")` - 2 weeks ago
+- `now("-1m")` - 1 month ago
+- `startOfDay("YYYY-MM-DD")`, `endOfDay(...)`, `startOfWeek(...)`, `endOfWeek(...)`, `startOfMonth(...)`, `endOfMonth(...)` - Boundaries of the period containing the date
+
+`now()` offsets accept `d`, `w`, and `m` only; hours and years are not supported. Date fields differ per entity: cases, defects, plans, and requirements have `created` and `updated`; runs have `started` and `ended`; results have only `ended`.
 
 ## Tips for Effective QQL Queries
 
@@ -495,14 +484,14 @@ Find old non-automated tests → Prioritize for automation → Update custom fie
 
 ### Common Issues
 
-**Error: "QQL search requires Teams or Enterprise subscription"**
-- Solution: Upgrade your Qase plan or use standard list/filter tools
+**The search is rejected because of the subscription**
+- Solution: QQL requires a Teams or Enterprise Qase plan. Upgrade your plan or use standard list/filter tools
 
-**Error: "Unknown field: fieldname"**
-- Solution: Check field name spelling and use `qql_help` for valid fields
+**The search is rejected for an unknown field**
+- Solution: Field names differ per entity. Check spelling and read the `entities` topic of `qql_help`
 
-**Error: "Syntax error near..."**
-- Solution: Check operator syntax, quotes, and parentheses
+**The query is reported as invalid**
+- Solution: Check operator syntax, quotes, and parentheses. `ORDER BY` takes one field, and there is no `LIMIT` clause (use the `limit` argument)
 
 **No Results Returned**
 - Solution: Relax filters one by one to find which condition is too restrictive

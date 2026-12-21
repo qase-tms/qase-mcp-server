@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.2.0]
+## [4.3.0]
 
 ### Added
 
@@ -17,6 +17,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - All transports shut down the same way on SIGTERM/SIGINT: close the HTTP server (or the stdio connection), flush pending traces, then exit 0, or 1 if it takes longer than 10 s. Open streams are cut after 3 s, and the traces are flushed even when closing fails. A container now stops at once instead of waiting 10 s to be killed.
 - Update the MCP SDK packages to 2.6.0 (`@modelcontextprotocol/node` 2.1.3).
+
+## [4.2.1]
+
+### Fixed
+
+- A project code with lower-case letters, such as `PDcatch`, is accepted by every tool and sent to Qase unchanged. Qase allows these codes and matches them exactly, but `qase_result_record`, `qase_ci_report`, `qase_case_bulk_create`, `qase_external_issue_link` and the `projects_codes` of `qase_custom_field_create` / `qase_custom_field_update` refused them with "Project code must contain only uppercase letters, numbers, or underscores". No spelling of the code worked, so results could not be recorded in these projects. Every tool also advertised the upper-case-only pattern in its input schema, which a client that validates arguments could enforce.
+- The `qql_search` hint for a case code typed as a query (`PDcatch-5`) keeps the code's case instead of upper-casing it.
+- `qql_search` quotes an unquoted mixed-case or lower-case project code as it already quoted an upper-case one: `project = PDcatch` is sent as `project = "PDcatch"`, keeping its case. It used to be sent unquoted, and QQL refused the query.
+- `qase_project_create` refuses an underscore in a new code before it calls Qase, which refuses it with "Project code can contain only latin alphabet symbols". Its help offered `SMOKE_01` as a valid code. The help now also says that Qase saves a new code in upper case (`Rel24` becomes `REL24`). Other tools still accept an underscore, so no existing code is locked out.
+
+## [4.2.0]
+
+### Added
+
+- `qase_case_create`, `qase_case_update` and `qase_case_bulk_create` take `is_muted`, a boolean that mutes or unmutes the case. `"true"`/`"false"`, `"yes"`/`"no"` and `1`/`0` are read as the boolean.
+- `qql_search` finds muted cases with `isMuted = true` and sorts them first with `ORDER BY isMuted DESC`. QQL records do not carry `isMuted`, so a sort does not show where the muted cases end. `qql_help` therefore leads with the filter (`examples.mutedCases`), with the sort after it (`examples.sortByMuted`).
+- `qql_help` says that `ORDER BY` takes one field only. The API refuses a second field (`ORDER BY isMuted DESC, id DESC`) as an invalid query.
+
+### Changed
+
+- `qql_search` corrects field names in `ORDER BY` as it does in conditions, `SELECT` and `GROUP BY`: `ORDER BY created DESC` on a run is sent as `ORDER BY started DESC`.
+- `qql_search` reads `is_muted` and `muted` on a case as `isMuted`, in conditions and in `ORDER BY`.
+- Uses `qase-api-client` 1.1.19, which adds `is_muted` to test cases.
+
+### Security
+
+- New dev-dependency `overrides` clear the open Dependabot alerts on `glob` and `minimatch`. `glob` moves to ^14.0.9: GHSA-c6wh-w8c3-cv3g lets an absolute `ignore` pattern be bypassed, and GHSA-qxr8-q827-836c leaves `ignore` patterns without the brace-expansion limit. `minimatch` 7 and later moves to ^11.0.18: GHSA-c859-jr93-m5j4 makes `escape()` match more or less than its input, and GHSA-g3hv-75wg-m249 is a denial of service through glob-part amplification. Jest 30.5.2, the latest release, still requires `glob` ^13, which has no patched release, so an override is the only fix. `minimatch` 3 (eslint) is outside the affected ranges and stays. `semver` also moves to 6.3.2 and 7.8.6 in the lockfile (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing). All of these reach the tree through jest, ts-jest and typescript-eslint only. Nothing in the published package changes.
 
 ## [4.1.2]
 

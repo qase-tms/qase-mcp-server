@@ -20,6 +20,7 @@ import { setupSSETransport } from './transports/sse.js';
 import { setupStreamableHttpTransport } from './transports/streamableHttp.js';
 import { getRequestStateCodec } from './utils/request-state.js';
 import { allowLocalFiles } from './utils/local-files.js';
+import { closeHttpServer, httpServerOf, installShutdownHandlers } from './shutdown.js';
 
 /**
  * Parse command line arguments
@@ -115,11 +116,7 @@ async function main() {
         allowLocalFiles(true);
         const handle = serveStdio(() => createServer());
 
-        for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-          process.once(signal, () => {
-            void handle.close().finally(() => process.exit(0));
-          });
-        }
+        installShutdownHandlers(() => handle.close());
 
         console.error(`✓ Server started successfully`);
         console.error(`✓ Transport: stdio`);
@@ -134,12 +131,14 @@ async function main() {
       case 'sse': {
         console.error(`✓ Starting server with SSE transport on http://${host}:${port}/sse`);
         warnAboutOperatorToken('SSE');
-        setupSSETransport(createServer, {
+        const sseApp = setupSSETransport(createServer, {
           port,
           host,
           sseEndpoint: '/sse',
           messagesEndpoint: '/messages',
         });
+        const sseServer = httpServerOf(sseApp);
+        installShutdownHandlers(() => closeHttpServer(sseServer));
         console.error(`✓ Server started successfully`);
         console.error(`✓ Transport: SSE (Server-Sent Events)`);
         console.error(`✓ Ready to receive requests`);
@@ -152,11 +151,13 @@ async function main() {
           `✓ Starting server with Streamable HTTP transport on http://${host}:${port}/mcp`,
         );
         warnAboutOperatorToken('Streamable HTTP');
-        setupStreamableHttpTransport(createServer, {
+        const httpApp = setupStreamableHttpTransport(createServer, {
           port,
           host,
           endpoint: '/mcp',
         });
+        const httpServer = httpServerOf(httpApp);
+        installShutdownHandlers(() => closeHttpServer(httpServer));
         console.error(`✓ Server started successfully`);
         console.error(`✓ Transport: Streamable HTTP`);
         console.error(`✓ Ready to receive requests`);

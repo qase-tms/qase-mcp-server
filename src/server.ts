@@ -178,6 +178,7 @@ export function createServer(): Server {
         prompts: {},
       },
       instructions: SERVER_INSTRUCTIONS,
+      openTelemetry: true,
       // `requestState` is minted by the destructive-action gate and echoed
       // back by the client, so it re-enters as attacker-controlled input. The
       // seam runs this hook before the handler and answers a frozen -32602

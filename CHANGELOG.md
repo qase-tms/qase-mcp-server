@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.0]
+
+### Added
+
+- OpenTelemetry tracing for the Docker image. When `OTEL_TRACES_EXPORTER` is set (and `OTEL_SDK_DISABLED` is not `true`), the server exports traces over OTLP: one `tools/call <tool>` span per MCP call, plus spans for incoming HTTP and Express requests, outgoing Qase API calls (the trace context is sent on as `traceparent`) and Redis. Endpoint, protocol, sampler and service name come from the standard `OTEL_*` variables. `/health` and `/metrics` are not traced and no request headers are recorded.
+- The image starts the server with `node --import ./build/instrumentation.js`. `npx`, `npm start` and the stdio transport are unchanged and send no telemetry.
+- The tracing packages are optional peer dependencies, so the npm package does not install them (only `@opentelemetry/api`, which the MCP SDK already needs). See [docs/hosting.md](docs/hosting.md#tracing) to enable tracing from npm.
+
+### Changed
+
+- All transports shut down the same way on SIGTERM/SIGINT: close the HTTP server (or the stdio connection), flush pending traces, then exit 0, or 1 if it takes longer than 10 s. Open streams are cut after 3 s, and the traces are flushed even when closing fails. A container now stops at once instead of waiting 10 s to be killed.
+- Update the MCP SDK packages to 2.6.0 (`@modelcontextprotocol/node` 2.1.3).
+
 ## [4.2.1]
 
 ### Fixed

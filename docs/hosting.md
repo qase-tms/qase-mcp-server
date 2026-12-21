@@ -224,6 +224,23 @@ duration, response size, and:
 - `qql` - for `qql_search`, the query with every value replaced (`project = "…" and id = N`; a
   value of several words keeps only its word count, `"…×3"`) and the number of records found
 
+### Tracing
+
+The Docker image can export OpenTelemetry traces. Set `OTEL_TRACES_EXPORTER` (for example `otlp`)
+and the standard `OTEL_EXPORTER_OTLP_*` variables; `OTEL_SDK_DISABLED=true` turns it off. Each MCP
+call is a `tools/call <tool>` span inside the HTTP and Express spans of its request, and calls to
+the Qase API and Redis are child spans. `/health` and `/metrics` are not traced and no request
+headers are recorded. Without `OTEL_TRACES_EXPORTER` nothing is loaded.
+
+The image does this by starting node with `--import ./build/instrumentation.js`. A run without that
+flag (`npx`, `npm start`, stdio) sends no telemetry.
+
+The npm package does not install the tracing packages. To trace an HTTP deployment that runs from
+npm, install the optional peers listed under `peerDependencies` in `package.json` (Node.js 22.15
+or later), then start the server with
+`NODE_OPTIONS="--import <path>/node_modules/@qase/mcp-server/build/instrumentation.js"` and the
+`OTEL_*` variables. `OTEL_SERVICE_NAME` overrides the default service name `qase-mcp-server`.
+
 ## Troubleshooting
 
 Server not starting, authentication errors, or connection issues? See [Troubleshooting](troubleshooting.md).

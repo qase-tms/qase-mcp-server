@@ -362,7 +362,7 @@ describe('correctSyntax — values (3.5.6)', () => {
       'entity = "case" and project = "DEVX1"',
       'unquoted_value',
     ],
-    // DEVX-284: a code changed in Project Settings keeps its case, and QQL matches it exactly.
+    // A code changed in Project Settings keeps its case, and QQL matches it exactly.
     [
       'entity = "case" and project = PDcatch',
       'entity = "case" and project = "PDcatch"',

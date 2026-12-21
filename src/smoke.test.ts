@@ -467,7 +467,7 @@ describe('Tool Smoke Tests', () => {
     }
   });
 
-  // DEVX-284: a client that validates against the advertised schema refused a
+  // A client that validates against the advertised schema refused a
   // mixed-case code such as "PDcatch", which Qase accepts and matches exactly.
   it('every tool that takes a project code advertises a pattern that admits mixed case', () => {
     const patterns: string[] = [];

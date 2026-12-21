@@ -434,7 +434,7 @@ function correctValues(query: string): Corrected {
     if (/^(?:and|or|not|in|is)$/i.test(m[3])) continue;
     const isEntity = m[1].toLowerCase() === 'entity';
     // A project code keeps the case it was given in Project Settings, so "PDcatch" is a code
-    // as much as "DEVX" (DEVX-284). Only QQL's own bare literals are left unquoted.
+    // as much as "DEVX". Only QQL's own bare literals are left unquoted.
     if (!isEntity && /^(?:true|false|null|empty)$/i.test(m[3])) continue;
     const value = isEntity ? m[3].toLowerCase() : m[3];
     edits.push({

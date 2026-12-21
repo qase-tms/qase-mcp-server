@@ -143,7 +143,7 @@ describe('qase_result_record — routing', () => {
   });
 });
 
-// DEVX-284: Qase matches project codes exactly, so a mixed-case code must reach
+// Qase matches project codes exactly, so a mixed-case code must reach
 // the API as typed — it used to be refused before any request was made.
 describe('qase_result_record — project code', () => {
   it('records into a project whose code has lower-case letters, passing the code unchanged', async () => {

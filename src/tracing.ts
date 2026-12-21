@@ -3,8 +3,6 @@ import { VERSION } from './version.js';
 
 type Env = Record<string, string | undefined>;
 
-const SHUTDOWN_TIMEOUT_MS = 5000;
-
 export function isTracingEnabled(env: Env = process.env): boolean {
   return Boolean(env.OTEL_TRACES_EXPORTER) && env.OTEL_SDK_DISABLED?.toLowerCase() !== 'true';
 }
@@ -13,6 +11,10 @@ export function isTracingEnabled(env: Env = process.env): boolean {
 // guard keeps the public npm/stdio package silent: NodeSDK would otherwise
 // default to an OTLP exporter. Everything here goes to stderr, because stdout
 // is the MCP stdio protocol.
+export function isUntracedPath(url: string | undefined): boolean {
+  return url !== undefined && /^\/(health|metrics)(\?|$)/.test(url);
+}
+
 export function defaultResourceAttributes(env: Env = process.env): Record<string, string> {
   const named =
     Boolean(env.OTEL_SERVICE_NAME) ||
@@ -42,11 +44,7 @@ export async function startTracing(hookParentUrl: string, env: Env = process.env
       resource: resourceFromAttributes(defaultResourceAttributes(env)),
       instrumentations: [
         new HttpInstrumentation({
-          ignoreIncomingRequestHook: (request) =>
-            request.url === '/health' ||
-            request.url === '/metrics' ||
-            request.url?.startsWith('/health?') === true ||
-            request.url?.startsWith('/metrics?') === true,
+          ignoreIncomingRequestHook: (request) => isUntracedPath(request.url),
         }),
         new ExpressInstrumentation(),
         new IORedisInstrumentation(),
@@ -55,23 +53,6 @@ export async function startTracing(hookParentUrl: string, env: Env = process.env
     sdk.start();
     await waitForAllMessagesAcknowledged();
 
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => {
-        const timeout = new Promise<void>((resolve) =>
-          setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref(),
-        );
-        void Promise.race([sdk.shutdown(), timeout])
-          .catch((error: unknown) => console.error('[otel] shutdown failed:', error))
-          .finally(() => {
-            // Our listener replaced the default exit, and as PID 1 in a
-            // container the default is ignored anyway; leave unless the app
-            // installed its own handler, which then owns the exit.
-            if (process.listenerCount(signal) === 0) {
-              process.exit(0);
-            }
-          });
-      });
-    }
     console.error('[otel] tracing enabled');
   } catch (error) {
     console.error('[otel] tracing failed to start, continuing without it:', error);

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { trace } from '@opentelemetry/api';
@@ -10,7 +10,12 @@ import {
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { setupStreamableHttpTransport } from './transports/streamableHttp.js';
 import { createServer } from './server.js';
-import { isTracingEnabled, defaultResourceAttributes } from './tracing.js';
+import {
+  isTracingEnabled,
+  defaultResourceAttributes,
+  isUntracedPath,
+  startTracing,
+} from './tracing.js';
 import { setTestEnv } from './utils/test-helpers.js';
 
 describe('tracing guard', () => {
@@ -48,7 +53,10 @@ describe('MCP spans', () => {
     });
     const httpServer = (app as unknown as { _httpServer: http.Server })._httpServer;
     if (!httpServer.listening) {
-      await new Promise<void>((resolve) => httpServer.once('listening', () => resolve()));
+      await new Promise<void>((resolve, reject) => {
+        httpServer.once('listening', () => resolve());
+        httpServer.once('error', reject);
+      });
     }
     const url = new URL(`http://127.0.0.1:${(httpServer.address() as AddressInfo).port}/mcp`);
     client = new Client({ name: 't', version: '1' }, { versionNegotiation: { mode: 'auto' } });
@@ -94,5 +102,30 @@ describe('default resource attributes', () => {
   it('leaves the name to OTEL_RESOURCE_ATTRIBUTES', () => {
     const env = { OTEL_RESOURCE_ATTRIBUTES: 'k8s.pod.name=a,service.name=y' };
     expect(defaultResourceAttributes(env)).not.toHaveProperty('service.name');
+  });
+});
+
+describe('health and metrics filter', () => {
+  it('skips /health and /metrics, with or without a query', () => {
+    expect(isUntracedPath('/health')).toBe(true);
+    expect(isUntracedPath('/health?x=1')).toBe(true);
+    expect(isUntracedPath('/metrics')).toBe(true);
+  });
+
+  it('traces everything else', () => {
+    expect(isUntracedPath('/mcp')).toBe(false);
+    expect(isUntracedPath('/healthz')).toBe(false);
+    expect(isUntracedPath(undefined)).toBe(false);
+  });
+});
+
+describe('startTracing failure', () => {
+  it('continues without tracing when setup fails', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      startTracing('not a url', { OTEL_TRACES_EXPORTER: 'console' }),
+    ).resolves.toBeUndefined();
+    expect(error.mock.calls.flat().join(' ')).toContain('[otel] tracing failed to start');
+    error.mockRestore();
   });
 });

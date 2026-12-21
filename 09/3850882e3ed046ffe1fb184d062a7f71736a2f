@@ -1,0 +1,24 @@
+README.md
+  s_24ac14ea9aed0a::t_a08280cd2a16a2 130
+CONTRIBUTING.md
+  s_24ac14ea9aed0a::t_653b8a243e73a8 114
+  s_24ac14ea9aed0a::t_51dd50e8b19730 161-166
+  s_24ac14ea9aed0a::t_cdfd414ee47129 367-370,372-373
+  s_24ac14ea9aed0a::t_b59e070d463ac4 291-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "093850882e3ed046ffe1fb184d062a7f71736a2f",
+  "prompts": {},
+  "sessions": {
+    "s_24ac14ea9aed0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b9dcfae-221f-4583-bf82-e44d6cc4c6e4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

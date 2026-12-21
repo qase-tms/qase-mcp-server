@@ -127,7 +127,7 @@ Full tool-by-tool reference with parameters: **[docs/tools.md](docs/tools.md)**.
 - **[docs/integrations.md](docs/integrations.md)** — for integration authors: the integration marker
 - **[docs/tools.md](docs/tools.md)** — full tool reference, groups, and the discovery model
 - **[docs/troubleshooting.md](docs/troubleshooting.md)** — auth, OAuth/connector, and SSL issues
-- **[docs/migration.md](docs/migration.md)** — upgrade guides: 2.x → 3.0.0, and the v1 → v2 tool mapping
+- **[docs/migration.md](docs/migration.md)** — upgrade guides: 4.0.x → 4.1.0, 3.x → 4.0.0, 2.x → 3.0.0, and the v1 → v2 tool mapping
 
 ## Contributing
 

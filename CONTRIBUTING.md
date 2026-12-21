@@ -47,8 +47,7 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 
 ### Prerequisites
 
-- Node.js 20 or higher
-- NPM 9 or higher
+- Node.js 20 or higher (with the npm it ships)
 - Git
 - Qase account with API token
 
@@ -142,6 +141,10 @@ To run the server over HTTP instead (`npm run start:http`, `npm run start:sse`, 
    ```
 
 4. **Commit your changes**
+
+   The pre-commit hook checks that the versions in `package.json` and
+   `server.json` match, lints the staged files and runs `npm test`.
+
    ```bash
    git add .
    git commit -m "feat: add amazing feature"
@@ -174,62 +177,74 @@ To run the server over HTTP instead (`npm run start:http`, `npm run start:sse`, 
 
 ```
 src/
-  operations/     # Entity operation modules
-    entity.ts     # One file per entity
-  utils/          # Utility functions
-  client/         # API client configuration
-  types/          # Type definitions
-  index.ts        # Main entry point
+  operations-v2/        # Tools
+    read/               # qase_get, qase_list, qase_project_context
+    write/              # create/update/delete tools, one file per entity
+    composites/         # qase_ci_report, qase_regression_run, qase_triage_defect
+    qql/                # qql_search, qql_help, query autocorrect and hints
+    meta/               # qase_discover_tools, qase_tool_help
+    index.ts            # imports every tool module
+  utils/                # registry, validation schemas, errors
+  client/               # Qase API client
+  auth/ http/ transports/ cache/ prompts/ types/
+  server.ts             # MCP server setup
+  server-instructions.ts
+  index.ts              # CLI entry point
 ```
 
 ### Adding New Tools
 
-When adding a new tool:
+1. **Add the tool to a module** in `src/operations-v2/` — usually `write/<entity>.ts`.
+   Import a new module in `src/operations-v2/index.ts`.
+2. **Define a Zod schema**, reusing `ProjectCodeSchema` and `IdSchema` from
+   `src/utils/validation.ts`.
+3. **Implement the handler**: wrap the API call in `toResultAsync` and throw
+   `createToolError` on failure.
+4. **Register the tool** with `toolRegistry.register`:
+   - `name`: `qase_<entity>_<verb>`
+   - `description`: short, and ending with what the call costs
+     (`Cost: one API call, about 0.5s.`). `src/operations-v2/descriptions.test.ts`
+     enforces the cost line and the length range.
+   - `help`: the long documentation, read on demand through `qase_tool_help`
+   - `effect`: `read`, `create`, `update`, `upsert` or `delete` — it sets the
+     MCP tool annotations
+5. **Add unit tests** in a `*.test.ts` file next to the module.
+6. **Update `docs/tools.md`** with the tool.
 
-1. **Create or update operation module** in `src/operations/`
-2. **Define Zod schemas** for input validation
-3. **Implement handler function** with error handling
-4. **Register tool** with the tool registry
-5. **Add unit tests** in `*.test.ts` file
-6. **Update `docs/tools.md`** with tool documentation
+Example, from `src/operations-v2/write/suites.ts`:
 
-Example:
 ```typescript
-// src/operations/my-entity.ts
 import { z } from 'zod';
-import { getApiClient } from '../client/index.js';
-import { toolRegistry } from '../utils/registry.js';
-import { toResultAsync } from '../utils/errors.js';
+import { getApiClient } from '../../client/index.js';
+import { toolRegistry } from '../../utils/registry.js';
+import { toResultAsync, createToolError } from '../../utils/errors.js';
+import { ProjectCodeSchema } from '../../utils/validation.js';
 
-// Define schema
-const MyOperationSchema = z.object({
+const CreateSchema = z.object({
   code: ProjectCodeSchema,
-  name: z.string().min(1).max(255),
+  title: z.string().min(1).max(255).describe('Suite title'),
+  parent_id: z.number().int().positive().optional().describe('Parent suite ID for nesting'),
 });
 
-// Implement handler
-async function myOperation(args: z.infer<typeof MyOperationSchema>) {
-  const client = getApiClient();
-  const { code, name } = args;
-
-  const result = await toResultAsync(
-    client.myEntity.myMethod(code, name)
-  );
-
+async function createSuite(args: z.infer<typeof CreateSchema>) {
+  const { code, ...data } = args;
+  const result = await toResultAsync(getApiClient().suites.createSuite(code, data));
   return result.match(
     (response) => response.data.result,
-    (error) => {
-      throw new Error(error);
-    }
+    (e) => {
+      throw createToolError(e, 'suite operation');
+    },
   );
 }
 
-// Register tool
 toolRegistry.register({
-  name: 'my_operation',
-  description: 'Brief description of what this does',
-  schema: MyOperationSchema,
-  handler: myOperation,
+  name: 'qase_suite_create',
+  title: 'Create suite',
+  description: 'Create a test suite — the folder cases live in. Cost: one API call, about 0.5s.',
+  help: 'Create a test suite. Nest it under another suite with `parent_id`. ...',
+  schema: CreateSchema,
+  handler: createSuite,
+  effect: 'create',
 });
 ```
 
@@ -319,16 +334,19 @@ console.error('[Debug] Your debug message'); // Logs to stderr
 
 ```
 qase-mcp-server/
-├── src/                    # Source code
-│   ├── operations/         # Tool implementations
-│   ├── utils/             # Utilities
+├── src/                    # Source code; tests sit next to it as *.test.ts
+│   ├── operations-v2/      # Tools (see File Organization)
+│   ├── utils/             # Registry, validation, errors
 │   ├── client/            # API client
-│   ├── types/             # Type definitions
-│   └── index.ts           # Entry point
+│   └── index.ts           # CLI entry point
+├── docs/                  # User documentation
+├── examples/              # Usage examples
+├── scripts/               # Development scripts
 ├── build/                 # Compiled output
 ├── coverage/              # Test coverage reports
-├── execution/             # Development plan docs
-├── tests/                 # Test files (alongside source)
+├── .husky/                # Git hooks
+├── server.json            # MCP Registry manifest
+├── Dockerfile             # Container image
 ├── .env.example          # Example environment file
 ├── package.json          # NPM configuration
 ├── tsconfig.json         # TypeScript configuration
@@ -341,11 +359,12 @@ qase-mcp-server/
 
 Releases are handled by project maintainers:
 
-1. Update version in `package.json`
+1. Set the new version in `package.json`, `package-lock.json` and both `version`
+   fields in `server.json` (the pre-commit hook checks that they match)
 2. Update `CHANGELOG.md`
-3. Create git tag: `git tag v1.x.x`
-4. Push tag: `git push origin v1.x.x`
-5. Publish to NPM: `npm publish`
+3. Tag the release and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
+4. The `Node package` workflow publishes the tag to npm, creates the GitHub
+   release and registers the version with the MCP Registry
 
 ## Questions?
 

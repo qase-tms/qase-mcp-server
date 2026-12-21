@@ -2,8 +2,6 @@
 
 MCP server for the Qase API. This repository is public: write commits, PR text and code comments for outside readers. Keep Jira and Linear tasks out of all three (no keys such as `ABC-123`, no links to the trackers) and leave out the names of private Qase services. Describe the problem itself instead.
 
-CONTRIBUTING.md describes an older layout (`src/operations/`). The layout below is current.
-
 ## Where things live
 
 - Tools: `src/operations-v2/` — `read/` (`qase_get`, `qase_list`, `qase_project_context`), `write/` (one file per entity), `composites/` (`qase_ci_report`, `qase_regression_run`, `qase_triage_defect`), `qql/` (`qql_search`, `qql_help`, autocorrect and hints), `meta/` (`qase_discover_tools`, `qase_tool_help`).

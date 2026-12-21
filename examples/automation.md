@@ -24,8 +24,8 @@ Create a test run in project DEMO for build #1234 on the staging environment. In
 ```
 
 **AI Actions:**
-1. List cases from "Regression" suite using `list_cases`
-2. Create run using `create_run` with:
+1. List cases from "Regression" suite using `qql_search` or `qase_list`
+2. Create run using `qase_run_create` (or `qase_regression_run` to build it straight from the suite) with:
    - Title: "Build #1234 - Staging Regression"
    - Description: "Automated regression test run"
    - Environment: Staging
@@ -45,7 +45,7 @@ I just ran automated tests. Record these results for run ID 789 in project DEMO:
 ```
 
 **AI Actions:**
-Uses `create_results_bulk` to record all results efficiently.
+Uses `qase_result_record` with a `results` array to record all results efficiently. For CI, `qase_ci_report` creates the run, records results, and completes it in one call.
 
 ### Completing the Run
 
@@ -55,7 +55,7 @@ All tests are done for run ID 789 in DEMO. Mark it as complete.
 ```
 
 **AI Actions:**
-Uses `complete_run` to finalize the test run.
+Uses `qase_run_complete` to finalize the test run.
 
 ## Workflow 2: Failure Analysis and Defect Creation
 
@@ -69,10 +69,9 @@ Find all failed test results from run ID 789 in DEMO and create a defect for eac
 ```
 
 **AI Actions:**
-1. Search failed results: `list_results` with status filter
+1. Search failed results: `qql_search` with `entity = "result" and project = "DEMO" and runId = 789 and status = "failed"`
 2. For each unique failure:
-   - Create defect using `create_defect`
-   - Link to test case using `attach_external_issue`
+   - Create defect using `qase_defect_create` (or `qase_triage_defect`), naming the failing test case in `actual_result`
 
 ### Smart Defect Management
 
@@ -128,7 +127,7 @@ Analyze the nightly run {run_id} in DEMO:
 For nightly run {run_id} failures:
 - Create defects for new failures
 - Update existing defects with new occurrences
-- Mark flaky tests with the isFlaky flag
+- Mark flaky tests with the `is_flaky` flag (via `qase_case_update`)
 ```
 
 ## Workflow 4: Sprint Management
@@ -183,7 +182,7 @@ Find test maintenance candidates in DEMO:
 **Prompt:**
 ```
 Find test cases in DEMO that should be automated:
-- Priority: High or Critical
+- Priority: High
 - Automation: Not automated
 - Execution count: > 5 times in last 30 days
 - Status: Actual
@@ -327,8 +326,8 @@ Post-deployment validation for {environment}:
 ```
 Sync defects with Jira:
 - Find all defects in DEMO created in last 7 days
-- For each defect, attach external issue link to Jira ticket
-- Update defect status based on Jira status
+- For each failing test case or run, attach its Jira ticket with `qase_external_issue_link` (defects cannot be linked)
+- Update defect status with `qase_defect_update` based on Jira status
 ```
 
 ### Slack Notifications
@@ -430,8 +429,8 @@ Some test cases are missing from the suite. How should I handle this?
 
 Always use bulk endpoints when available:
 ```
-create_results_bulk instead of multiple create_result calls
-bulk_create_cases instead of individual creates
+qase_result_record with a results array instead of multiple single-result calls
+qase_case_bulk_create instead of individual qase_case_create calls
 ```
 
 ### Pagination
@@ -492,5 +491,4 @@ Create dashboard queries for:
 ## Resources
 
 - [Qase API Documentation](https://developers.qase.io)
-- [GitHub Actions Example](https://github.com/qase-tms/qase-mcp-server/examples)
 - [CI/CD Best Practices](https://help.qase.io)

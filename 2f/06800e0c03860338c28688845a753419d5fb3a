@@ -1,0 +1,55 @@
+CHANGELOG.md
+  s_82088cd9a24367::t_0daa51b5ab9c31 8-22
+README.md
+  s_82088cd9a24367::t_00bec222453536 35,104,110,116
+docs/tools.md
+  s_82088cd9a24367::t_0e82aa5bf03ec6 3,16,85,87,95-97,103-104
+docs/troubleshooting.md
+  s_82088cd9a24367::t_9e5b9dedb036d1 193,196
+mcpscore.toml
+  s_82088cd9a24367::t_56b35f2c836110 25
+package-lock.json
+  s_82088cd9a24367::t_9b35b89544f544 3,9,23,7703-7705
+package.json
+  s_82088cd9a24367::t_6eab199afbb3cd 3,81
+server.json
+  s_82088cd9a24367::t_4f4a56a169b11e 18,23
+src/operations-v2/index.ts
+  s_82088cd9a24367::t_a59785bc57147b 23
+src/operations-v2/read/list-entities.ts
+  s_82088cd9a24367::t_7a6b91d5a28f7d 34-37,336-346
+src/operations-v2/read/list.test.ts
+  s_82088cd9a24367::t_1626589cfffe0a 293-353
+src/operations-v2/read/list.ts
+  s_82088cd9a24367::t_090463099b1e57 90-99,101-105,113,119-124,145,209-212,226-227,234,319-321,332,336-337,347
+src/operations-v2/write/review-comments.test.ts
+  s_82088cd9a24367::t_a9cce631e02504 1-184
+src/operations-v2/write/review-comments.ts
+  s_82088cd9a24367::t_73aaf7d42fa323 1-208
+src/operations-v2/write/reviews.ts
+  s_82088cd9a24367::t_7fa2f98dd3ebb2 9-10,41-43,45
+src/utils/output-schemas.ts
+  s_82088cd9a24367::t_9f810a2bbf0bc9 130-143
+src/utils/registry.effects.test.ts
+  s_82088cd9a24367::t_4b2c68bb6d78a7 65-67
+src/utils/tool-telemetry.test.ts
+  s_82088cd9a24367::t_f2b711bfd5c4dc 28-32
+src/utils/tool-telemetry.ts
+  s_82088cd9a24367::t_ed6e9d6cad5658 229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f06800e0c03860338c28688845a753419d5fb3a",
+  "prompts": {},
+  "sessions": {
+    "s_82088cd9a24367": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82d19ea9-5dc8-41b1-80fc-4db8795f6449",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

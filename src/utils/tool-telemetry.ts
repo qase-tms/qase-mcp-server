@@ -226,6 +226,7 @@ const LITERALS = new Set([
   'access',
   'attach',
   'bulk',
+  'comment',
   'complete',
   'detach',
   'external-issue',

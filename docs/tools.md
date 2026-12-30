@@ -1,6 +1,6 @@
 # Tool Reference
 
-The Qase MCP Server exposes **59 tools** across 5 groups: Read (3), QQL (2), Write (49, including 4 review tools), Composite (3), and Meta (2).
+The Qase MCP Server exposes **62 tools** across 5 groups: Read (3), QQL (2), Write (52, including 7 review tools), Composite (3), and Meta (2).
 
 ## All tools are listed
 
@@ -13,7 +13,7 @@ Every tool's schema uses "label or numeric ID" strings for Qase's configurable e
 | Tool | Description | Key params |
 | --- | --- | --- |
 | `qase_get` | Get any Qase entity by type and ID. Supports field projection via `fields`. `code` is required for project-scoped entities (case, suite, run, result, plan, defect, milestone, environment, shared_step, configuration, review); optional for global entities (user, author, attachment, custom_field, shared_parameter). Cases and runs automatically request their external issue links (`external_issues` / `external_issue`); override with `include`. | `entity` (enum: case, suite, run, result, plan, defect, milestone, environment, shared_step, shared_parameter, configuration, attachment, author, user, custom_field, review), `code` (optional), `id` (number or hash string), `fields` (optional string array — pass `["*"]` for all), `include` (optional string) |
-| `qase_list` | One page of records of one type, newest first by default (`order: "oldest"` reverses it). Page with `offset` = the returned `next_offset` (null on the last page). Records come back with a compact field set; `fields` names others, `["*"]` returns everything. A page is capped at about 50 KB — `truncated: true` marks a cut page. `filters` accepts only what the list endpoint supports; an unknown filter is refused with the allowed list. Cases linked to a tracker issue: `filters: {"external_issues_type": "jira-cloud", "external_issues_ids": ["PROJ-123"]}` (both together). | `entity` (case, run, result, defect, suite, milestone, plan, environment, shared_step, review, configuration — need `code`; project, user, author, attachment, custom_field, shared_parameter, system_field — workspace-wide), `code`, `filters`, `order`, `limit` (1-100, default 25), `offset`, `fields` |
+| `qase_list` | One page of records of one type, newest first by default (`order: "oldest"` reverses it). Page with `offset` = the returned `next_offset` (null on the last page). Records come back with a compact field set; `fields` names others, `["*"]` returns everything. A page is capped at about 50 KB — `truncated: true` marks a cut page. `filters` accepts only what the list endpoint supports; an unknown filter is refused with the allowed list. Cases linked to a tracker issue: `filters: {"external_issues_type": "jira-cloud", "external_issues_ids": ["PROJ-123"]}` (both together). | `entity` (case, run, result, defect, suite, milestone, plan, environment, shared_step, review, review_comment, configuration — need `code`; project, user, author, attachment, custom_field, shared_parameter, system_field — workspace-wide), `code`, `filters`, `order`, `limit` (1-100, default 25), `offset`, `fields` |
 | `qase_project_context` | Get full project context in one call: project details, suites tree, milestones, environments, custom fields, and users. Cached for 5 minutes. Recommended as the first call when starting work with a project. Each collection returns its first 100 entities by default — check the `coverage` field (`{ total, loaded, truncated }` per collection) before treating a list as complete, and pass `full: true` to page through everything. | `code`, `full` (optional bool, default false) |
 
 ## QQL tools
@@ -82,9 +82,9 @@ To insert a shared step into a test case, pass its hash as `shared` on a step ob
 
 ### Review tools
 
-Test case review is the pull-request workflow for test cases: an author proposes a new case or a change to an existing one, reviewers approve or request changes, and merging applies the proposal. All review tools require **"Test case review" to be enabled in the project settings** — otherwise every call fails, and the error points at that setting.
+Test case review is the pull-request workflow for test cases: an author proposes a new case or a change to an existing one, reviewers approve or request changes, and merging applies the proposal. Every tool that writes a review or a comment requires **"Test case review" to be enabled in the project settings** — otherwise the call fails, and the error points at that setting. Reading reviews and comments works without it.
 
-**Scope**: the public API covers authoring only. **Approving, requesting changes, merging, and declining have no API endpoints** — they exist only in the Qase UI (which does emit webhooks). No tool here can perform them; read the current state with `qase_list` (`entity: "review"`) or `qase_get`.
+**Scope**: the public API covers authoring and comments. **Approving, requesting changes, merging, and declining have no API endpoints** — they exist only in the Qase UI (which does emit webhooks). No tool here can perform them; read the current state with `qase_list` (`entity: "review"`) or `qase_get`.
 
 | Tool | Description | Key params |
 | --- | --- | --- |
@@ -92,10 +92,15 @@ Test case review is the pull-request workflow for test cases: an author proposes
 | `qase_review_update` | Change the proposal, reassign reviewers, or both. **Changing the proposal resets every approval already given**; updating only `reviewers` keeps them. The result reports `approvals_reset`. | `code`, `id`, `reviewers` (optional — replaces the list; `[]` removes everyone), plus any case field |
 | `qase_review_delete` | Delete a review. Merged reviews cannot be deleted. This removes the proposal — it does **not** decline it, which is UI-only. | `code`, `id` |
 | `qase_review_bulk_create` | Open several reviews at once. The API validates the batch as a whole, so one invalid item rejects all of them; items missing a required `title` are caught locally before anything is sent. Returns a flat `review_ids` list (the API nests them as `items[].review_id`). | `code`, `reviews` (array, min 1 — same fields as `qase_review_create` without `code`) |
+| `qase_review_comment_create` | Add a comment to an open review, as the owner of the API token. It does **not** approve or decline the review. Returns the comment with its `hash`. | `code`, `review_id`, `content` (Markdown, up to 5000 characters), `attachments` (optional — up to 10 hashes from `qase_attachment_upload`) |
+| `qase_review_comment_update` | Change the text or the attachments of a comment. Only the fields you pass change. Only the author of the comment can edit it. | `code`, `review_id`, `hash`, `content` (optional), `attachments` (optional — replaces the list; `[]` removes all) |
+| `qase_review_comment_delete` | Delete a comment. Only its author or the workspace owner can do it. | `code`, `review_id`, `hash` |
 
 Reviewers are **author UUIDs**, not user IDs (`qase_get { entity: "author" }` or `qase_list { entity: "author" }`). Email addresses are accepted and resolved to UUIDs. A review cannot be reviewed by its author, and the review is created by whoever owns the API token — so that person cannot appear in `reviewers`; leave the list empty and assign in the UI if needed.
 
-Read a single review, including its `proposed_case`, with `qase_get { entity: "review", code, id }`.
+Read a single review, including its `proposed_case`, with `qase_get { entity: "review", code, id }`. Its comments are not part of the record.
+
+Read the comments of a review with `qase_list { entity: "review_comment", code, filters: { "review_id": 12 } }`. `review_id` is required. Newest comments come first, each with its attachments.
 
 ## Composite tools
 

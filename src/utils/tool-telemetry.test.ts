@@ -25,6 +25,11 @@ describe('routeTemplate', () => {
     ['/v1/shared_parameter/0198ad2c-d802-70ff-82ac-b1ff13ddd576', '/v1/shared_parameter/{uuid}'],
     ['/v1/attachment/DEMO', '/v1/attachment/{code}'],
     ['/v1/attachment/9f272384476139c36f8f66227c792caca0712d3e', '/v1/attachment/{hash}'],
+    ['/v1/review/DEMO/12/comment', '/v1/review/{code}/{id}/comment'],
+    [
+      '/v1/review/DEMO/12/comment/0198ad2c-d802-70ff-82ac-b1ff13ddd576',
+      '/v1/review/{code}/{id}/comment/{uuid}',
+    ],
     ['/v2/DEMO/run/3/results', '/v2/{code}/run/{id}/results'],
   ])('%s → %s', (path, template) => {
     expect(routeTemplate(path)).toBe(template);

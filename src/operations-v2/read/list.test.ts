@@ -290,6 +290,73 @@ describe('qase_list filters reach the API', () => {
   });
 });
 
+describe('qase_list review comments', () => {
+  // This endpoint alone lists newest first: rows(60)[0] is the newest comment.
+  const comments = (args: Record<string, unknown> = {}) =>
+    list({ entity: 'review_comment', code: 'DEMO', filters: { review_id: 12 }, ...args });
+  const idsOf = (r: Listed) => r.structuredContent.items.map((i: { id: number }) => i.id);
+
+  beforeEach(() => {
+    api.reviews = { getReviewComments: endpoint(rows(60)) };
+  });
+
+  it('reads the newest page with one call, in the order the API gives', async () => {
+    const r = await comments({ limit: 3, fields: ['id'] });
+
+    expect(api.reviews.getReviewComments).toHaveBeenCalledTimes(1);
+    expect(api.reviews.getReviewComments).toHaveBeenCalledWith('DEMO', 12, 3, 0);
+    expect(idsOf(r)).toEqual([1, 2, 3]);
+    expect(r.structuredContent).toMatchObject({ order: 'newest', total: 60, next_offset: 3 });
+  });
+
+  it('reads the oldest page from the end', async () => {
+    const r = await comments({ order: 'oldest', limit: 3, offset: 3, fields: ['id'] });
+
+    expect(api.reviews.getReviewComments).toHaveBeenCalledTimes(2);
+    expect(idsOf(r)).toEqual([57, 56, 55]);
+    expect(r.structuredContent.next_offset).toBe(6);
+  });
+
+  it('keeps the hash, text, author, date and attachments by default', async () => {
+    const comment = {
+      hash: 'h',
+      content: 'Hi',
+      author_uuid: 'u',
+      created_at: 'd',
+      attachments: [{ hash: 'a', filename: 'screen.png' }],
+    };
+    api.reviews.getReviewComments = endpoint([{ ...comment, updated_at: 'd' }]);
+
+    expect((await comments()).structuredContent.items).toEqual([comment]);
+  });
+
+  it.each([[undefined], [{}]])('asks for review_id when filters are %p', async (filters) => {
+    await expect(comments({ filters })).rejects.toThrow(
+      'Listing review_comment needs filters: review_id.',
+    );
+    expect(api.reviews.getReviewComments).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ review: 5, id: 1234 }, 'Pass either review or id for review_comment, not both.'],
+    [{ review_id: 5, id: 1234 }, 'Pass either review_id or id for review_comment, not both.'],
+  ])('refuses two names of one filter: %p', async (filters, message) => {
+    await expect(comments({ filters })).rejects.toThrow(message);
+    expect(api.reviews.getReviewComments).not.toHaveBeenCalled();
+  });
+
+  it('reads the review id under an alias', async () => {
+    await comments({ filters: { review: 5 }, limit: 1 });
+    expect(api.reviews.getReviewComments).toHaveBeenCalledWith('DEMO', 5, 1, 0);
+  });
+
+  it('marks review_id as required in the help', () => {
+    expect(toolRegistry.getHelp('qase_list')).toContain(
+      'review_comment (needs code; filters: review_id (required))',
+    );
+  });
+});
+
 describe('qase_list workspace records and unpaged lists', () => {
   const flat = (result: unknown) => jest.fn().mockResolvedValue({ data: { status: true, result } });
 

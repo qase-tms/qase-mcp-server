@@ -20,6 +20,7 @@ import './write/environments.js';
 import './write/attachments.js';
 import './write/external-issues.js';
 import './write/reviews.js';
+import './write/review-comments.js';
 import './write/projects.js';
 import './write/custom-fields.js';
 import './write/shared-parameters.js';

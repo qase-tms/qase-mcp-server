@@ -6,7 +6,8 @@
  * merging applies the proposal.
  *
  * Scope note: the public API covers only the authoring side — create, read,
- * update the proposal, assign reviewers, delete. Approving, requesting changes,
+ * update the proposal, assign reviewers, delete — and the comments, which live
+ * in review-comments.ts. Approving, requesting changes,
  * merging, and declining have no API endpoints (they exist in the UI and emit
  * webhooks), so no tool here can perform them. Every description says so; a tool
  * that implied otherwise would report work it cannot do.
@@ -37,8 +38,11 @@ const NO_WORKFLOW_ACTIONS =
   'those actions are only available in the Qase UI, so this tool cannot perform them. ' +
   'Use qase_list (entity "review") or qase_get to read the current status.';
 
+/** The project setting every review write needs, comments included. */
+export const REVIEW_SETTING = 'Requires "Test case review" to be enabled in the project settings.';
+
 const REVIEW_MUST_BE_ENABLED =
-  'Requires "Test case review" to be enabled in the project settings. A review is authored by ' +
+  `${REVIEW_SETTING} A review is authored by ` +
   'the owner of the API token, and an author cannot review their own review — so that person ' +
   'cannot appear in `reviewers`.';
 

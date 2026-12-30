@@ -190,9 +190,10 @@ Only `http` and `https` are recognised; any other value falls back to `https`, s
 **Solution**:
 
 1. Since 3.0.0 the review tools are listed from the start; on an older version ask the agent to run `qase_discover_tools` with `"review"`
-2. Enable **Test case review** in the project settings; without it every review endpoint rejects the request
+2. Enable **Test case review** in the project settings; without it every request that writes a review or a comment is rejected (reading still works)
 3. Approving, requesting changes, merging, and declining are **UI-only** — the public API has no endpoints for them, so no tool can perform them
 4. `reviewers` takes author UUIDs (or emails, which are resolved). The review's author cannot be its own reviewer, and the author is whoever owns the API token
+5. Comments (`qase_review_comment_*`) can be added to an open review only. A comment can be edited only by its author, and deleted by its author or the workspace owner. The server acts as whoever owns the API token
 
 ## A tool is missing from the client's list
 

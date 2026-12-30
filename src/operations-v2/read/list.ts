@@ -87,9 +87,22 @@ function checkPairs(name: string, entity: ListEntity, checked: Record<string, un
   }
 }
 
+function checkMandatory(name: string, entity: ListEntity, checked: Record<string, unknown>): void {
+  const missing = (entity.mandatory ?? []).filter((key) => !(key in checked));
+  if (missing.length) {
+    throw new ToolExecutionError(
+      `Listing ${name} needs filters: ${missing.join(', ')}.`,
+      `Pass in \`filters\`: ${missing.map((k) => `${k} (${expected(entity.filters[k])})`).join(', ')}.`,
+    );
+  }
+}
+
 /** Checked here, not by the schema: tools/call hands the handler raw arguments. */
-function checkFilters(name: string, entity: ListEntity, filters: unknown): Record<string, unknown> {
-  if (filters === undefined) return {};
+function checkFilters(
+  name: string,
+  entity: ListEntity,
+  filters: unknown = {},
+): Record<string, unknown> {
   if (filters === null || typeof filters !== 'object' || Array.isArray(filters)) {
     throw new ToolExecutionError('filters must be an object of filter name to value');
   }
@@ -97,11 +110,18 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
   const checked: Record<string, unknown> = {};
   const aliases = entity.aliases ?? {};
   const given: Record<string, unknown> = {};
+  const writtenAs: Record<string, string> = {};
   for (const [raw, value] of Object.entries(filters)) {
     const key = Object.hasOwn(aliases, raw) ? aliases[raw] : raw;
     if (key !== raw && Object.hasOwn(filters, key)) {
       throw new ToolExecutionError(`Pass either ${raw} or ${key} for ${name}, not both.`);
     }
+    if (Object.hasOwn(writtenAs, key)) {
+      throw new ToolExecutionError(
+        `Pass either ${writtenAs[key]} or ${raw} for ${name}, not both.`,
+      );
+    }
+    writtenAs[key] = raw;
     given[key] = value;
   }
   for (const [key, value] of Object.entries(given)) {
@@ -122,6 +142,7 @@ function checkFilters(name: string, entity: ListEntity, filters: unknown): Recor
     checked[key] = parsed.data;
   }
   checkPairs(name, entity, checked);
+  checkMandatory(name, entity, checked);
   return checked;
 }
 
@@ -185,9 +206,10 @@ async function fetchPage(q: ListQuery, limit: number, offset: number): Promise<P
 }
 
 /**
- * One page in the requested order. The API lists oldest first and cannot
- * sort, so the newest page is read from the end: a probe for the count, then
- * the slice that ends `offset` records before the last one, reversed.
+ * One page in the requested order. The API lists in one fixed order — oldest
+ * first, except the entities marked `newestFirst` — and cannot sort, so the
+ * opposite order is read from the end: a probe for the count, then the slice
+ * that ends `offset` records before the last one, reversed.
  */
 async function readPage(
   q: ListQuery,
@@ -201,14 +223,15 @@ async function readPage(
     const ordered = order === 'newest' ? [...all.items].reverse() : all.items;
     return { total: all.items.length, items: ordered.slice(offset, offset + limit) };
   }
-  if (order === 'oldest') return fetchPage(q, limit, offset);
+  const apiOrder = entity.newestFirst ? 'newest' : 'oldest';
+  if (order === apiOrder) return fetchPage(q, limit, offset);
 
   const { total } = await fetchPage(q, 1, 0);
   // Past the bound the API neither pages nor counts exactly (results are
   // "counted up to the pagination bound"), so the end of the list is unknown.
   if (total >= API_MAX_OFFSET) {
     throw new ToolExecutionError(
-      `At least ${total} ${name}s match — past ${API_MAX_OFFSET}, the furthest the Qase API pages and counts, so the newest cannot be located. ` +
+      `At least ${total} ${name}s match — past ${API_MAX_OFFSET}, the furthest the Qase API pages and counts, so the ${order} cannot be located. ` +
         'Narrow them with filters — a run, a status, a time range — or use qql_search, which sorts by date.',
     );
   }
@@ -293,7 +316,9 @@ async function handler(rawArgs: Args) {
 
 const ENTITY_HELP = Object.entries(LIST_ENTITIES as Record<string, ListEntity>)
   .map(([name, e]) => {
-    const filters = Object.keys(e.filters);
+    const filters = Object.keys(e.filters).map((f) =>
+      e.mandatory?.includes(f) ? `${f} (required)` : f,
+    );
     const where = e.scope === 'global' ? 'workspace' : 'needs code';
     const filtered = filters.length ? `; filters: ${filters.join(', ')}` : '';
     return `${name} (${where}${filtered})`;
@@ -304,11 +329,12 @@ toolRegistry.register({
   name: 'qase_list',
   title: 'List records',
   description:
-    'List records of one type, newest first, with the simple filters the API offers — cases, runs, results, defects, suites, plans, milestones, environments, shared steps, reviews and more. Page with `offset` = `next_offset`. For one known record use qase_get; for conditions across fields or projects use qql_search. Cost: one or two API calls, 0.3-1s.',
+    'List records of one type, newest first, with the simple filters the API offers — cases, runs, results, defects, suites, plans, milestones, environments, shared steps, reviews, review comments and more. Page with `offset` = `next_offset`. For one known record use qase_get; for conditions across fields or projects use qql_search. Cost: one or two API calls, 0.3-1s.',
   help:
     'List records of one type in a project or the workspace. Order is newest first by default — ' +
     'the API itself lists oldest first, so newest costs one extra call to count — or pass ' +
-    '`order: "oldest"`. `limit` is 1-100 (default 25); continue with `offset` set to the ' +
+    '`order: "oldest"`. The review_comment endpoint is the reverse: it lists newest first, so there ' +
+    'oldest costs the extra call. `limit` is 1-100 (default 25); continue with `offset` set to the ' +
     '`next_offset` returned, which is null on the last page. Records come back with a compact set ' +
     'of fields; name the ones you need in `fields`, or pass ["*"] for everything. A page is capped ' +
     'at about 50 KB: when it is cut short, `truncated` is true and `next_offset` points at the ' +
@@ -318,7 +344,7 @@ toolRegistry.register({
     '"external_issues" on case lists. For anything else — ' +
     'several conditions, ranges, other projects, aggregation — use qql_search; for one record by ' +
     `ID, qase_get. Entities: ${ENTITY_HELP}. Cost: one API call for oldest-first, two for ` +
-    'newest-first, about 0.3-1s.',
+    'newest-first (the other way round for review_comment), about 0.3-1s.',
   schema: Schema,
   handler,
   effect: 'read',

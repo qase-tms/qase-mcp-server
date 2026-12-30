@@ -127,6 +127,20 @@ export const ReviewBulkCreateOutput: OutputSchema = {
   required: ['created', 'review_ids'],
 };
 
+export const ReviewCommentOutput: OutputSchema = {
+  type: 'object',
+  properties: {
+    review_id: { type: 'integer' },
+    hash: { type: 'string', description: 'Comment hash, for the update and delete tools' },
+    content: { type: 'string', description: 'Comment text in Markdown' },
+    author_uuid: { type: 'string', description: 'Author UUID of whoever owns the API token' },
+    attachments: { type: 'array', items: { type: 'object' } },
+    created_at: { type: 'string' },
+    updated_at: { type: 'string' },
+  },
+  required: ['review_id', 'hash'],
+};
+
 export const DeleteOutput: OutputSchema = {
   type: 'object',
   properties: {

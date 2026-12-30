@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0]
+
+### Added
+
+- Comments on test case reviews: `qase_review_comment_create`, `qase_review_comment_update` and `qase_review_comment_delete`. A comment is Markdown text with up to 10 attachments and is posted as the owner of the API token. Only an open review takes new comments. Only the author can edit a comment; the author or the workspace owner can delete it, and deletion asks for confirmation. A comment does not approve or decline a review: those actions are still UI-only.
+- `qase_list` lists the comments of a review, newest first: `{entity: "review_comment", code, filters: {"review_id": 12}}`.
+
+### Changed
+
+- Uses `qase-api-client` 1.1.20, which adds the review comment endpoints.
+
+### Security
+
+- `axios` moves to 1.23.0 (GHSA-6746-99mh-37fc, an uncaught exception in fetch signal cleanup) and `hono` to 4.13.28 (GHSA-fchq-xxfc-3c5m, path confusion in the AWS Lambda adapters, which this server does not use) in the lockfile, which the Docker image is built from.
+
 ## [4.3.0]
 
 ### Added

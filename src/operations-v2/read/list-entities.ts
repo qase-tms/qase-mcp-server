@@ -31,6 +31,10 @@ export interface ListEntity {
   aliases?: Record<string, string>;
   /** A filter → the filter the API needs alongside it. */
   requires?: Record<string, string>;
+  /** Filters the endpoint cannot be called without: they are part of its path. */
+  mandatory?: string[];
+  /** True when the API itself lists newest first; every other list is oldest first. */
+  newestFirst?: boolean;
   fetch(
     client: Client,
     code: string | undefined,
@@ -328,6 +332,17 @@ export const LIST_ENTITIES = {
           offset,
         ),
       ),
+  },
+  review_comment: {
+    scope: 'project',
+    paginated: true,
+    newestFirst: true,
+    filters: { review_id: num },
+    mandatory: ['review_id'],
+    aliases: { review: 'review_id', id: 'review_id' },
+    defaultFields: ['hash', 'content', 'author_uuid', 'created_at'],
+    fetch: (c, code, f, limit, offset) =>
+      page(c.reviews.getReviewComments(code!, f.review_id, limit, offset)),
   },
   configuration: {
     scope: 'project',

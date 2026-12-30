@@ -333,7 +333,7 @@ describe('qase_list review comments', () => {
 
   it.each([
     [{ review: 5, id: 1234 }, 'Pass either review or id for review_comment, not both.'],
-    [{ review_id: 5, id: 1234 }, 'Pass either id or review_id for review_comment, not both.'],
+    [{ review_id: 5, id: 1234 }, 'Pass either review_id or id for review_comment, not both.'],
   ])('refuses two names of one filter: %p', async (filters, message) => {
     await expect(comments({ filters })).rejects.toThrow(message);
     expect(api.reviews.getReviewComments).not.toHaveBeenCalled();

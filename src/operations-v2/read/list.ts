@@ -90,11 +90,34 @@ function checkPairs(name: string, entity: ListEntity, checked: Record<string, un
 function checkMandatory(name: string, entity: ListEntity, checked: Record<string, unknown>): void {
   const missing = (entity.mandatory ?? []).filter((key) => !(key in checked));
   if (missing.length) {
+    const wanted = missing.map((key) => `${key} (${expected(entity.filters[key])})`);
     throw new ToolExecutionError(
       `Listing ${name} needs filters: ${missing.join(', ')}.`,
-      `Pass in \`filters\`: ${missing.map((k) => `${k} (${expected(entity.filters[k])})`).join(', ')}.`,
+      `Pass in \`filters\`: ${wanted.join(', ')}.`,
     );
   }
+}
+
+/** The filters under their own names; two names for one filter are refused. */
+function resolveAliases(
+  name: string,
+  entity: ListEntity,
+  filters: object,
+): Record<string, unknown> {
+  const aliases = entity.aliases ?? {};
+  const given: Record<string, unknown> = {};
+  const writtenAs: Record<string, string> = {};
+  for (const [raw, value] of Object.entries(filters)) {
+    const key = Object.hasOwn(aliases, raw) ? aliases[raw] : raw;
+    if (Object.hasOwn(writtenAs, key)) {
+      throw new ToolExecutionError(
+        `Pass either ${writtenAs[key]} or ${raw} for ${name}, not both.`,
+      );
+    }
+    writtenAs[key] = raw;
+    given[key] = value;
+  }
+  return given;
 }
 
 /** Checked here, not by the schema: tools/call hands the handler raw arguments. */
@@ -108,23 +131,7 @@ function checkFilters(
   }
   const allowed = Object.keys(entity.filters);
   const checked: Record<string, unknown> = {};
-  const aliases = entity.aliases ?? {};
-  const given: Record<string, unknown> = {};
-  const writtenAs: Record<string, string> = {};
-  for (const [raw, value] of Object.entries(filters)) {
-    const key = Object.hasOwn(aliases, raw) ? aliases[raw] : raw;
-    if (key !== raw && Object.hasOwn(filters, key)) {
-      throw new ToolExecutionError(`Pass either ${raw} or ${key} for ${name}, not both.`);
-    }
-    if (Object.hasOwn(writtenAs, key)) {
-      throw new ToolExecutionError(
-        `Pass either ${writtenAs[key]} or ${raw} for ${name}, not both.`,
-      );
-    }
-    writtenAs[key] = raw;
-    given[key] = value;
-  }
-  for (const [key, value] of Object.entries(given)) {
+  for (const [key, value] of Object.entries(resolveAliases(name, entity, filters))) {
     const schema = Object.hasOwn(entity.filters, key) ? entity.filters[key] : undefined;
     if (!schema) {
       throw new ToolExecutionError(

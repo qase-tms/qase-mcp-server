@@ -33,39 +33,34 @@ const CommentHashSchema = z
   .guid()
   .describe('Comment hash (a UUID), from qase_list {entity: "review_comment"}');
 
-const CreateSchema = z.object({
-  code: ProjectCodeSchema,
-  review_id: ReviewIdSchema,
+/** The arguments that become segments of the request path. */
+const ReviewPathSchema = z.object({ code: ProjectCodeSchema, review_id: ReviewIdSchema });
+const CommentPathSchema = ReviewPathSchema.extend({ hash: CommentHashSchema });
+
+const CreateSchema = ReviewPathSchema.extend({
   content: ContentSchema.describe('Comment text in Markdown'),
   attachments: AttachmentsSchema.optional().describe('Hashes from qase_attachment_upload'),
 });
 
-const UpdateSchema = z.object({
-  code: ProjectCodeSchema,
-  review_id: ReviewIdSchema,
-  hash: CommentHashSchema,
+const UpdateSchema = CommentPathSchema.extend({
   content: ContentSchema.optional().describe('New text in Markdown; omit to keep the current one'),
   attachments: AttachmentsSchema.optional().describe(
     'Hashes from qase_attachment_upload. Replaces the list; [] removes all; omit to keep it',
   ),
 });
 
-const DeleteSchema = z.object({
-  code: ProjectCodeSchema,
-  review_id: ReviewIdSchema,
-  hash: CommentHashSchema,
-});
-
 /**
  * Checked here, not only by the schema: tools/call hands the handler raw
- * arguments, and the hash ends the request path. A hash of ".." resolves to the
- * path of the review itself, so a comment delete would delete the review.
+ * arguments, and ".." in a path segment rewrites the request path. As a hash it
+ * resolves to the review itself, so a comment delete would delete the review.
  */
-function checkHash(hash: unknown): void {
-  if (CommentHashSchema.safeParse(hash).success) return;
+function checkPath(schema: z.ZodObject, args: Record<string, unknown>): void {
+  const parsed = schema.safeParse(args);
+  if (parsed.success) return;
+  const field = String(parsed.error.issues[0].path[0]);
   throw new ToolExecutionError(
-    `Invalid comment hash: ${JSON.stringify(hash)}. Expected a UUID.`,
-    'Take the hash from qase_list {entity: "review_comment", filters: {"review_id": …}}.',
+    `Invalid ${field}: ${JSON.stringify(args[field])}.`,
+    `Pass ${field} as: ${schema.shape[field].description}.`,
   );
 }
 
@@ -105,6 +100,7 @@ function commentError(error: string, operation: string): never {
 }
 
 async function create(args: z.infer<typeof CreateSchema>) {
+  checkPath(ReviewPathSchema, args);
   const { code, review_id, content, attachments } = args;
   const result = await toResultAsync(
     getApiClient().reviews.createReviewComment(code, review_id, {
@@ -125,7 +121,7 @@ async function update(args: z.infer<typeof UpdateSchema>) {
     ['code', 'review_id', 'hash'],
     'qase_review_comment_update',
   );
-  checkHash(hash);
+  checkPath(CommentPathSchema, args);
   const result = await toResultAsync(
     getApiClient().reviews.updateReviewComment(code, review_id, hash, data),
   );
@@ -135,9 +131,9 @@ async function update(args: z.infer<typeof UpdateSchema>) {
   );
 }
 
-async function del(args: z.infer<typeof DeleteSchema>) {
+async function del(args: z.infer<typeof CommentPathSchema>) {
+  checkPath(CommentPathSchema, args);
   const { code, review_id, hash } = args;
-  checkHash(hash);
   const result = await toResultAsync(
     getApiClient().reviews.deleteReviewComment(code, review_id, hash),
   );
@@ -201,7 +197,7 @@ toolRegistry.register({
     'cannot restore a deleted comment; to correct one, use qase_review_comment_update. Deletion ' +
     'asks the user for confirmation and does not proceed without it. Cost: one API call, about ' +
     '0.4s.',
-  schema: DeleteSchema,
+  schema: CommentPathSchema,
   handler: del,
   effect: 'delete',
   confirmation: 'token-fallback',

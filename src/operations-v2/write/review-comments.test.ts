@@ -121,27 +121,34 @@ describe('qase_review_comment_delete', () => {
   });
 });
 
-// The hash ends the request path, so ".." would address the review itself: a
-// comment delete sent DELETE /review/DEMO/12/ and could remove the review.
-describe('a hash that is not a UUID', () => {
-  const bad = ['..', '.', '', '../..', `${HASH}/..`, 12, null, undefined];
+// ".." in a path segment rewrites the request path. As a hash it addresses the
+// review itself: a comment delete sent DELETE /review/DEMO/12/.
+describe('path arguments', () => {
+  const hashes = ['..', '.', '', '../..', `${HASH}/..`, 12, null, undefined];
+  const tools = [
+    ['qase_review_comment_create', mockCreate, { content: 'x' }],
+    ['qase_review_comment_update', mockUpdate, { hash: HASH, content: 'x' }],
+    ['qase_review_comment_delete', mockDelete, { hash: HASH }],
+  ] as const;
+  const cases = tools.flatMap(([tool, mock, args]) => [
+    // A missing code is answered by the registry, for every tool.
+    ...['..', '.', '', 'A/B', null].map((v) => [tool, 'code', v, mock, args] as const),
+    ...['..', '.', '', '12', 0, 1.5, null, undefined].map(
+      (v) => [tool, 'review_id', v, mock, args] as const,
+    ),
+    ...('hash' in args ? hashes : []).map((v) => [tool, 'hash', v, mock, args] as const),
+  ]);
 
-  it.each(bad)('is refused by delete before calling the API: %p', async (hash) => {
-    await expect(invoke('qase_review_comment_delete', { hash })).rejects.toThrow(
-      /Invalid comment hash/,
-    );
-    expect(mockDelete).not.toHaveBeenCalled();
-  });
-
-  it.each(bad)('is refused by update before calling the API: %p', async (hash) => {
-    await expect(invoke('qase_review_comment_update', { hash, content: 'Edited' })).rejects.toThrow(
-      /Invalid comment hash/,
-    );
-    expect(mockUpdate).not.toHaveBeenCalled();
+  it.each(cases)('%s refuses %s %p before calling the API', async (tool, field, v, mock, args) => {
+    await expect(invoke(tool, { ...args, [field]: v })).rejects.toMatchObject({
+      message: expect.stringContaining(`Invalid ${field}:`),
+      suggestion: expect.stringContaining(`Pass ${field} as:`),
+    });
+    expect(mock).not.toHaveBeenCalled();
   });
 
   it.each(['qase_review_comment_update', 'qase_review_comment_delete'])(
-    'is refused by the published schema of %s',
+    'a hash that is not a UUID is refused by the published schema of %s',
     (tool) => {
       const { hash } = toolRegistry.getTool(tool)!.inputSchema.properties as any;
 

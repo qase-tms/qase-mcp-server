@@ -1,0 +1,25 @@
+src/operations-v2/read/list.test.ts
+  s_82088cd9a24367::t_f33f8f7d112215 336
+src/operations-v2/read/list.ts
+  s_82088cd9a24367::t_f3c035f63993a5 93,96,101-102,105,120-134
+src/operations-v2/write/review-comments.test.ts
+  s_82088cd9a24367::t_df91e5cf801f2d 124-147,151
+src/operations-v2/write/review-comments.ts
+  s_82088cd9a24367::t_d514262f3b6cd7 36-40,45,54-55,57-60,62-63,103,124,134-135,200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4124ccf141e5d8689beb57544f7be82e5fd03359",
+  "prompts": {},
+  "sessions": {
+    "s_82088cd9a24367": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82d19ea9-5dc8-41b1-80fc-4db8795f6449",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

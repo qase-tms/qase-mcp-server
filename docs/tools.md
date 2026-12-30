@@ -98,9 +98,9 @@ Test case review is the pull-request workflow for test cases: an author proposes
 
 Reviewers are **author UUIDs**, not user IDs (`qase_get { entity: "author" }` or `qase_list { entity: "author" }`). Email addresses are accepted and resolved to UUIDs. A review cannot be reviewed by its author, and the review is created by whoever owns the API token — so that person cannot appear in `reviewers`; leave the list empty and assign in the UI if needed.
 
-Read a single review, including its `proposed_case`, with `qase_get { entity: "review", code, id }`.
+Read a single review, including its `proposed_case`, with `qase_get { entity: "review", code, id }`. Its comments are not part of the record.
 
-Read the comments of a review with `qase_list { entity: "review_comment", code, filters: { "review_id": 12 } }`. `review_id` is required. Newest comments come first.
+Read the comments of a review with `qase_list { entity: "review_comment", code, filters: { "review_id": 12 } }`. `review_id` is required. Newest comments come first, each with its attachments.
 
 ## Composite tools
 

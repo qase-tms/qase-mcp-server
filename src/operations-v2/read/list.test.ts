@@ -317,9 +317,15 @@ describe('qase_list review comments', () => {
     expect(r.structuredContent.next_offset).toBe(6);
   });
 
-  it('keeps the hash, text, author and date by default', async () => {
-    const comment = { hash: 'h', content: 'Hi', author_uuid: 'u', created_at: 'd' };
-    api.reviews.getReviewComments = endpoint([{ ...comment, updated_at: 'd', attachments: [] }]);
+  it('keeps the hash, text, author, date and attachments by default', async () => {
+    const comment = {
+      hash: 'h',
+      content: 'Hi',
+      author_uuid: 'u',
+      created_at: 'd',
+      attachments: [{ hash: 'a', filename: 'screen.png' }],
+    };
+    api.reviews.getReviewComments = endpoint([{ ...comment, updated_at: 'd' }]);
 
     expect((await comments()).structuredContent.items).toEqual([comment]);
   });

@@ -340,7 +340,7 @@ export const LIST_ENTITIES = {
     filters: { review_id: num },
     mandatory: ['review_id'],
     aliases: { review: 'review_id', id: 'review_id' },
-    defaultFields: ['hash', 'content', 'author_uuid', 'created_at'],
+    defaultFields: ['hash', 'content', 'author_uuid', 'created_at', 'attachments'],
     fetch: (c, code, f, limit, offset) =>
       page(c.reviews.getReviewComments(code!, f.review_id, limit, offset)),
   },

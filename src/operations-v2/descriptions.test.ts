@@ -76,6 +76,17 @@ describe('cheaper alternatives are cross-referenced', () => {
   });
 });
 
+// qase_get returns a review without its comments. An agent sent to read the
+// feedback stops there unless the help names the list that has it.
+describe('the comments of a review can be found from the review tools', () => {
+  it.each(['qase_get', 'qase_review_create', 'qase_review_update', 'qase_review_bulk_create'])(
+    'the help of %s points at them',
+    (tool) => {
+      expect(toolRegistry.getHelp(tool)).toContain('entity "review_comment"');
+    },
+  );
+});
+
 describe('the server itself', () => {
   it('ships instructions telling an agent where to start', async () => {
     const { SERVER_INSTRUCTIONS } = await import('../server-instructions.js');

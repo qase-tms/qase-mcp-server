@@ -231,7 +231,8 @@ toolRegistry.register({
     'environment, shared_step, shared_parameter, configuration, attachment, author, user, review, ' +
     'or custom_field. `code` is required for project-scoped entities and can be omitted for ' +
     'global ones (user, author, attachment, custom_field, shared_parameter). Narrow the payload with `fields`, or ' +
-    'pass ["*"] for everything. Use this only when you already know the ID and want a single ' +
+    'pass ["*"] for everything. A review comes without its comments: list them with qase_list ' +
+    '(entity "review_comment", filters {"review_id": …}). Use this only when you already know the ID and want a single ' +
     'record. For several records, for anything filtered or cross-project, or when you are about ' +
     'to call this in a loop, use qql_search instead — one search returns the whole page at once. ' +
     'Cost: one API call, 0.3-0.5s. Ten of these in sequence measured 5.3s against 1.2s for a ' +

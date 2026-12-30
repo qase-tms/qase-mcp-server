@@ -1,0 +1,29 @@
+src/operations-v2/write/reviews.ts
+  s_dd2f84f59d2763::t_eab5ae6ad508fe 39-40,378,397,432
+docs/tools.md
+  s_dd2f84f59d2763::t_eab5ae6ad508fe 101,103
+src/operations-v2/read/list-entities.ts
+  s_dd2f84f59d2763::t_eab5ae6ad508fe 343
+src/operations-v2/descriptions.test.ts
+  s_dd2f84f59d2763::t_f95d7afc30bd55 79-89
+src/operations-v2/read/list.test.ts
+  s_dd2f84f59d2763::t_eab5ae6ad508fe 320-328
+src/operations-v2/read/get.ts
+  s_dd2f84f59d2763::t_eab5ae6ad508fe 234-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39fa91df91e8ffdece537139b96e7145722eb0fd",
+  "prompts": {},
+  "sessions": {
+    "s_dd2f84f59d2763": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d993c50f-4e5a-4c6e-a7c5-9b5d35d2008a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "prostoandrei <avaganov@qase.io>"
+    }
+  }
+}

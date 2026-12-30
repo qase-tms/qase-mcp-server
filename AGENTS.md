@@ -19,8 +19,7 @@ Qase matches a project code exactly. A new code is stored in upper case, with le
 
 ## Tests
 
-- Jest also picks up the copies under `.claude/worktrees/`. Exclude them, and put the flag after the file paths, or it swallows them:
-  `npx jest src/utils/validation.test.ts --testPathIgnorePatterns '/.claude/'`
+- Run one file with `npx jest src/utils/validation.test.ts`. The Jest config ignores the worktrees under `.claude/`.
 - The pre-commit hook checks that the version matches in `package.json` and `server.json`, then runs lint-staged and the whole suite. The output is long (the registry logs every tool to stderr): send it to a file and read the `Tests:` line.
 - To try a tool by hand: `npm run build`, then `npm run inspector`. Reconnect the Inspector after every build; it keeps running the old one.
 

@@ -40,5 +40,8 @@ export default {
     },
   },
   testMatch: ['**/*.test.ts'],
+  // Git worktrees under .claude/ hold other branches with their own node_modules.
+  // Anchored to rootDir, so the tests still run from inside a worktree.
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.claude/'],
   verbose: true,
 };
